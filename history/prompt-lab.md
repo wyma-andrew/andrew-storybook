@@ -8,6 +8,62 @@ Covers: `app/(app)/labs/prompt/**`, `app/api/labs/prompt/**`, `lib/prompt-lab.ts
 `20261029090000_prompt_lab_parts.sql`, `20261029120000_prompt_lab_versions.sql`, `20261030090000_prompt_lab_motion_overrides.sql`; `lib/prompts/parts.ts` and the
 `*SystemPromptParts` builders and `sceneScopePrompt` in `lib/prompts/storyboard.ts` / `extract-assets.ts`.
 
+## 2026-11-26 — Results first: runs in a side rail, prompts collapsed
+
+**Problem, from the user:** the page felt cluttered, with too many choices. A
+storyboard run rendered ~15,000px tall, mostly because every shot card printed
+the full copied prompt, and the `[Style]` / `[Lighting]` / `[Framing]` text is
+the same on every shot.
+
+**Decision.**
+- A shot card shows only the shot's own text. Copy still copies the full Start
+  Frame prompt; "Full prompt" shows it on demand.
+- The location chip shows the shot's station (`· reverse`), because stations
+  are what the lab is testing now.
+- The System prompt group and the Motion preset editor start collapsed and show
+  how many blocks / modes are edited.
+- Runs sit in a narrow sticky rail beside the output. Clicking a row views it;
+  Compare and Delete moved into a ⋯ menu. Model / tokens / latency stay in the
+  run's header above the output, not on every row.
+- `--font-mono` names Myanmar fallbacks, since prompt text holds Burmese names.
+
+The run went from ~15,000px to ~6,600px tall.
+
+**Then the top of the page** (same day, same request): it took ~800px before
+any output. Now the title shares a row with the Story / Chapter / Pass selects
+(no field labels, no intro text); Version, Model, Effort, Label and Run form one
+sticky toolbar, with Save as new / Update / Delete version in a menu and an
+"Unsaved" tag when the prompt differs from the version; System prompt and User
+message are one collapsed "Prompt" row with a tab for each. The toolbar pins
+with a negative `top` because Body's scroll container is padded — a plain
+`top-0` leaves a strip where scrolled content shows above it.
+
+## 2026-11-26 — Lab version "Storyboard-V3-Ref-Reverse": two stations only
+
+**Lab-only experiment, requested by the user.** Production prompts, the Camera
+plates panel, and the location plan / distant-view copies are unchanged until
+this proves stable. The saved version (`prompt_lab_versions`, copied from
+`Storyboard-V2-Based-V1`) replaces two blocks:
+
+- `siteMap`: each place gets at most `reference` plus `reverse` (180°, its
+  `view` the mirror of the reference). No side, raised, or along-the-path stations.
+- `locationSpatialConsistency`: each shot picks one of the two by the direction
+  the camera looks, and opens with a phrase naming which image is attached
+  ('…attached location reference' / '…attached reverse view'). Any other angle
+  becomes a medium/close shot from the nearer station with one soft background
+  structure; no wide shot from a view neither image shows.
+
+**Why.** Run `70f10856` had every shot, reverses included, claiming "the
+attached location reference" viewpoint across four stations. Unless the right
+plate was attached, the image model got an impossible angle, and each extra
+plate was a fresh text render of the place, so plates drifted from each other.
+Two fixed plates per location are fewer images and a clear attach rule.
+
+**Gives up (if ported).** Supersedes in part `history/camera-stations.md`
+(per-chapter stations, position-along-path stations) and the plan-image step.
+Travel far past a landmark is covered by tighter shots, not a new wide.
+`SITE_MAP_SCHEMA` still allows more stations; only the prompt limits it.
+
 ## 2026-11-10 — Nav label is "Stories Lab", a top-level row
 
 **Decision, requested by the user:** the sidebar entry is renamed "Stories Lab"

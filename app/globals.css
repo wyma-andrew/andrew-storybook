@@ -17,6 +17,9 @@
    two selectors directly. */
 
 @theme inline {
+  /* Monospace fonts carry no Myanmar glyphs; without a named fallback Burmese
+     names inside prompts render as broken clusters. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", "Myanmar Sangam MN", "Noto Sans Myanmar", "Padauk", monospace;
   --color-bg: var(--c-bg);
   --color-panel: var(--c-panel);
   --color-panel-2: var(--c-panel-2);

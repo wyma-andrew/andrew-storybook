@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { ConfirmDialog, Dialog, Input, Select, SelectOption, Textarea, toast } from "@geckoui/geckoui";
-import { ArrowRight, ChevronDown, ChevronRight, Columns2, Copy, Eye, FlaskConical, Save, Play, RefreshCw, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast } from "@geckoui/geckoui";
+import { ArrowRight, ChevronDown, ChevronRight, Columns2, Copy, Eye, FlaskConical, MoreHorizontal, Save, Play, RefreshCw, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { Button, LoadingButton, MiniButton } from "@/components/ui/Button";
 import { Body, Crumb, TopBar, Wrap } from "@/components/ui/Layout";
 import { Tag } from "@/components/ui/Tag";
@@ -81,19 +81,16 @@ function Picker({
   const chapters = storyId ? story?.chapters ?? [] : [];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid flex-1 gap-2 sm:grid-cols-3">
       <div>
-        <span className="text-xs text-fg-3">Story</span>
-        <Select value={storyId ?? ""} onChange={(value) => onStory(value as string)} wrapperClassName="mt-1.5" placeholder="Pick a story">
+        <Select value={storyId ?? ""} onChange={(value) => onStory(value as string)} placeholder="Pick a story">
           {(stories ?? []).map((s) => <SelectOption key={s.id} value={s.id} label={s.title} />)}
         </Select>
       </div>
       <div>
-        <span className="text-xs text-fg-3">Chapter</span>
         <Select
           value={chapterId ?? ""}
           onChange={(value) => onChapter(value as string)}
-          wrapperClassName="mt-1.5"
           placeholder="Pick a chapter"
           disabled={!chapters.length}
         >
@@ -101,8 +98,7 @@ function Picker({
         </Select>
       </div>
       <div>
-        <span className="text-xs text-fg-3">Pass</span>
-        <Select value={pass} onChange={(value) => onPass(value as PromptLabPass)} wrapperClassName="mt-1.5">
+        <Select value={pass} onChange={(value) => onPass(value as PromptLabPass)}>
           {PROMPT_LAB_PASSES.map((p) => <SelectOption key={p.value} value={p.value} label={p.label} />)}
         </Select>
       </div>
@@ -176,19 +172,16 @@ function PromptGroup({
   parts,
   original,
   onChange,
-  defaultOpen,
 }: {
   title: string;
   parts: PromptPart[];
   original: PromptPart[];
   onChange: (parts: PromptPart[]) => void;
-  defaultOpen: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   const [openKeys, setOpenKeys] = useState<Set<number>>(new Set());
   const joined = joinPromptParts(parts);
   const edited = joined !== joinPromptParts(original);
-  const editedCount = parts.filter((p, i) => !samePart(original[i], p)).length;
+  const edits = editedCount(parts, original);
   const allOpen = openKeys.size === parts.length;
 
   function toggle(i: number) {
@@ -199,22 +192,16 @@ function PromptGroup({
   }
 
   return (
-    <section className="rounded-xl border border-line bg-panel-2">
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <Button variant="ghost" className="!px-1" onClick={() => setOpen(!open)}>
-          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-          <span className="text-sm font-medium">{title}</span>
-        </Button>
+    <div>
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
         <span className="text-xs text-fg-3">
           {parts.length} blocks · {joined.length.toLocaleString()} chars · ~{formatTokens(Math.round(joined.length / 4))} tokens
         </span>
-        {edited && <Tag className="!border-warn !text-warn">{editedCount ? `${editedCount} edited` : "Edited"}</Tag>}
+        {edited && <Tag className="!border-warn !text-warn">{edits ? `${edits} edited` : "Edited"}</Tag>}
         <div className="ml-auto flex gap-1.5">
-          {open && (
-            <MiniButton onClick={() => setOpenKeys(allOpen ? new Set() : new Set(parts.map((_, i) => i)))}>
-              {allOpen ? "Collapse all" : "Expand all"}
-            </MiniButton>
-          )}
+          <MiniButton onClick={() => setOpenKeys(allOpen ? new Set() : new Set(parts.map((_, i) => i)))}>
+            {allOpen ? "Collapse all" : "Expand all"}
+          </MiniButton>
           <MiniButton onClick={() => copyText(labeledPrompt(parts), title)}><Copy size={13} /> Copy all</MiniButton>
           <MiniButton onClick={() => copyText(joined, `${title} (raw)`)} title="Exactly what the pass sends, without block labels">
             <Copy size={13} /> Copy raw
@@ -222,8 +209,7 @@ function PromptGroup({
           <MiniButton onClick={() => onChange(original)} disabled={!edited}><RotateCcw size={13} /> Reset all</MiniButton>
         </div>
       </div>
-      {open && (
-        <ul>
+      <ul>
           {parts.map((part, i) => (
             <PromptBlock
               key={`${part.key}-${i}`}
@@ -235,7 +221,71 @@ function PromptGroup({
               onChange={(text) => onChange(parts.map((p, j) => (j === i ? { ...p, text } : p)))}
             />
           ))}
-        </ul>
+      </ul>
+    </div>
+  );
+}
+
+function editedCount(parts: PromptPart[], original: PromptPart[]) {
+  return parts.filter((p, i) => !samePart(original[i], p)).length;
+}
+
+function PromptPanel({
+  system,
+  user,
+}: {
+  system: { parts: PromptPart[]; original: PromptPart[]; onChange: (parts: PromptPart[]) => void };
+  user: { parts: PromptPart[]; original: PromptPart[]; onChange: (parts: PromptPart[]) => void };
+}) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"system" | "user">("system");
+  const tabs = [
+    { key: "system" as const, label: "System", ...system },
+    { key: "user" as const, label: "User message", ...user },
+  ];
+  const active = tabs.find((t) => t.key === tab) ?? tabs[0];
+
+  return (
+    <section className="rounded-xl border border-line bg-panel-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+        <Button variant="ghost" className="!px-1" onClick={() => setOpen(!open)}>
+          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          <span className="text-sm font-medium">Prompt</span>
+        </Button>
+        {tabs.map((t) => {
+          const edited = editedCount(t.parts, t.original);
+          return (
+            <span key={t.key} className="text-xs text-fg-3">
+              {t.label} · {t.parts.length} blocks
+              {edited > 0 && <span className="text-warn"> · {edited} edited</span>}
+            </span>
+          );
+        })}
+        <div className="ml-auto inline-flex rounded-lg border border-line bg-sunken p-0.5" role="tablist">
+          {tabs.map((t) => {
+            const active = open && tab === t.key;
+            return (
+              <Button
+                key={t.key}
+                variant="ghost"
+                role="tab"
+                aria-selected={active}
+                className={`!h-7 !rounded-md !px-3 !text-xs ${active ? "!bg-panel-3 !text-fg shadow-sm" : "!text-fg-3"}`}
+                onClick={() => {
+                  setTab(t.key);
+                  setOpen(true);
+                }}
+              >
+                {t.label}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+      {open && (
+        <div className="border-t border-line">
+          <PromptGroup key={active.key} title={active.label} parts={active.parts} original={active.original} onChange={active.onChange} />
+        </div>
       )}
     </section>
   );
@@ -244,7 +294,7 @@ function PromptGroup({
 function ContextTags({ preview }: { preview: PromptLabPreview }) {
   const c = preview.context;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1.5 text-fg-3 [&>*]:!text-[11px]">
       <Tag>Region: {c.region}</Tag>
       <Tag>Style: {c.visualStyleId ?? "none"}</Tag>
       {preview.pass === "storyboard" && (
@@ -288,35 +338,48 @@ function RunRow({
     });
   }
 
+  const tags = [
+    run.sceneRegen && `Re-shot ${sceneRegenLabel(run.sceneRegen)}`,
+    run.systemPromptEdited && "System edited",
+    run.userPromptEdited && "User edited",
+    run.assetRunId && "Lab assets",
+  ].filter(Boolean);
+
   return (
     <li
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border px-3 py-2.5 ${
-        viewing ? "border-accent bg-hover" : comparing ? "border-line-3 bg-hover" : "border-line"
+      className={`flex items-start gap-1 rounded-lg border ${
+        viewing ? "border-accent bg-hover" : comparing ? "border-line-3 bg-hover" : "border-transparent"
       }`}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate text-sm font-medium">{runName(run)}</span>
-          {run.error && <Tag className="!border-danger-border !bg-danger-bg !text-danger">Failed</Tag>}
-          {run.systemPromptEdited && <Tag>System edited</Tag>}
-          {run.userPromptEdited && <Tag>User edited</Tag>}
-          {run.assetRunId && <Tag>Lab assets</Tag>}
-          {run.sceneRegen && <Tag>Re-shot {sceneRegenLabel(run.sceneRegen)}</Tag>}
-          {versionName && <Tag>Version: {versionName}</Tag>}
-        </div>
-        <div className="mt-0.5 text-xs text-fg-3">
-          {run.label ? `${formatTime(run.createdAt)} · ` : ""}
-          {run.model} · effort {run.reasoningEffort ?? "none"} · {formatSeconds(run.latencyMs)} ·{" "}
-          {formatTokens(run.usage?.totalTokens)} tokens · {run.outputSummary}
-        </div>
-      </div>
-      <div className="flex gap-1.5">
-        <MiniButton onClick={onView}>{viewing ? "Viewing" : "View"}</MiniButton>
-        <MiniButton onClick={onCompare} disabled={viewing}>
-          <Columns2 size={13} /> {comparing ? "Comparing" : "Compare"}
-        </MiniButton>
-        <MiniButton onClick={handleDelete} disabled={removing} aria-label="Delete run"><Trash2 size={13} /></MiniButton>
-      </div>
+      <Button variant="ghost" className="!h-auto min-w-0 flex-1 !justify-start !px-2.5 !py-2 text-left" onClick={onView}>
+        <span className="block min-w-0">
+          <span className="flex items-center gap-1.5">
+            <span className={`size-1.5 shrink-0 rounded-full ${run.error ? "bg-danger" : "bg-fg-3"}`} />
+            <span className="truncate text-sm font-medium">{runName(run)}</span>
+            {comparing && <Columns2 size={12} className="shrink-0 text-fg-3" />}
+          </span>
+          <span className="mt-0.5 block truncate text-xs font-normal text-fg-3">
+            {run.label ? `${formatTime(run.createdAt)} · ` : ""}
+            {versionName ?? "Code default"} · {run.outputSummary}
+          </span>
+          {tags.length > 0 && <span className="mt-0.5 block truncate text-[11px] font-normal text-fg-3">{tags.join(" · ")}</span>}
+        </span>
+      </Button>
+      <Menu placement="bottom-end">
+        <MenuTrigger>
+          {({ toggleMenu }) => (
+            <Button variant="ghost" className="!mt-1.5 !h-7 !px-1.5" aria-label="Run options" disabled={removing} onClick={toggleMenu}>
+              <MoreHorizontal size={14} />
+            </Button>
+          )}
+        </MenuTrigger>
+        <MenuItem disabled={viewing} onClick={onCompare}>
+          <span className="flex items-center gap-2"><Columns2 size={14} /> {comparing ? "Stop comparing" : "Compare with viewed run"}</span>
+        </MenuItem>
+        <MenuItem onClick={handleDelete}>
+          <span className="flex items-center gap-2 text-danger"><Trash2 size={14} /> Delete run</span>
+        </MenuItem>
+      </Menu>
     </li>
   );
 }
@@ -392,6 +455,7 @@ function ShotCard({
 }) {
   const { motionMode, start: copied, video: videoCopied } = shotCopyTexts(shot, styleContext, lighting, motionStyleId, motionOverrides);
   const [showVideo, setShowVideo] = useState(false);
+  const [showFull, setShowFull] = useState(false);
   return (
     <article className="rounded-lg border border-line bg-panel p-3">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -404,15 +468,31 @@ function ShotCard({
         <Tag>{shot.durationS}s</Tag>
         <Tag>Motion: {MOTION_MODE_OPTIONS.find((o) => o.value === motionMode)?.label}</Tag>
         {shot.assetsUsed.map((a) => (
-          <Tag key={`${a.kind}-${a.name}`} title={[a.look, a.station].filter(Boolean).join(" · ") || undefined}>
+          <Tag key={`${a.kind}-${a.name}`} title={a.look || undefined}>
             {a.name}
+            {a.station && <span className="ml-1 text-accent">· {a.station}</span>}
           </Tag>
         ))}
       </div>
-      <CopiedPrompt text={copied} label="Start Frame prompt" />
-      <Button variant="ghost" className="!mt-1 !px-1 !text-xs" onClick={() => setShowVideo(!showVideo)}>
-        {showVideo ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Video prompt
-      </Button>
+      <div className="mt-2 flex items-start gap-2">
+        <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-fg">{shot.prompt}</p>
+        <MiniButton onClick={() => copyText(copied, "Start Frame prompt")} title="Copies the full prompt with style, lighting and framing">
+          <Copy size={13} /> Copy
+        </MiniButton>
+      </div>
+      <div className="mt-1 flex gap-1">
+        <Button variant="ghost" className="!px-1 !text-xs" onClick={() => setShowFull(!showFull)}>
+          {showFull ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Full prompt
+        </Button>
+        <Button variant="ghost" className="!px-1 !text-xs" onClick={() => setShowVideo(!showVideo)}>
+          {showVideo ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Video prompt
+        </Button>
+      </div>
+      {showFull && (
+        <pre className="mt-1.5 whitespace-pre-wrap break-words rounded-md bg-sunken p-2.5 font-mono text-[11.5px] leading-relaxed text-fg-code">
+          {copied}
+        </pre>
+      )}
       {showVideo && (
         <>
           <p className="mt-1 text-xs leading-relaxed text-fg-2">{shot.videoPrompt}</p>
@@ -738,10 +818,16 @@ function MotionPresetEditor({
 }) {
   const style = resolveMotionStyle(styleId);
   const modes = MOTION_MODE_OPTIONS.filter((option) => style.allowedModes.includes(option.value));
+  const editedCount = modes.filter((option) => option.value in edits).length;
+  const [open, setOpen] = useState(false);
   return (
     <section className="rounded-lg border border-line bg-panel p-3">
-      <div className="mb-3 text-xs font-medium tracking-wider text-fg-3 uppercase">Motion preset · {style.name}</div>
-      <div className="space-y-3">
+      <Button variant="ghost" className="!px-1" onClick={() => setOpen(!open)}>
+        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        <span className="text-xs font-medium tracking-wider text-fg-3 uppercase">Motion preset · {style.name}</span>
+        {editedCount > 0 && <span className="text-xs font-normal text-warn">{editedCount} edited</span>}
+      </Button>
+      {open && <div className="mt-3 space-y-3">
         {modes.map((option) => {
           const edited = option.value in edits;
           return (
@@ -771,7 +857,7 @@ function MotionPresetEditor({
             </div>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -871,7 +957,9 @@ function VersionBar({
   skipped,
   dirty,
   onSelect,
+  children,
 }: {
+  children: React.ReactNode;
   pass: PromptLabPass;
   versions: PromptLabVersion[];
   version: PromptLabVersion | null;
@@ -945,35 +1033,48 @@ function VersionBar({
   }
 
   return (
-    <section className="rounded-xl border border-line bg-panel-2 p-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-60 flex-1">
-          <span className="text-xs text-fg-3">Prompt version</span>
-          <Select value={version?.id ?? "code"} onChange={(value) => select(value as string)} wrapperClassName="mt-1.5">
+    // Body's scroll container has py-5 / md:py-9, and sticky offsets start inside that
+    // padding: the negative top pins the bar to the edge so content can't show above it.
+    <section className="sticky -top-5 z-20 -mx-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 shadow-sm md:-top-9">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-60 flex-[2]" title="A version keeps only edited system-prompt blocks and motion text, and swaps them into whichever chapter is open">
+          <Select value={version?.id ?? "code"} onChange={(value) => select(value as string)}>
             <SelectOption value="code" label="Code default" />
             {versions.map((v) => (
               <SelectOption
-              key={v.id}
-              value={v.id}
-              label={`${v.name} (${v.overrides.length} ${v.overrides.length === 1 ? "block" : "blocks"}${hasMotionOverrides(v.motionOverrides) ? " + motion" : ""})`}
-            />
+                key={v.id}
+                value={v.id}
+                label={`${v.name} (${v.overrides.length} ${v.overrides.length === 1 ? "block" : "blocks"}${hasMotionOverrides(v.motionOverrides) ? " + motion" : ""})`}
+              />
             ))}
           </Select>
         </div>
-        <Button onClick={openSave} disabled={!canSave}><Save size={15} /> Save as new</Button>
-        {version && (
-          <>
-            <LoadingButton loading={updating} onClick={handleUpdate} disabled={!dirty || !canSave}>
-              Update &quot;{version.name}&quot;
-            </LoadingButton>
-            <Button variant="danger" onClick={handleDelete}><Trash2 size={15} /> Delete</Button>
-          </>
-        )}
+        {dirty && <Tag className="!border-warn !text-warn">Unsaved</Tag>}
+        <Menu placement="bottom-end">
+          <MenuTrigger>
+            {({ toggleMenu }) => (
+              <Button variant="ghost" className="!px-2" aria-label="Version options" disabled={updating} onClick={toggleMenu}>
+                <Save size={15} /><ChevronDown size={12} />
+              </Button>
+            )}
+          </MenuTrigger>
+          <MenuItem disabled={!canSave} onClick={openSave}>
+            <span className="flex items-center gap-2"><Save size={14} /> Save as new version</span>
+          </MenuItem>
+          {version && (
+            <MenuItem disabled={!dirty || !canSave} onClick={handleUpdate}>
+              <span className="flex items-center gap-2"><Upload size={14} /> Update &quot;{version.name}&quot;</span>
+            </MenuItem>
+          )}
+          {version && (
+            <MenuItem onClick={handleDelete}>
+              <span className="flex items-center gap-2 text-danger"><Trash2 size={14} /> Delete version</span>
+            </MenuItem>
+          )}
+        </Menu>
+        <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
+        {children}
       </div>
-      <p className="mt-2 text-xs text-fg-3">
-        A version keeps only edited system-prompt blocks and motion preset text, and swaps them into whichever chapter is open. Style,
-        region and the user message still come from that chapter.
-      </p>
       {skipped.length > 0 && (
         <p className="mt-1.5 text-xs text-warn">Not in this chapter&apos;s prompt, so not applied: {skipped.join(", ")}</p>
       )}
@@ -1190,70 +1291,78 @@ function Workbench({
         skipped={applied.skipped.map((o) => o.label)}
         dirty={dirty}
         onSelect={onSelectVersion}
-      />
-      <PromptGroup title={`System prompt — ${title}`} parts={systemParts} original={preview.systemParts} onChange={setSystemParts} defaultOpen />
-      <PromptGroup title={`User message — ${title}`} parts={userParts} original={preview.userParts} onChange={setUserParts} defaultOpen={false} />
-
-      <section className="rounded-xl border border-line bg-panel-2 p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-44">
-            <span className="text-xs text-fg-3">Model</span>
-            <Select value={model} onChange={(value) => setModel(value as PromptLabModel)} wrapperClassName="mt-1.5">
-              {PROMPT_LAB_MODELS.map((m) => <SelectOption key={m} value={m} label={m} />)}
-            </Select>
-          </div>
-          <div className="min-w-40">
-            <span className="text-xs text-fg-3">Reasoning effort</span>
-            <Select value={effort} onChange={(value) => setEffort(value as PromptLabEffort)} wrapperClassName="mt-1.5">
-              {PROMPT_LAB_EFFORTS.map((e) => (
-                <SelectOption key={e} value={e} label={e === "default" ? `default (${preview.productionEffort ?? "none"})` : e} />
-              ))}
-            </Select>
-          </div>
-          <div className="min-w-48 flex-1">
-            <span className="text-xs text-fg-3">Label</span>
-            <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="e.g. stricter lighting rule" className="mt-1.5" />
-          </div>
-          <LoadingButton variant="primary" loading={running} loadingText="Running…" onClick={handleRun} disabled={running}>
-            <Play size={15} /> Run
-          </LoadingButton>
+      >
+        <div className="min-w-36 flex-1">
+          <Select value={model} onChange={(value) => setModel(value as PromptLabModel)}>
+            {PROMPT_LAB_MODELS.map((m) => <SelectOption key={m} value={m} label={m} />)}
+          </Select>
         </div>
-        <p className="mt-2 text-xs text-fg-3">Runs are saved here only. The chapter&apos;s assets, scenes and shots are never changed.</p>
-      </section>
-
-      {!!runs?.length && (
-        <section>
-          <div className="mb-2 text-xs font-medium tracking-wider text-fg-3 uppercase">Runs — {title}</div>
-          <ul className="space-y-1.5">
-            {runs.map((r) => (
-              <RunRow
-                key={r.id}
-                run={r}
-                versionName={versions.find((v) => v.id === r.versionId)?.name ?? null}
-                viewing={r.id === runId}
-                comparing={r.id === compareId}
-                onView={() => {
-                  setRunId(r.id);
-                  if (compareId === r.id) setCompareId(null);
-                }}
-                onCompare={() => setCompareId(compareId === r.id ? null : r.id)}
-              />
+        <div className="min-w-44 flex-1" title="Reasoning effort">
+          <Select value={effort} onChange={(value) => setEffort(value as PromptLabEffort)}>
+            {PROMPT_LAB_EFFORTS.map((e) => (
+              <SelectOption key={e} value={e} label={e === "default" ? `default (${preview.productionEffort ?? "none"})` : e} />
             ))}
-          </ul>
-        </section>
-      )}
+          </Select>
+        </div>
+        <div className="min-w-40 flex-[2]">
+          <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Run label, e.g. stricter lighting rule" />
+        </div>
+        <LoadingButton
+          variant="primary"
+          loading={running}
+          loadingText="Running…"
+          onClick={handleRun}
+          disabled={running}
+          title="Runs are saved here only. The chapter's assets, scenes and shots are never changed."
+        >
+          <Play size={15} /> Run
+        </LoadingButton>
+      </VersionBar>
+      <PromptPanel
+        system={{ parts: systemParts, original: preview.systemParts, onChange: setSystemParts }}
+        user={{ parts: userParts, original: preview.userParts, onChange: setUserParts }}
+      />
 
-      {runId && runs?.some((r) => r.id === runId) && (
-        <RunOutput
-          runId={runId}
-          compareId={compareId}
-          motionEdits={motionEdits}
-          onMotionChange={setMotionEdits}
-          onLoadPrompts={loadPrompts}
-          onUseAssets={onUseAssets}
-          onReshoot={openReshoot}
-        />
-      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="lg:sticky lg:top-8">
+          <div className="mb-2 text-xs font-medium tracking-wider text-fg-3 uppercase">Runs — {title}</div>
+          {runs?.length ? (
+            <ul className="space-y-1 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
+              {runs.map((r) => (
+                <RunRow
+                  key={r.id}
+                  run={r}
+                  versionName={versions.find((v) => v.id === r.versionId)?.name ?? null}
+                  viewing={r.id === runId}
+                  comparing={r.id === compareId}
+                  onView={() => {
+                    setRunId(r.id);
+                    if (compareId === r.id) setCompareId(null);
+                  }}
+                  onCompare={() => setCompareId(compareId === r.id ? null : r.id)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-fg-3">No runs yet.</p>
+          )}
+        </aside>
+        <div className="min-w-0">
+          {runId && runs?.some((r) => r.id === runId) ? (
+            <RunOutput
+              runId={runId}
+              compareId={compareId}
+              motionEdits={motionEdits}
+              onMotionChange={setMotionEdits}
+              onLoadPrompts={loadPrompts}
+              onUseAssets={onUseAssets}
+              onReshoot={openReshoot}
+            />
+          ) : (
+            <Missing>Pick a run to see its output.</Missing>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1330,18 +1439,10 @@ export default function PromptLabPage() {
 
       <Body>
         <Wrap wide>
-          <div className="mb-6">
-            <div className="mb-2 flex items-center gap-2 text-accent">
-              <FlaskConical size={18} />
-              <span className="text-xs font-medium tracking-wider uppercase">Story pass test bench</span>
-            </div>
-            <h1 className="text-2xl font-semibold">Stories Lab</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-fg-2">
-              See exactly what a pass sends for a chapter, edit it, run it on any model, and compare the copied prompts side by side.
-            </p>
-          </div>
-
-          <section className="mb-5 rounded-xl border border-line bg-panel-2 p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 className="flex items-center gap-2 text-lg font-semibold">
+              <FlaskConical size={17} className="text-accent" /> Stories Lab
+            </h1>
             <Picker
               storyId={storyId}
               chapterId={chapterId}
@@ -1362,7 +1463,7 @@ export default function PromptLabPage() {
                 clearRuns();
               }}
             />
-          </section>
+          </div>
 
           {chapterId ? (
             <ChapterWorkbench
