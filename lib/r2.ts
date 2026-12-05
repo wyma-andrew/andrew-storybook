@@ -118,24 +118,6 @@ export function transcriptObjectKey(projectId: string, fileName: string) {
   return `${transcriptProjectPrefix(projectId)}source/${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
 }
 
-export function recapV2ProjectPrefix(projectId: string) {
-  return `recap-v2/${projectId}/`;
-}
-
-export function recapV2ObjectKey(projectId: string, kind: "source" | "render" | "logo", fileName: string) {
-  return `${recapV2ProjectPrefix(projectId)}${kind}/${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
-}
-
-// The speech worker's raw segments and stamps, so lines can be re-split after
-// a segmentation change without listening again.
-export function recapV2AsrKey(projectId: string) {
-  return `${recapV2ProjectPrefix(projectId)}asr/transcript.json`;
-}
-
-export function recapV2NarrationKey(projectId: string, hash: string) {
-  return `${recapV2ProjectPrefix(projectId)}narration/${hash}.wav`;
-}
-
 export function splitterProjectPrefix(projectId: string) {
   return `splitter/${projectId}/`;
 }
@@ -171,6 +153,32 @@ export function movieRecapNarrationTimingKey(projectId: string, hash: string) {
 
 export function movieRecapObjectKey(projectId: string, kind: "source" | "logo" | "render" | "subtitle" | "analysis", fileName: string) {
   const prefix = kind === "logo" ? `${movieRecapProjectPrefix(projectId)}logo/` : movieRecapAssetPrefix(projectId, kind);
+  return `${prefix}${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
+}
+
+export function recapV3ProjectPrefix(projectId: string) {
+  return `recap-v3/${projectId}/`;
+}
+
+export function recapV3AssetPrefix(projectId: string, kind: "source" | "narration" | "render" | "subtitle" | "analysis") {
+  return `${recapV3ProjectPrefix(projectId)}${kind}/`;
+}
+
+// Narration audio, keyed by WHAT WAS SAID rather than by beat number: the same
+// words in the same voice synthesize to the same clip, so a re-render pays
+// nothing for lines that did not change, and editing one line re-synthesizes
+// only that one. Under the project prefix, so deleting the project takes the
+// cache with it (see history/movie-recap.md on prefix deletion).
+export function recapV3NarrationKey(projectId: string, hash: string) {
+  return `${recapV3AssetPrefix(projectId, "narration")}${hash}.wav`;
+}
+
+export function recapV3NarrationTimingKey(projectId: string, hash: string) {
+  return `${recapV3AssetPrefix(projectId, "narration")}${hash}.beats.json`;
+}
+
+export function recapV3ObjectKey(projectId: string, kind: "source" | "logo" | "render" | "subtitle" | "analysis", fileName: string) {
+  const prefix = kind === "logo" ? `${recapV3ProjectPrefix(projectId)}logo/` : recapV3AssetPrefix(projectId, kind);
   return `${prefix}${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
 }
 

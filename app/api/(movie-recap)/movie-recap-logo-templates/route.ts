@@ -12,8 +12,8 @@ import {
 import { parseLogoUpload } from "@/lib/logo-upload";
 import { supabaseRoute } from "@/lib/supabase/route";
 
-// A template's image comes either inline (Recap V2 and new uploads) or from a
-// Movie Recap project's already uploaded logo.
+// A template's image comes either inline (new uploads) or from a Movie Recap
+// project's already uploaded logo.
 async function projectLogo(db: Awaited<ReturnType<typeof supabaseRoute>>, projectId: string) {
   const { data: project, error } = await db
     .from("movie_recap_projects")

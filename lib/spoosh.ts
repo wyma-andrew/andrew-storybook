@@ -6,16 +6,16 @@ import { invalidationPlugin } from "@spoosh/plugin-invalidation";
 import { cachePlugin } from "@spoosh/plugin-cache";
 import { optimisticPlugin } from "@spoosh/plugin-optimistic";
 import { pollingPlugin } from "@spoosh/plugin-polling";
-import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage } from "@/lib/api/types";
+import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage, RecapV3Progress, RecapV3Project, RecapV3ProjectPatch, RecapV3RenderLog, RecapV3Episode, RecapV3SocialPost, RecapV3SpeechLanguage } from "@/lib/api/types";
 import type { CoverageMode } from "@/lib/constants/coverage-modes";
 import type { CharacterLook } from "@/lib/character-looks";
 import type { UserFeatures } from "@/lib/constants/features";
 import type { StoryBundle } from "@/lib/story-transfer";
 import type { MovieRecapSceneTimingPlan } from "@/lib/movie-recap-scene-plan";
+import type { RecapV3SceneTimingPlan } from "@/lib/recap-v3-scene-plan";
 import type { VoiceLabItem, VoiceLabProject } from "@/lib/voice-lab";
 import type { PromptLabPreview, PromptLabRun, PromptLabRunBody, PromptLabRunSummary, PromptLabSceneRunBody, PromptLabVersion, PromptLabVersionBody } from "@/lib/prompt-lab";
 import type { TranslateProgress, TranslateProject, TranslateProjectListItem, TranslateProjectPatch } from "@/lib/translate";
-import type { RecapV2Progress, RecapV2Project, RecapV2ProjectListItem, RecapV2ProjectPatch } from "@/lib/recap-v2";
 import type { SplitterListItem, SplitterPatch, SplitterProgress, SplitterProject } from "@/lib/splitter";
 import type { TranscriptProgress, TranscriptProject, TranscriptProjectListItem } from "@/lib/transcript-project";
 
@@ -48,39 +48,6 @@ export type ApiSchema = {
     POST: { data: TranscriptProject; body: { parts: { partNumber: number; etag: string }[] } };
   };
   "transcript-projects/:id/transcribe": { POST: { data: TranscriptProject } };
-  "recap-v2-projects": {
-    GET: { data: RecapV2ProjectListItem[] };
-    POST: { data: RecapV2Project; body: {
-      fileName: string; contentType: string; sizeBytes: number; durationSeconds: number;
-      width: number; height: number; lastModified: number;
-    } };
-  };
-  "recap-v2-projects/:id": {
-    GET: { data: RecapV2Project };
-    PATCH: { data: RecapV2Project; body: RecapV2ProjectPatch };
-    DELETE: { data: null };
-  };
-  "recap-v2-projects/:id/progress": {
-    GET: { data: RecapV2Progress };
-  };
-  "recap-v2-projects/:id/cover": {
-    POST: { data: RecapV2Project; body: { sourceObjectKey: string; imageBase64: string } };
-  };
-  "recap-v2-projects/:id/source/multipart": {
-    GET: { data: { parts: { partNumber: number; etag: string; size: number }[] } };
-    POST: { data: RecapV2Project };
-  };
-  "recap-v2-projects/:id/source/multipart/part": {
-    POST: { data: { uploadUrl: string }; body: { partNumber: number } };
-  };
-  "recap-v2-projects/:id/source/multipart/complete": {
-    POST: { data: RecapV2Project; body: { parts: { partNumber: number; etag: string }[] } };
-  };
-  "recap-v2-projects/:id/transcribe": { POST: { data: RecapV2Project } };
-  "recap-v2-projects/:id/resplit": { POST: { data: RecapV2Project } };
-  "recap-v2-projects/:id/translate": { POST: { data: RecapV2Project } };
-  "recap-v2-projects/:id/render": { POST: { data: RecapV2Project } };
-  "recap-v2-projects/:id/render/download": { GET: { data: { url: string }; query?: { file?: "srt" } } };
   "splitter-projects": {
     GET: { data: SplitterListItem[] };
     POST: { data: SplitterProject; body: {
@@ -107,10 +74,6 @@ export type ApiSchema = {
   "splitter-projects/:id/plan": { POST: { data: SplitterProject } };
   "splitter-projects/:id/split": { POST: { data: SplitterProject } };
   "splitter-projects/:id/parts/:n/download": { GET: { data: { url: string } } };
-  "recap-v2-projects/:id/logo": {
-    POST: { data: RecapV2Project; body: { fileName: string; contentType: string; imageBase64: string } | { templateId: string } };
-    DELETE: { data: RecapV2Project };
-  };
   "translate-projects": {
     GET: { data: TranslateProjectListItem[] };
     POST: { data: TranslateProject; body: {
@@ -206,6 +169,9 @@ export type ApiSchema = {
   "labs/prompt/runs/:id": {
     GET: { data: PromptLabRun };
     DELETE: { data: null };
+  };
+  "labs/prompt/runs/:id/layout": {
+    POST: { data: PromptLabRun };
   };
   "labs/prompt/runs/:id/scenes/:index": {
     POST: { data: PromptLabRun; body: PromptLabSceneRunBody };
@@ -404,6 +370,189 @@ export type ApiSchema = {
     DELETE: { data: MovieRecapSocialPost };
   };
   "movie-recaps/:id/render/cancel": {
+    POST: { data: { cancelled: boolean } };
+  };
+  "recap-v3-projects": {
+    GET: { data: RecapV3Project[] };
+    POST: {
+      data: RecapV3Project;
+      body: {
+        // Source pixel dimensions, read from the file in the browser. Optional:
+        // a file whose metadata cannot be read still uploads.
+        width?: number;
+        height?: number;
+        fileName: string;
+        contentType: string;
+        sizeBytes: number;
+        durationSeconds: number;
+        lastModified: number;
+      };
+    };
+  };
+  "recap-v3-projects/:id": {
+    GET: { data: RecapV3Project };
+    PATCH: {
+      data: RecapV3Project;
+      body: RecapV3ProjectPatch;
+    };
+    DELETE: { data: null };
+  };
+  "recap-v3-projects/:id/progress": {
+    GET: { data: RecapV3Progress };
+  };
+  "recap-v3-projects/:id/source/multipart": {
+    GET: { data: { parts: { partNumber: number; etag: string; size: number }[] } };
+    POST: { data: RecapV3Project };
+    DELETE: { data: null };
+  };
+  "recap-v3-projects/:id/source/replace": {
+    POST: {
+      data: RecapV3Project;
+      body: {
+        fileName: string;
+        contentType: string;
+        sizeBytes: number;
+        durationSeconds: number;
+        width?: number;
+        height?: number;
+        lastModified: number;
+        // "same" keeps the narrative script for a better-quality copy of the
+        // same video; anything else clears it.
+        mode: "same" | "different";
+      };
+    };
+  };
+  "recap-v3-projects/:id/source/multipart/part": {
+    POST: { data: { uploadUrl: string }; body: { partNumber: number } };
+  };
+  "recap-v3-projects/:id/source/multipart/complete": {
+    POST: { data: RecapV3Project; body: { parts: { partNumber: number; etag: string }[] } };
+  };
+  "recap-v3-projects/:id/cover": {
+    POST: { data: RecapV3Project; body: { sourceObjectKey: string; imageBase64: string } };
+  };
+  "recap-v3-projects/:id/logo/presign": {
+    POST: {
+      data: { fileName: string; objectKey: string; contentType: string; url: string; uploadUrl: string };
+      body: { fileName: string; contentType: string; sizeBytes: number };
+    };
+  };
+  "recap-v3-projects/:id/logo": {
+    POST: {
+      data: RecapV3Project;
+      body: { fileName: string; objectKey: string; url: string; contentType: string; sizeBytes: number };
+    };
+    DELETE: { data: RecapV3Project };
+  };
+  "recap-v3-logo-templates": {
+    GET: { data: MovieRecapLogoTemplate[] };
+    POST: { data: MovieRecapLogoTemplate; body: { projectId?: string; name: string; logoWatermarkText?: string | null; fileName?: string; contentType?: string; imageBase64?: string } };
+  };
+  "recap-v3-logo-templates/:id": {
+    POST: { data: RecapV3Project; body: { projectId: string } };
+    PATCH: { data: MovieRecapLogoTemplate; body: { projectId?: string; name?: string; logoWatermarkText?: string | null; replaceLogo?: boolean; fileName?: string; contentType?: string; imageBase64?: string } };
+    DELETE: { data: null };
+  };
+  // The Transcript step's Auto mode: reads the source's dialogue and describes
+  // its scenes into `transcriptText`. Synchronous like the render: the request
+  // stays open for the whole run, and the browser polls the project row for its
+  // stage meanwhile. storyOnly: redo the parked Burmese retelling instead.
+  "recap-v3-projects/:id/transcript": {
+    POST: { data: RecapV3Project; body: { storyOnly?: boolean; dialogueOnly?: boolean; language?: RecapV3SpeechLanguage } };
+  };
+  "recap-v3-projects/:id/transcript/cancel": {
+    POST: { data: { cancelled: boolean } };
+  };
+  // Builds and MEASURES the script without cutting anything: reads the source,
+  // divides the story across the film's own scenes, and speaks every beat so an
+  // overrun is a number the user can act on. Synchronous like the render, with
+  // the browser polling the project row for its stage.
+  // `episodeId` on these script and render routes targets that episode's own
+  // beats and output; the response then carries the episode too.
+  "recap-v3-projects/:id/script": {
+    POST: { data: RecapV3Project & { episode?: RecapV3Episode | null }; body?: { revoice?: boolean; episodeId?: string } };
+  };
+  "recap-v3-projects/:id/script/clear": {
+    POST: { data: RecapV3Project & { episode?: RecapV3Episode | null }; body?: { episodeId?: string } };
+  };
+  "recap-v3-projects/:id/script/cancel": {
+    POST: { data: RecapV3Project };
+  };
+  // Rebuilds ONE edited beat: writes its text, replaces its audio and timing,
+  // and rebuilds the combined narration master from cached neighbours. The
+  // legacy `measure: false` path remains server-compatible but has no UI action.
+  "recap-v3-projects/:id/script/beat": {
+    POST: { data: RecapV3Project & { episode?: RecapV3Episode; failed: number[] }; body: { index: number; text: string; measure?: boolean; episodeId?: string } };
+  };
+  "recap-v3-projects/:id/script/beat/preview": {
+    POST: {
+      data: { audioBase64: string; contentType: "audio/wav"; durationSeconds: number; cached: boolean };
+      body: { index: number; episodeId?: string };
+    };
+  };
+  // Writes SEVERAL edited beats back in one go — the paste half of the copyable
+  // prompt. Never speaks them: changed beats are marked stale and must each be
+  // rebuilt from the Narrative Script panel.
+  "recap-v3-projects/:id/script/beats": {
+    POST: {
+      data: RecapV3Project & { changed: number; episode?: RecapV3Episode };
+      body: { edits: { index: number; text: string }[]; episodeId?: string };
+    };
+  };
+  // Rebuilds several beats in one request: each is spoken, then the narration
+  // master is patched once. `failed` lists beats the voice refused.
+  "recap-v3-projects/:id/script/beats/rebuild": {
+    POST: {
+      data: RecapV3Project & { episode?: RecapV3Episode; failed: number[] };
+      body: { edits: { index: number; text: string }[]; episodeId?: string };
+    };
+  };
+  "recap-v3-projects/:id/script/scene-plan": {
+    POST: { data: { plan: RecapV3SceneTimingPlan; measured: boolean }; body?: { episodeId?: string } };
+  };
+  "recap-v3-projects/:id/render": {
+    // mock: skip the paid AI steps and render canned narration instead — for
+    // iterating on overlay/subtitle design.
+    // `renderLog` is how every shot actually came out. It rides on the response
+    // instead of being stored: the browser keeps a per-project history of it in
+    // localStorage. Null when the render failed — and when it was queued on
+    // GitHub Actions (renderStatus comes back "running"; poll the row).
+    POST: {
+      data: RecapV3Project & { renderLog: RecapV3RenderLog | null; episode?: RecapV3Episode };
+      body: { mock?: boolean; episodeId?: string };
+    };
+  };
+  "recap-v3-projects/:id/episodes": {
+    GET: { data: RecapV3Episode[] };
+    POST: { data: RecapV3Episode; body: { name: string; startBeat: number; endBeat: number } };
+  };
+  "recap-v3-projects/:id/episodes/:episodeId": {
+    PATCH: { data: RecapV3Episode; body: { name: string } };
+    DELETE: { data: null };
+  };
+  "recap-v3-projects/:id/episodes/:episodeId/download": {
+    GET: { data: { url: string } };
+  };
+  "recap-v3-projects/:id/episodes/:episodeId/facebook": {
+    POST: { data: RecapV3SocialPost; body: { description: string; publishAt: string } };
+  };
+  "recap-v3-projects/:id/episodes/:episodeId/social-posts": {
+    GET: { data: RecapV3SocialPost[] };
+  };
+  "recap-v3-projects/:id/render/download": {
+    GET: { data: { url: string } };
+  };
+  "recap-v3-projects/:id/facebook": {
+    POST: { data: RecapV3SocialPost; body: { description: string; publishAt: string } };
+  };
+  "recap-v3-projects/:id/social-posts": {
+    GET: { data: RecapV3SocialPost[] };
+  };
+  "recap-v3-social-posts/:id": {
+    PATCH: { data: RecapV3SocialPost; body: { description?: string; publishAt?: string } };
+    DELETE: { data: RecapV3SocialPost };
+  };
+  "recap-v3-projects/:id/render/cancel": {
     POST: { data: { cancelled: boolean } };
   };
   "auth/me": {

@@ -1,9 +1,29 @@
 # Recap V2
 
-Covers: `app/(app)/(recap-v2)/**`, `app/api/(recap-v2)/**`,
+Covers (removed 2026-12-05): `app/(app)/(recap-v2)/**`, `app/api/(recap-v2)/**`,
 `components/recap-v2/**`, `lib/recap-v2*.ts`,
 `lib/prompts/recap-v2-translation.ts`, `lib/video-framing.ts`, and the
 `recap_v2_projects` migrations (`20261114120000_recap_v2_restore.sql`).
+
+## 2026-12-05 — Recap V2 removed again, for Recap V3 *(supersedes the 2026-11-14 restore)*
+
+**Decision, requested by the user:** Recap V2 is deleted completely — page, nav
+item, API, `components/recap-v2/`, `lib/recap-v2*.ts`, its translation prompt,
+`lib/gemini.ts` (only V2 used the free-key pool), the word-stamp Whisper call,
+the Spoosh schema and the R2 key helpers. Migration
+`20261205120000_drop_recap_v2_projects_again.sql` drops `recap_v2_projects`,
+and every object under `recap-v2/` in R2 is deleted. Both were confirmed by the
+user as permanent, knowing V2 had been restored once before.
+
+**Why:** the user is starting Recap V3 from Movie Recap's flow instead (see
+`history/recap-v3.md`).
+
+**Kept:** Splitter used V2's job slot; it moved to `lib/splitter-job.ts`,
+Splitter-only. `lib/video-framing.ts` stays for Splitter.
+
+**Consequence:** the entries below describe code that no longer exists. They
+stay as the record of the Smart Sync port (recap-en-to-mm), which is the likely
+reference if V3 takes on sentence-level timing.
 
 ## 2026-11-15 — No Title / Extra text; settings in V1-style tabs
 

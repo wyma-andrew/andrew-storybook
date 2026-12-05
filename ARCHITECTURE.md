@@ -49,7 +49,7 @@ app/
     voice-overs/               Edit narration text overrides and shot ranges
     (movie-recap)/movie-recaps/ Recap CRUD, source/logo upload, episodes, default and episode render
     (translate)/translate-projects/ Translate CRUD, multipart source upload, MP4 render
-    (recap-v2)/recap-v2-projects/ Recap V2 CRUD, upload, transcribe, translate, Smart Sync render, logo, SRT
+    (recap-v3)/recap-v3-projects/ Recap V3: Movie Recap's routes copied onto V3 tables
     (splitter)/splitter-projects/ Splitter CRUD, upload, check cuts, split into parts, part download
     (transcript)/transcript-projects/ Burmese video upload and speech-to-text
     labs/voice/                Authenticated proxy to the VoxCPM2 lab worker
@@ -62,8 +62,8 @@ app/
       movie-recap/             Recap project list + five-step editor (URL: /movie-recap)
     (translate)/
       translate/               Translate project list, upload and editor (URL: /translate)
-    (recap-v2)/
-      recap-v2/                Recap V2 project list, upload and editor (URL: /recap-v2)
+    (recap-v3)/
+      recap-v3/                Recap V3 list + five-step editor, copied from Movie Recap (URL: /recap-v3)
     (splitter)/
       splitter/                Splitter project list, upload and editor (URL: /splitter)
     (transcript)/
@@ -79,7 +79,7 @@ app/
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Stories, Stories Lab (admin), Movie Recap, Recap V2, Voice Lab, Other (Transcript, Translate, Splitter, Video Cutter via `components/other-tools.ts`), Admin.
+  Sidebar.tsx                  Persistent left nav: Stories, Stories Lab (admin), Movie Recap, Recap V3, Voice Lab, Other (Transcript, Translate, Splitter, Video Cutter via `components/other-tools.ts`), Admin.
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)
@@ -394,26 +394,30 @@ discarding either; an explicit delete removes synced timing. The server download
 and selected subtitle timing with ffmpeg/libass, and saves an MP4 back to R2.
 The editor follows a render through `GET translate-projects/:id/progress`.
 
-### Recap V2
+### Recap V3
 
-- UI: `app/(app)/(recap-v2)/recap-v2/` and `components/recap-v2/RecapV2Editor.tsx`
-- API: `app/api/(recap-v2)/recap-v2-projects/`
-- Storage: `recap_v2_projects` (gated by `movie_recap`) and `recap-v2/<id>/` in R2
+- UI: `app/(app)/(recap-v3)/recap-v3/` and `components/recap-v3/`
+- API: `app/api/(recap-v3)/recap-v3-projects/`, `recap-v3-social-posts/`, `recap-v3-logo-templates/`
+- Storage: `recap_v3_projects`, `recap_v3_episodes`, `recap_v3_social_posts` (gated by `movie_recap`) and `recap-v3/<id>/` in R2
 
-A port of the recap-en-to-mm tool: a recap narrated in any language becomes a
-Burmese-narrated one. **Transcribe** (`lib/recap-v2-transcribe.ts`) listens
-with FunASR (Chinese) or whisper-mm with word stamps (other languages, or
-auto), and `buildRecapV2Units()` cuts whole-sentence lines whose picture
-windows tile the source; the raw transcript is kept in R2 for `…/resplit`.
-**Translate** (`lib/recap-v2-translate.ts`) builds a story memory, then
-translates ID-locked batches with Gemini on a pool of free-tier keys
-(`lib/gemini.ts`), checks them (`lib/recap-v2-checks.ts`)
-and audits them. **Render** (`lib/recap-v2-render.ts`) speaks each line
-through `lib/tts/` (raw clip cached by content), optionally trims edge silence,
-retimes each window's picture to its line (max 1.25×, then the tail is cut),
-frames it (`lib/video-framing.ts`), and burns captions plus Movie Recap's
-corner logo and watermark (shared logo templates); it also writes an SRT. All steps share one job slot (`job_*` columns,
-`lib/recap-v2-job.ts`), polled through `…/progress`.
+A copy of Movie Recap (every flow above: upload, transcript, narrative script,
+episodes, customize, render, Facebook scheduling) on its own tables, code
+(`lib/recap-v3*.ts`, `lib/constants/recap-v3.ts`) and GitHub job
+(`lib/recap-v3-job-dispatch.ts` → `.github/workflows/recap-v3-job.yml` →
+`scripts/recap-v3-job.ts`), so it can change without touching Movie Recap.
+Logo templates (`movie_recap_logo_templates`), voices (`lib/tts/`) and the
+OpenAI passes stay shared; `recap-v3-logo-templates` is the same template table
+seen from V3 projects.
+
+Where V3 differs: timing is sentence start/end (Smart Sync, as in
+recap-en-to-mm). The Transcript step only auto-generates: speech-worker word
+stamps → sentence units (`lib/recap-v3-sentences.ts`) stored in `transcript`
+and shown as `#id start-end text`. The Burmese story is `#id text`, matched
+strictly by id (`lib/recap-v3-manual-script.ts`); each beat's picture window is
+the midpoint between its unit and its neighbours, and
+`lib/recap-v3-scene-plan.ts` fits each window to its narration (≤1.25× then
+trim, exact stretch, or ≤1.35× slow plus spread holds). No 3s/1s cadence, no
+Raw Video mode, no transcript import.
 
 ### Splitter
 
@@ -424,8 +428,8 @@ corner logo and watermark (shared logo templates); it also writes an SRT. All st
 Cuts an uploaded video into parts of N minutes (`lib/splitter-render.ts`); a
 smart cut moves each cut to the next pause in the sound (`lib/splitter.ts`).
 Each part is re-encoded with the chosen frame, text box and part number, and
-uploaded to R2. Check cuts plans without rendering. Same job slot pattern as
-Recap V2.
+uploaded to R2. Check cuts plans without rendering. Plan and split share one
+job slot (`job_*` columns, `lib/splitter-job.ts`).
 
 ### Transcript
 
@@ -629,6 +633,9 @@ auth.users
   -> movie_recap_projects.owner_id
        -> movie_recap_episodes.project_id
        -> movie_recap_social_posts.project_id
+  -> recap_v3_projects.owner_id
+       -> recap_v3_episodes.project_id
+       -> recap_v3_social_posts.project_id
   -> translate_projects.owner_id
 
 voice_over_segments.start_shot_id / end_shot_id -> shots.id
@@ -650,6 +657,7 @@ voice_over_segments.start_shot_id / end_shot_id -> shots.id
 | `movie_recap_episodes` | Named beat ranges with their own narration script, run status, and one rendered MP4 |
 | `movie_recap_range_renders` | Legacy: rows from the removed beat-range render; nothing reads it |
 | `movie_recap_social_posts` | Facebook Reels scheduled from the default render or an episode (`episode_id`): video id, caption, publish time, status |
+| `recap_v3_projects`, `recap_v3_episodes`, `recap_v3_social_posts` | Recap V3's copies of the three Movie Recap tables above |
 | `translate_projects` | Owned source upload, SRT, blur/subtitle settings, and rendered MP4 |
 
 All tables have RLS. Deleting a story cascades through its owned hierarchy;
@@ -715,6 +723,7 @@ location/character reference-image rows remain URL-only and unrelated to it. The
 | Shot prompts holding the location reference | `history/shot-location-consistency.md` |
 | Chapter image gallery and R2 uploads | `history/chapter-images.md` |
 | Movie Recap phase-one projects and uploads | `history/movie-recap.md` |
+| Recap V3 (copy of Movie Recap) and Recap V2's removal | `history/recap-v3.md`, `history/recap-v2.md` |
 | Translated SRT projects and rendering | `history/translate.md` |
 | Per-user feature access and the admin user manager | `history/admin-users.md` |
 | Story export/import bundle format | `history/story-transfer.md` |

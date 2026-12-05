@@ -1,0 +1,428 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { detectContentCrop } from "./recap-v3-crop";
+import { downloadRecapV3Source } from "./recap-v3-source-download";
+import { storyBlocksOrThrow, type StoryBlock } from "./recap-v3-manual-script";
+import {
+  ensureNarrationMaster,
+  narrationClip,
+  narrationHash,
+  narrationMasterObjectKeys,
+  narrationMasterTexts,
+  narrationDurationAtRate,
+  silentNarrationClip,
+} from "./recap-v3-narration";
+import { trimFailureMessage } from "./recap-v3";
+import { estimateSpokenSeconds } from "./recap-v3-speech";
+import { writeRecapV3Script, type RecapColumnSnapshot } from "./recap-v3-episode";
+import { deleteObject, deletePrefix, recapV3AssetPrefix, recapV3NarrationKey, recapV3ObjectKey, putObject } from "./r2";
+import { resolveMovieRecapVoice } from "./tts/voices";
+import {
+  RECAP_V3_NARRATION_PLAYBACK_RATE,
+  RECAP_V3_PLAYBACK_SPEED,
+} from "./constants/recap-v3";
+import type {
+  RecapV3Episode,
+  RecapV3NarrationSegment,
+  RecapV3Project,
+  RecapV3RenderAnalysis,
+  RecapV3RenderStage,
+} from "./api/types";
+import type { supabaseRoute } from "./supabase/route";
+
+type Db = Awaited<ReturnType<typeof supabaseRoute>>;
+
+// THE SCRIPT RUN: everything a recap needs decided and MEASURED, with nothing
+// cut yet.
+//
+// It matches the Burmese story to the source's sentence units by id, measures
+// every beat, and prepares the cached narration master. Each beat's picture is
+// its unit's midpoint window; the render fits it to the narration (Smart Sync,
+// lib/recap-v3-scene-plan.ts).
+
+const round2 = (value: number) => Number(value.toFixed(2));
+
+function narrationTimelineRates() {
+  return {
+    videoSpeed: RECAP_V3_PLAYBACK_SPEED,
+    narrationRate: RECAP_V3_NARRATION_PLAYBACK_RATE,
+  };
+}
+
+function beatOf(block: StoryBlock, blockIndex: number): RecapV3NarrationSegment {
+  return {
+    shots: [{ sourceStartS: block.startS, sourceEndS: block.endS }],
+    text: block.text,
+    originalText: block.text,
+    blockIndex,
+    blockStartS: block.startS,
+    blockEndS: block.endS,
+    unitId: block.id,
+    speechStartS: block.speechStartS,
+    speechEndS: block.speechEndS,
+  };
+}
+
+// Same reasoning as the render's own map: one script run per project, reachable
+// from a separate cancel request, surviving the module reload `next dev` does on
+// every save.
+const activeScriptRuns: Map<string, AbortController> = ((
+  globalThis as { __recapV3Scripts?: Map<string, AbortController> }
+).__recapV3Scripts ??= new Map());
+
+export function cancelRecapV3Script(projectId: string) {
+  const controller = activeScriptRuns.get(projectId);
+  controller?.abort();
+  return Boolean(controller);
+}
+
+function setStage(
+  db: Db,
+  projectId: string,
+  stage: RecapV3RenderStage,
+  current: number | null = null,
+  total: number | null = null
+) {
+  return db
+    .from("recap_v3_projects")
+    .update({ script_stage: stage, script_progress_current: current, script_progress_total: total })
+    .eq("id", projectId);
+}
+
+// The ROW decides whether this run should still be going, not just the
+// AbortController — a cancel that cannot reach this process's controller still
+// writes the row, and without this check the run would carry on and then
+// overwrite it. Same fix as the render's.
+async function cancelledElsewhere(db: Db, projectId: string) {
+  const { data } = await db.from("recap_v3_projects").select("script_status").eq("id", projectId).single();
+  return Boolean(data) && data!.script_status !== "running";
+}
+
+/**
+ * Parse the typed story, speak every beat and write the measured script.
+ *
+ * Writes its own status rather than throwing, so the caller just re-reads the
+ * row — same contract as the render.
+ */
+// `revoice` keeps the beats as they are — text, edits, footage — and only speaks
+// them again with the project's current voice. For a voice change; Resync is the
+// path that rebuilds beats from the story.
+// With `episode`, only its beat range of the story is built and the result goes
+// to the episode row; `previous` is the project's pre-claim script columns,
+// restored when the run ends.
+// Resync speaks every line fresh instead of reusing cached clips. A Normal
+// resync clears the whole narration prefix, episodes' audio included; those
+// rebuild themselves at their next render. An episode resync clears only its own
+// beats, so Normal keeps its cache. See history/movie-recap.md.
+export async function clearNarrationAudio(project: RecapV3Project, episode?: RecapV3Episode) {
+  try {
+    if (!episode) {
+      const deleted = await deletePrefix(recapV3AssetPrefix(project.id, "narration"));
+      console.log(`[RecapV3Script] project=${project.id} cleared ${deleted} narration object(s)`);
+      return;
+    }
+    const beats = episode.renderScript ?? [];
+    if (!beats.length) return;
+    const voice = resolveMovieRecapVoice(beats[0].voiceId ?? project.voiceProfileId);
+    const rate = voice.providerId === "azure" ? voice.params.rate : undefined;
+    const keys = beats.map((beat) => recapV3NarrationKey(project.id, narrationHash(voice, beat.text, rate)));
+    const master = narrationMasterObjectKeys(
+      project.id, voice, beats.map((beat) => beat.text), beats[0].narrationRate ?? RECAP_V3_NARRATION_PLAYBACK_RATE
+    );
+    keys.push(master.audioKey, master.timingKey);
+    await Promise.all(keys.map((key) => deleteObject(key).catch(() => undefined)));
+    console.log(`[RecapV3Script] project=${project.id} episode=${episode.id} cleared ${keys.length} narration object(s)`);
+  } catch (error) {
+    console.warn(`[RecapV3Script] project=${project.id} narration cleanup failed`, error);
+  }
+}
+
+export async function runRecapV3Script(
+  db: Db,
+  project: RecapV3Project,
+  { revoice = false, episode, previous }: { revoice?: boolean; episode?: RecapV3Episode; previous?: RecapColumnSnapshot } = {}
+) {
+  const controller = new AbortController();
+  activeScriptRuns.set(project.id, controller);
+  const signal = controller.signal;
+  const workDir = await mkdtemp(path.join(tmpdir(), "recap-v3-script-"));
+
+  try {
+    let narration: RecapV3NarrationSegment[];
+    let analysisKey = project.renderAnalysisKey;
+    if (revoice) {
+      if (!project.renderScript?.length) throw new Error("There is no script to re-voice yet. Build it first.");
+      narration = project.renderScript.map((beat) => ({ ...beat, audioStale: undefined }));
+    } else if (episode) {
+      const blocks = storyBlocksOrThrow(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds)
+        .slice(episode.startBeat - 1, episode.endBeat);
+      if (blocks.length !== episode.endBeat - episode.startBeat + 1) {
+        throw new Error(`The Transcript story no longer has beats ${episode.startBeat}–${episode.endBeat}.`);
+      }
+      // No source download: the letterbox crop is source-wide, and a render
+      // without one measures it itself.
+      await setStage(db, project.id, "writing_script", blocks.length, blocks.length);
+      narration = blocks.map((block, i) => beatOf(block, episode.startBeat - 1 + i));
+    } else {
+      const blocks = storyBlocksOrThrow(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds);
+
+      await setStage(db, project.id, "downloading_source");
+      const sourcePath = path.join(workDir, "source.mp4");
+      await downloadRecapV3Source(project, sourcePath, {
+        signal,
+        report: (done, total) => setStage(db, project.id, "downloading_source", done, total),
+      });
+
+      const crop = await detectContentCrop(sourcePath, project.sourceDurationSeconds, signal).catch(() => null);
+      if (crop) {
+        console.log(
+          `[RecapV3Script] project=${project.id} source carries letterbox — picture is ${crop.width}x${crop.height} at ${crop.x},${crop.y}`
+        );
+      }
+
+      await setStage(db, project.id, "writing_script", 0, blocks.length);
+      if (signal.aborted || await cancelledElsewhere(db, project.id)) throw new Error("Cancelled.");
+      narration = blocks.map((block, blockIndex) => beatOf(block, blockIndex));
+      if (signal.aborted || await cancelledElsewhere(db, project.id)) throw new Error("Cancelled.");
+      await setStage(db, project.id, "writing_script", blocks.length, blocks.length);
+      const analysis: RecapV3RenderAnalysis = { crop };
+      analysisKey = recapV3ObjectKey(project.id, "analysis", "analysis.json");
+      await putObject(analysisKey, Buffer.from(JSON.stringify(analysis)), "application/json");
+    }
+
+    if (!revoice) {
+      console.log(
+        `[RecapV3Script] project=${project.id}${episode ? ` episode=${episode.id}` : ""} read ${narration.length} beat(s) ` +
+          `from the Transcript story; first: ${JSON.stringify(narration[0]?.text.slice(0, 80) ?? "")}`
+      );
+      await clearNarrationAudio(project, episode);
+    }
+
+    // Narration is the master timeline. Speak each beat once, keep the
+    // content-addressed clips, then save a combined narration.wav and its beat
+    // boundaries. Picture selection is not moved to make the words fit.
+    const voice = resolveMovieRecapVoice(project.voiceProfileId);
+    await setStage(db, project.id, "synthesizing_narration", 0, narration.length);
+    let cacheHits = 0;
+    const narrationClips = [];
+    for (const [i, beat] of narration.entries()) {
+      if (signal.aborted || await cancelledElsewhere(db, project.id)) throw new Error("Cancelled.");
+      let clip: Awaited<ReturnType<typeof narrationClip>>;
+      try {
+        clip = await narrationClip({ projectId: project.id, voice, text: beat.text, slot: i, workDir, signal });
+        beat.voiceError = undefined;
+      } catch (error) {
+        if (signal.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
+        const message = trimFailureMessage(error instanceof Error ? error.message : String(error));
+        console.error(
+          `[RecapV3Script] project=${project.id} beat ${i + 1}/${narration.length} voice=${voice.id} failed: ` +
+            `${message} text=${JSON.stringify(beat.text)}`
+        );
+        clip = await silentNarrationClip({ text: beat.text, slot: i, workDir, signal });
+        beat.voiceError = message;
+        beat.audioStale = true;
+      }
+      narrationClips.push(clip);
+      if (clip.cached) cacheHits++;
+      beat.rawAudioS = clip.durationSeconds;
+      await setStage(db, project.id, "synthesizing_narration", i + 1, narration.length);
+    }
+    const rates = narrationTimelineRates();
+    const master = await ensureNarrationMaster({
+      projectId: project.id,
+      voice,
+      texts: narrationMasterTexts(narration),
+      workDir,
+      signal,
+      clips: narrationClips,
+      playbackRate: rates.narrationRate,
+    });
+    narration.forEach((beat, index) => {
+      beat.audioS = round2(master.timings[index].durationS);
+      beat.narrationRate = rates.narrationRate;
+      beat.videoSpeed = rates.videoSpeed;
+      beat.voiceId = project.voiceProfileId;
+    });
+
+    const failedBeats = narration.filter((beat) => beat.voiceError).length;
+    console.log(
+      `[RecapV3Script] project=${project.id}${episode ? ` episode=${episode.id}` : ""} ${revoice ? "re-voiced" : "built"} ` +
+        `${narration.length} beat(s); ${cacheHits} clip(s) from cache; ${failedBeats} failed.`
+    );
+
+    if (episode) {
+      const { error: saveError } = await db.from("recap_v3_episodes").update({
+        script_status: "ready",
+        script_error: null,
+        render_script: narration satisfies RecapV3NarrationSegment[],
+        updated_at: new Date().toISOString(),
+      }).eq("id", episode.id);
+      if (saveError) throw new Error(saveError.message);
+      await db.from("recap_v3_projects").update(previous ?? {}).eq("id", project.id);
+      return narration;
+    }
+    await db
+      .from("recap_v3_projects")
+      .update({
+        script_status: "ready",
+        script_stage: null,
+        script_progress_current: null,
+        script_progress_total: null,
+        script_error: null,
+        render_script: narration satisfies RecapV3NarrationSegment[],
+        render_analysis_key: analysisKey,
+      })
+      .eq("id", project.id);
+    return narration;
+  } catch (error) {
+    const cancelled = signal.aborted || (error instanceof Error && error.name === "AbortError");
+    const message = trimFailureMessage(cancelled ? "Cancelled." : error instanceof Error ? error.message : "The script run failed.");
+    if (episode) {
+      await db.from("recap_v3_episodes").update({
+        script_status: "failed", script_error: message, updated_at: new Date().toISOString(),
+      }).eq("id", episode.id);
+      await db.from("recap_v3_projects").update(previous ?? {}).eq("id", project.id);
+      return null;
+    }
+    await db
+      .from("recap_v3_projects")
+      .update({
+        script_status: "failed",
+        // The stage stays: it is the only record of WHERE it failed, and the bar
+        // marks that step red. The counters go — "scene 12 of 40" means nothing
+        // once the run is over.
+        script_progress_current: null,
+        script_progress_total: null,
+        script_error: message,
+      })
+      .eq("id", project.id);
+    return null;
+  } finally {
+    activeScriptRuns.delete(project.id);
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Write SEVERAL beats' lines back at once, unmeasured.
+ *
+ * The other half of the round trip: the overrunning beats go out as one block of
+ * text, get shortened somewhere else, and come back together. One write rather
+ * than one per beat, because a save reads and rewrites the whole script and a
+ * loop of them races itself.
+ *
+ * Never re-speaks. The beats are marked stale and the summary says so — a
+ * re-check afterwards pays for the lines that changed and reads the rest from
+ * cache, which is cheaper than measuring each one as it lands.
+ */
+export async function saveRecapV3Beats(
+  db: Db,
+  project: RecapV3Project,
+  edits: { index: number; text: string }[],
+  episodeId: string | null = null
+) {
+  const script = project.renderScript ?? [];
+  if (!script.length) throw new Error("There is no script to edit.");
+  const byIndex = new Map(edits.map((edit) => [edit.index, edit.text.trim()]));
+  const updated = script.map((beat, index) => {
+    const text = byIndex.get(index);
+    return text && text !== beat.text ? { ...beat, text, audioStale: true } : beat;
+  });
+  const changed = updated.reduce((total, beat, index) => total + (beat === script[index] ? 0 : 1), 0);
+  if (!changed) return { script, changed: 0 };
+
+  await writeRecapV3Script(db, project.id, episodeId, updated);
+  return { script: updated, changed };
+}
+
+/**
+ * Write ONE beat's edited line back, optionally re-speaking it to measure it.
+ *
+ * Deliberately not a whole script run: the scenes, the split and every other
+ * beat's audio are unchanged, and re-deriving them would throw away work the
+ * user has already checked.
+ *
+ * `measure: false` is the cheap path — the words are stored and the beat is
+ * marked stale, because sometimes an edit plainly cannot move the timing and a
+ * TTS call for it is spend for nothing. The stale mark is what stops the old
+ * number being read as the new line's.
+ *
+ */
+export async function saveRecapV3Beat(
+  db: Db,
+  project: RecapV3Project,
+  index: number,
+  text: string,
+  { measure, episodeId = null, signal }: { measure: boolean; episodeId?: string | null; signal?: AbortSignal }
+) {
+  if (measure) return rebuildRecapV3Beats(db, project, [{ index, text }], episodeId, signal);
+  const script = project.renderScript ?? [];
+  if (!script[index]) throw new Error("That beat is not in the saved script.");
+  const updated = script.map((entry, i) => (i === index ? { ...entry, text, audioStale: true } : entry));
+  await writeRecapV3Script(db, project.id, episodeId, updated);
+  return { script: updated, failed: [] as number[] };
+}
+
+// Speaks each edited beat and saves its measured length; the narration master
+// is not touched. Each beat's timing is its clip's length at the configured rate,
+// which is exactly what the master's timing map holds, so the render builds the
+// master from the cached clips on GitHub Actions. Patching the ~140 MB master
+// here meant moving it through the user's own connection for every edit
+// (history/movie-recap.md 2026-11-22). A beat the voice provider refuses gets
+// `voiceError` and an estimated length, as in a script run.
+export async function rebuildRecapV3Beats(
+  db: Db,
+  project: RecapV3Project,
+  edits: { index: number; text: string }[],
+  episodeId: string | null = null,
+  signal?: AbortSignal
+) {
+  const script = project.renderScript ?? [];
+  const byIndex = new Map(edits.map((edit) => [edit.index, edit.text.trim()]));
+  if (!byIndex.size) throw new Error("Nothing to rebuild.");
+  for (const [index, text] of byIndex) {
+    if (!script[index]) throw new Error(`Beat ${index + 1} is not in the saved script.`);
+    if (!text) throw new Error(`Beat ${index + 1} cannot be empty.`);
+  }
+  const indexes = [...byIndex.keys()].sort((a, b) => a - b);
+
+  const workDir = await mkdtemp(path.join(tmpdir(), "recap-v3-beat-"));
+  try {
+    const voice = resolveMovieRecapVoice(project.voiceProfileId);
+    const rates = narrationTimelineRates();
+    const updated: RecapV3NarrationSegment[] = [...script];
+    const failed: number[] = [];
+    // One at a time: the voice worker runs a single container.
+    for (const index of indexes) {
+      const text = byIndex.get(index)!;
+      let rawAudioS: number;
+      let voiceError: string | undefined;
+      try {
+        rawAudioS = (await narrationClip({ projectId: project.id, voice, text, slot: `beat-${index}`, workDir, signal })).durationSeconds;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        voiceError = trimFailureMessage(error instanceof Error ? error.message : String(error));
+        console.error(`[RecapV3Script] project=${project.id} rebuild beat ${index + 1} voice=${voice.id} failed: ${voiceError}`);
+        rawAudioS = estimateSpokenSeconds(text);
+        failed.push(index);
+      }
+      updated[index] = {
+        ...script[index],
+        text,
+        voiceError,
+        audioStale: Boolean(voiceError),
+        rawAudioS,
+        audioS: round2(narrationDurationAtRate(rawAudioS, rates.narrationRate)),
+        narrationRate: rates.narrationRate,
+        videoSpeed: rates.videoSpeed,
+        voiceId: project.voiceProfileId,
+      };
+    }
+    signal?.throwIfAborted();
+    await writeRecapV3Script(db, project.id, episodeId, updated);
+    return { script: updated, failed };
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}

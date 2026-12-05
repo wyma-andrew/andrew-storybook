@@ -14,6 +14,15 @@ import type {
   MovieRecapSubtitlePreset,
   MovieRecapVoiceId,
 } from "@/lib/constants/movie-recap";
+import type {
+  RecapV3AspectRatio,
+  RecapV3FitMode,
+  RecapV3Language,
+  RecapV3LogoPlacement,
+  RecapV3SubtitlePosition,
+  RecapV3SubtitlePreset,
+  RecapV3VoiceId,
+} from "@/lib/constants/recap-v3";
 
 /**
  * One shot as it was actually cut, reported back by a render so the browser can
@@ -549,3 +558,353 @@ export type AdminUser = {
   lastSignInAt: string | null;
   features: UserFeatures;
 };
+
+/**
+ * One shot as it was actually cut, reported back by a render so the browser can
+ * keep a history of them. NOT stored server-side: the client puts these in
+ * localStorage, because it is a debugging record of how a generation turned out,
+ * not project data (see history/movie-recap.md).
+ */
+export type RecapV3RenderShot = {
+  /** 1-based, so it reads like the render log. */
+  beat: number;
+  shot: number;
+  /** How long this shot is on screen. */
+  slotS: number;
+  sourceStartS: number;
+  sourceEndS: number;
+  /** Seconds of ORIGINAL footage behind it. */
+  sourceS: number;
+  /** Seconds with no footage behind them — a held frame. Should be 0. */
+  padS: number;
+  /** Playback speed this shot ran at; identical for every shot in one beat. */
+  speed: number;
+  /** Source seconds jumped since the previous shot ended. Null for the first. */
+  skipS: number | null;
+};
+
+export type RecapV3RenderLog = {
+  createdAt: string;
+  mock: boolean;
+  /** Full-source, silent 3-on/1-off cadence diagnostic. */
+  timingTest?: boolean;
+  /** Total recap length: the sum of every slot. */
+  durationS: number;
+  beats: number;
+  shots: RecapV3RenderShot[];
+  /** Total held-frame seconds across the render. */
+  padS: number;
+  /** One narration rate shared by every beat in this render. */
+  narrationRate?: number;
+};
+
+export type RecapV3Episode = {
+  id: string;
+  projectId: string;
+  name: string;
+  // 1-based, inclusive, counted over the Transcript story's timestamped blocks.
+  startBeat: number;
+  endBeat: number;
+  renderScript: RecapV3NarrationSegment[] | null;
+  scriptStatus: "idle" | "running" | "ready" | "failed";
+  scriptError: string | null;
+  renderStatus: "idle" | "running" | "done" | "failed";
+  renderError: string | null;
+  renderWarning: string | null;
+  outputUrl: string | null;
+  durationSeconds: number | null;
+  renderedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecapV3SocialPost = {
+  id: string;
+  projectId: string;
+  // Null for a post of the project's default render.
+  episodeId: string | null;
+  platform: "facebook";
+  kind: "reel";
+  // Null until the background upload has created the Facebook video.
+  externalId: string | null;
+  description: string;
+  publishAt: string;
+  status: "uploading" | "scheduled" | "published" | "cancelled" | "failed";
+  permalinkUrl: string | null;
+  error: string | null;
+  createdAt: string;
+};
+
+export type RecapV3Project = {
+  id: string;
+  name: string;
+  outputLanguage: RecapV3Language;
+  voiceProfileId: RecapV3VoiceId;
+  sourceFileName: string;
+  sourceObjectKey: string;
+  sourceUrl: string | null;
+  coverUrl: string | null;
+  sourceContentType: string;
+  sourceSizeBytes: number;
+  sourceDurationSeconds: number;
+  // Source pixel size, null when the browser could not read it.
+  sourceWidth: number | null;
+  sourceHeight: number | null;
+  sourceLastModified: number;
+  sourceUploadStatus: "pending" | "uploading" | "ready" | "failed";
+  aspectRatio: RecapV3AspectRatio;
+  fitMode: RecapV3FitMode;
+  dynamicBackgroundBlurEnabled: boolean;
+  mirrorEnabled: boolean;
+  // Divisor on the source crop; 1 is no zoom. NULL means the user has not chosen
+  // one and the recommendation for the fit mode applies — see
+  // effectiveRecapV3Zoom().
+  copyrightZoom: number | null;
+  subtitlePreset: RecapV3SubtitlePreset;
+  subtitleSize: number | null;
+  // Auto mode's recap length as a share of the source; null = recommended.
+  recapShare: number | null;
+  subtitlesEnabled: boolean;
+  subtitlePosition: RecapV3SubtitlePosition;
+  subtitleOffset: number;
+  hookTitle: string | null;
+  hookTitlePosition: RecapV3SubtitlePosition;
+  hookTitleOffset: number;
+  logoEnabled: boolean;
+  logoFileName: string | null;
+  logoObjectKey: string | null;
+  logoUrl: string | null;
+  logoContentType: string | null;
+  logoSizeBytes: number | null;
+  logoWatermarkText: string | null;
+  logoTemplateId: string | null;
+  logoPlacement: RecapV3LogoPlacement;
+  logoOpacity: number;
+  // Every area of the frame to blur out, as PERCENTAGES of the output. A source
+  // can carry a channel logo, a watermark and a burned-in subtitle at once, so
+  // this is a list — empty means no blur at all.
+  blurRegions: RecapV3BlurRegion[];
+  currentStep: 1 | 2 | 3 | 4 | 5;
+  maxStep: 1 | 2 | 3 | 4 | 5;
+  status: "draft" | "ready_for_generation";
+  // What the source says, read once at the Transcript step rather than inside
+  // every render. `transcriptStory` is that dialogue retold in Burmese as one
+  // flowing story — deliberately not aligned to the lines above it.
+  transcript: RecapV3TranscriptSegment[] | null;
+  // The source transcript the step shows: typed in by hand, or written by the
+  // Auto read as dialogue interleaved with `[Scene]` lines. `transcript` above
+  // holds the Auto read's raw dialogue segments.
+  transcriptText: string | null;
+  // Auto mode's recap script, written before its lines get source timestamps.
+  transcriptScript: string | null;
+  transcriptStory: string | null;
+  // Whether the lines came from the file's own subtitle track or from Whisper.
+  transcriptSource: "captions" | "whisper" | null;
+  transcriptStatus: "idle" | "running" | "done" | "failed";
+  // Whether the last run only redid the retelling, so the progress bar can show
+  // the steps it skipped instead of claiming them.
+  transcriptStoryOnly: boolean;
+  transcriptDialogueOnly: boolean;
+  transcriptStage: RecapV3TranscriptStage | null;
+  transcriptProgressCurrent: number | null;
+  transcriptProgressTotal: number | null;
+  // 0-100 through the passage in flight, so the bar moves during one that takes
+  // minutes instead of only when a whole passage lands.
+  transcriptProgressPartial: number | null;
+  transcriptError: string | null;
+  // The script run: reading the source, dividing the story across its scenes and
+  // MEASURING each beat's narration. Separate from the render because the whole
+  // point is to stop before the cut and let the user fix a line
+  // (history/movie-recap.md, 2026-09-19).
+  scriptStatus: "idle" | "running" | "ready" | "failed";
+  scriptStage: RecapV3RenderStage | null;
+  scriptProgressCurrent: number | null;
+  scriptProgressTotal: number | null;
+  scriptError: string | null;
+  // Cleared whenever a beat's text changes, so a render can never cut words
+  // nobody checked.
+  scriptApproved: boolean;
+  renderStatus: "idle" | "running" | "done" | "failed";
+  renderIsMock: boolean;
+  renderError: string | null;
+  renderWarning: string | null;
+  renderStage: RecapV3RenderStage | null;
+  renderProgressCurrent: number | null;
+  renderProgressTotal: number | null;
+  // The script the last full render wrote, and the only part of a render the
+  // user can edit and re-run. Patchable: fixing one awkward line must not cost
+  // a fresh analysis of the source or reroll the lines that were fine.
+  renderScript: RecapV3NarrationSegment[] | null;
+  // R2 key for the analysis that goes with `renderScript`. Null means no full
+  // render has finished yet, so re-rendering from the script is not offered.
+  renderAnalysisKey: string | null;
+  renderOutputUrl: string | null;
+  renderAudioUrl: string | null;
+  renderAudioObjectKey: string | null;
+  renderFootageUrl: string | null;
+  renderStartedAt: string | null;
+  renderCompletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+// Which speech worker reads a source with no usable subtitle track: FunASR for
+// Chinese, self-hosted Whisper (language auto-detected) for anything else.
+export type RecapV3SpeechLanguage = "chinese" | "other";
+
+// One line of the source's dialogue, timed against the ORIGINAL source video.
+// `id` is the sentence unit's number, the key the Burmese story is matched on.
+export type RecapV3TranscriptSegment = { id?: number; start: number; end: number; text: string };
+
+// Mirrors the stage names lib/recap-v3-transcript.ts writes as it runs.
+export type RecapV3TranscriptStage =
+  | "downloading_source"
+  | "reading_captions"
+  | "extracting_audio"
+  | "transcribing"
+  | "detecting_scenes"
+  | "describing_scenes"
+  | "translating";
+
+// Mirrors the stage names lib/recap-v3-render.ts writes as it runs, for
+// progress display — see history/movie-recap.md, "real render progress".
+export type RecapV3RenderStage =
+  | "downloading_source"
+  | "detecting_scenes"
+  | "extracting_keyframes"
+  | "describing_scenes"
+  | "reading_captions"
+  | "extracting_audio"
+  | "transcribing"
+  | "writing_script"
+  | "synthesizing_narration"
+  | "rendering_segments"
+  | "concatenating"
+  | "applying_overlays"
+  | "uploading";
+
+// One narration line from the render pipeline's script-generation step, timed
+// against the ORIGINAL source video (sourceStartS/sourceEndS). The synthesized
+// audio's own length is measured during the render and used to size the video
+// segment; it is not stored here — see lib/recap-v3-render.ts.
+export type RecapV3BlurRegion = { x: number; y: number; width: number; height: number };
+
+export type RecapV3NarrationSegment = {
+  // The shots this beat cuts between while its line is spoken, in order. One
+  // entry is a beat that holds a single shot; several is the normal case.
+  // `keyframeFraction` is where inside the shot the vision pass found the moment
+  // it described, so a re-render cuts on the same action the first one did.
+  shots: { sourceStartS: number; sourceEndS: number; keyframeFraction?: number }[];
+  text: string;
+  // Provider-output duration before the fixed global playback rate. Persisting
+  // it means a later rate change can rebuild timing without measuring an
+  // unchanged cached file again.
+  rawAudioS?: number;
+  // Duration after the fixed global playback rate, in seconds. Written by the
+  // script run and re-written when one beat is rebuilt; absent on old scripts
+  // and mocks.
+  //
+  // Against the beat's own footage it is the only number that matters at the
+  // script step: more audio than footage is a held frame in the finished video,
+  // and the fix — fewer words, or a later timestamp — is the user's.
+  audioS?: number;
+  // One pair of rates applies to the entire script. They are repeated on
+  // each beat because render_script is the durable narration manifest and a
+  // single-beat preview must reproduce the rendered audio exactly.
+  narrationRate?: number;
+  videoSpeed?: number;
+  // The voice this beat's audio was last spoken with. Absent on scripts built
+  // before it was recorded; differs from the project's voice after a change
+  // until the script is re-voiced.
+  voiceId?: string;
+  // The line as the script run first wrote it. Written once, at the birth of the
+  // beat, and carried through every edit — the restore point for a paste or a
+  // rewrite that turned out worse than what it replaced.
+  originalText?: string;
+  // Which hand-timed block this beat's words came from, and that block's own
+  // start and end. Carried on the beat so the footage can be laid out again —
+  // after one line is re-spoken, say — without re-reading the transcript.
+  blockIndex?: number;
+  blockStartS?: number;
+  blockEndS?: number;
+  // The source sentence unit this beat translates (`#id` in the story) and where
+  // the source said it. `blockStartS`/`blockEndS` above are its picture window.
+  unitId?: number;
+  speechStartS?: number;
+  speechEndS?: number;
+  // The RIBBON GROUP this beat belongs to: a run of consecutive blocks merged
+  // until it spans RECAP_V3_RIBBON_GROUP_S. A beat shares footage with its
+  // neighbours INSIDE these bounds and never across them, which is what keeps
+  // the group's two stamps exact while the ones between them can give.
+  //
+  // Absent on a script built before groups existed; the ribbon falls back to the
+  // block bounds there, which is what those scripts were laid out with.
+  groupIndex?: number;
+  groupStartS?: number;
+  groupEndS?: number;
+  // The text changed after `audioS` was measured, so the number beside it is the
+  // OLD line's. Set by saving a beat without re-speaking it — sometimes a typo
+  // fix plainly cannot move the timing, and a TTS call for it is spend for
+  // nothing. Cleared by a re-check or a fresh script run.
+  audioStale?: boolean;
+  // The voice provider refused this line, so its slot in the narration master
+  // is silence of the estimated length (with `audioStale`). The run carries on
+  // past it; a render refuses until a Re Build clears it.
+  voiceError?: string;
+};
+
+// Source framing data prepared before rendering and stored in R2.
+export type RecapV3RenderAnalysis = {
+  // The rectangle of the source that is actually picture, when the file carries
+  // letterbox bars of its own. Null when the whole frame is picture, which is
+  // the common case. See lib/recap-v3-crop.ts.
+  crop?: { width: number; height: number; x: number; y: number } | null;
+};
+
+export type RecapV3Progress = Pick<
+  RecapV3Project,
+  | "renderStatus"
+  | "renderStage"
+  | "renderProgressCurrent"
+  | "renderProgressTotal"
+  | "scriptStatus"
+  | "scriptStage"
+  | "scriptProgressCurrent"
+  | "scriptProgressTotal"
+  | "transcriptStatus"
+  | "transcriptStage"
+  | "transcriptProgressCurrent"
+  | "transcriptProgressTotal"
+  | "transcriptProgressPartial"
+>;
+
+export type RecapV3ProjectPatch = Partial<{
+  name: string;
+  outputLanguage: RecapV3Project["outputLanguage"];
+  voiceProfileId: RecapV3Project["voiceProfileId"];
+  aspectRatio: RecapV3Project["aspectRatio"];
+  fitMode: RecapV3Project["fitMode"];
+  dynamicBackgroundBlurEnabled: boolean;
+  mirrorEnabled: boolean;
+  copyrightZoom: number | null;
+  subtitlePreset: RecapV3Project["subtitlePreset"];
+  subtitleSize: RecapV3Project["subtitleSize"];
+  recapShare: RecapV3Project["recapShare"];
+  subtitlesEnabled: boolean;
+  subtitlePosition: RecapV3Project["subtitlePosition"];
+  subtitleOffset: number;
+  hookTitle: string | null;
+  hookTitlePosition: RecapV3Project["hookTitlePosition"];
+  hookTitleOffset: number;
+  logoEnabled: boolean;
+  logoPlacement: RecapV3Project["logoPlacement"];
+  logoOpacity: number;
+  logoWatermarkText: string | null;
+  blurRegions: RecapV3BlurRegion[];
+  renderScript: RecapV3NarrationSegment[];
+  transcriptText: string;
+  transcriptScript: string;
+  transcriptStory: string;
+  currentStep: RecapV3Project["currentStep"];
+  status: RecapV3Project["status"];
+}>;

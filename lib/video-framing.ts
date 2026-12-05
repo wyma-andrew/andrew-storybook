@@ -1,6 +1,6 @@
-// recap-en-to-mm's frame layout (core.frame_layout), shared by Recap V2 and
-// Splitter: the output size follows Ratio and Quality, and Fill decides what
-// covers the rest of the frame.
+// recap-en-to-mm's frame layout (core.frame_layout), used by Splitter: the
+// output size follows Ratio and Quality, and Fill decides what covers the rest
+// of the frame.
 
 export type FrameRatio = "16:9" | "9:16" | "1:1" | "original";
 export type FrameFill = "blur" | "bars" | "cover";

@@ -37,7 +37,6 @@ export async function transcribeWithWhisperWorker(
   return ((await response.json()) as { segments?: AsrSegment[] }).segments ?? [];
 }
 
-// Recap V2 needs word stamps and the detected language as well.
 export async function transcribeWithWhisperWords(audioPath: string, { language, signal }: { language: string; signal?: AbortSignal }) {
   const url = process.env.WHISPER_MM_WORKER_URL?.trim();
   if (!url) throw new Error(WHISPER_MM_NOT_CONFIGURED);
