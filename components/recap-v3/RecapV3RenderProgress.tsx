@@ -1,39 +1,15 @@
 "use client";
 
-import { Check, Loader2, Minus, X } from "lucide-react";
 import type { RecapV3Project } from "@/lib/api/types";
 import { RECAP_V3_RENDER_STEPS, RECAP_V3_SCRIPT_STEPS } from "@/lib/constants/recap-v3";
-import { recapV3RenderStepStates, recapV3ScriptStepStates, type RecapV3StepState } from "@/lib/recap-v3";
+import { recapV3RenderStepStates, recapV3ScriptStepStates } from "@/lib/recap-v3";
+import { SegmentedProgress } from "./SegmentedProgress";
 
-// The render's stages as a stepper, so a run that takes minutes shows how far
+// The render's stages as bars, so a run that takes minutes shows how far
 // through it is rather than one line of changing text.
 //
 // Every state is read from the project row the client already polls, so the bar
 // cannot drift from the status label beside it.
-
-const DOT: Record<RecapV3StepState, string> = {
-  done: "border-ok bg-ok text-panel",
-  active: "border-accent bg-accent-dim text-fg",
-  failed: "border-danger bg-danger text-panel",
-  skipped: "border-line-2 bg-panel text-fg-3",
-  pending: "border-line-2 bg-panel text-fg-3",
-};
-
-const LABEL: Record<RecapV3StepState, string> = {
-  done: "text-fg-2",
-  active: "text-fg font-medium",
-  failed: "text-danger font-medium",
-  skipped: "text-fg-3 line-through",
-  pending: "text-fg-3",
-};
-
-function StepIcon({ state, index }: { state: RecapV3StepState; index: number }) {
-  if (state === "done") return <Check size={13} strokeWidth={3} />;
-  if (state === "failed") return <X size={13} strokeWidth={3} />;
-  if (state === "skipped") return <Minus size={13} strokeWidth={3} />;
-  if (state === "active") return <Loader2 size={13} className="animate-spin" />;
-  return <span className="text-[10px] font-semibold tabular-nums">{index + 1}</span>;
-}
 
 // What the counted stages are counting. A stage missing from here reports no
 // bar rather than an unlabelled one — a number with no noun is worse than none.
@@ -79,51 +55,11 @@ export function RecapV3RenderProgress({
   const counting = Boolean(label) && total > 0 && status === "running";
 
   return (
-    <div>
-      <ol className="flex w-full items-start">
-        {steps.map((step, index) => {
-          const state = states[step.id];
-          // A connector is filled when the step on EITHER side of it has been
-          // reached, so the line never runs ahead of the dot it leads to. Each
-          // step draws both of its own, and the first and last draw a blank in
-          // place of the missing one — that keeps every dot centred over its
-          // label instead of the ends sitting half a connector off.
-          const reached = (id: string) => ["done", "active", "failed"].includes(states[id]);
-          const previousFilled = index > 0 && reached(step.id);
-          const nextFilled = index < steps.length - 1 && reached(steps[index + 1].id);
-          return (
-            <li key={step.id} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-              <div className="flex w-full items-center">
-                <div className={`h-px flex-1 ${index === 0 ? "bg-transparent" : previousFilled ? "bg-ok" : "bg-line-2"}`} />
-                <div
-                  className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${DOT[state]}`}
-                  aria-hidden
-                >
-                  <StepIcon state={state} index={index} />
-                </div>
-                <div
-                  className={`h-px flex-1 ${index === steps.length - 1 ? "bg-transparent" : nextFilled ? "bg-ok" : "bg-line-2"}`}
-                />
-              </div>
-              <span className={`w-full truncate px-0.5 text-center text-[11px] ${LABEL[state]}`} title={step.label}>
-                {step.label}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-
-      {counting && (
-        <div className="mt-4" aria-live="polite">
-          <div className="mb-1.5 flex justify-between text-xs text-fg-2">
-            <span>{label} {done} of {total}{counted?.unit ? ` ${counted.unit}` : ""}</span>
-            <span className="tabular-nums">{Math.round((done / total) * 100)}%</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-chip">
-            <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${(done / total) * 100}%` }} />
-          </div>
-        </div>
-      )}
-    </div>
+    <SegmentedProgress
+      steps={steps}
+      states={states}
+      fraction={counting ? done / total : null}
+      caption={counting ? `${label} ${done} of ${total}${counted?.unit ? ` ${counted.unit}` : ""}` : undefined}
+    />
   );
 }

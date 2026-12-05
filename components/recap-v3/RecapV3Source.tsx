@@ -9,6 +9,7 @@ import type { RecapV3Project } from "@/lib/api/types";
 import { formatBytes, formatDuration, recapV3PartCount, recapV3PartSize } from "@/lib/recap-v3";
 import { clearRenderHistory } from "@/lib/recap-v3-render-history";
 import { apiClient, useWrite } from "@/lib/spoosh";
+import { SingleProgress } from "./SegmentedProgress";
 
 const UPLOAD_LOG = "[RecapV3Upload]";
 
@@ -540,10 +541,7 @@ export function RecapV3Source({
       )}
 
       {uploading && (
-        <div aria-live="polite">
-          <div className="mb-1.5 flex justify-between text-xs text-fg-2"><span>Uploading video</span><span>{percent}%</span></div>
-          <div className="h-2 overflow-hidden rounded-full bg-chip"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${percent}%` }} /></div>
-        </div>
+        <SingleProgress label="Uploading video" fraction={percent / 100} />
       )}
       {ready && !uploading && <div className="flex items-center gap-2 text-sm font-medium text-ok"><CheckCircle2 size={17} /> Video is ready</div>}
       {project && !ready && !uploading && (
