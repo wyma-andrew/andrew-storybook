@@ -28,5 +28,5 @@ export function RecapV3TranscriptProgress({ project }: { project: RecapV3Project
   const fraction = !counting ? null : retelling ? (done + (project.transcriptProgressPartial ?? 0) / 100) / total : done / total;
   const caption = counting ? COUNT_LABEL[project.transcriptStage ?? ""](retelling ? done + 1 : done, total) : undefined;
 
-  return <SegmentedProgress steps={RECAP_V3_TRANSCRIPT_STEPS} states={states} fraction={fraction} caption={caption} />;
+  return <SegmentedProgress steps={RECAP_V3_TRANSCRIPT_STEPS} states={states} fraction={fraction} caption={caption} running={project.transcriptStatus === "running"} />;
 }

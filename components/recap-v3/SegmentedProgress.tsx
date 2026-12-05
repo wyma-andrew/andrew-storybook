@@ -55,6 +55,7 @@ export function SegmentedProgress({
   states,
   fraction,
   caption,
+  running = false,
 }: {
   steps: readonly { id: string; label: string }[];
   states: Record<string, RecapV3StepState>;
@@ -62,26 +63,33 @@ export function SegmentedProgress({
   fraction: number | null;
   /** Shown under the bars while the active stage counts. */
   caption?: string;
+  /** The run has started; before its first stage is written, the first bar buffers. */
+  running?: boolean;
 }) {
   const shown = steps.filter((step) => states[step.id] !== "skipped");
+  const waiting = running && shown.every((step) => states[step.id] === "pending");
   return (
     <div>
       <ol className="flex w-full gap-1.5">
-        {shown.map((step) => {
-          const state = states[step.id];
+        {shown.map((step, index) => {
+          const state = waiting && index === 0 ? "active" : states[step.id];
           return (
             <li key={step.id} className="min-w-0 flex-1">
               <span className={`mb-1 block truncate text-[11px] ${LABEL[state]}`} title={step.label}>
                 {step.label}
               </span>
               <div className={`relative h-2 overflow-hidden rounded-sm ${BAR[state]}`}>
-                {state === "active" && <ProgressFill fraction={fraction} />}
+                {state === "active" && <ProgressFill fraction={waiting ? null : fraction} />}
               </div>
             </li>
           );
         })}
       </ol>
-      {caption && fraction !== null && <ProgressCaption text={caption} fraction={fraction} />}
+      {waiting ? (
+        <p className="mt-2 text-xs text-fg-2" aria-live="polite">Waiting to start…</p>
+      ) : (
+        caption && fraction !== null && <ProgressCaption text={caption} fraction={fraction} />
+      )}
     </div>
   );
 }

@@ -60,6 +60,7 @@ export function RecapV3RenderProgress({
       states={states}
       fraction={counting ? done / total : null}
       caption={counting ? `${label} ${done} of ${total}${counted?.unit ? ` ${counted.unit}` : ""}` : undefined}
+      running={status === "running"}
     />
   );
 }
