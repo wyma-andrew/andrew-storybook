@@ -1,6 +1,8 @@
 import type { supabaseRoute } from "@/lib/supabase/route";
 import { loadStoryboardInputs } from "@/lib/storyboard-inputs";
 import { buildAssetContext } from "@/lib/storyboard-assets";
+import { stationViewsText, type LocationLayout } from "@/lib/location-layout";
+import { promptPart } from "@/lib/prompts/parts";
 import {
   EXTRACT_ASSETS_EFFORT,
   EXTRACT_ASSETS_MODEL,
@@ -67,10 +69,11 @@ export async function loadPromptLabPreview(
   }
 
   let assetContext = i.assetContext;
+  let layouts: LocationLayout[] = [];
   if (assetRunId) {
     const { data: assetRun, error } = await db
       .from("prompt_lab_runs")
-      .select("pass, chapter_id, output")
+      .select("pass, chapter_id, output, context")
       .eq("id", assetRunId)
       .single();
     if (error) return { error: { message: error.message, status: 404 } };
@@ -80,15 +83,19 @@ export async function loadPromptLabPreview(
     const rows = extractedAssetRows(assetRun.output as ExtractedAssetsOutput);
     assetContext = buildAssetContext(rows);
     context.assetCount = rows.length;
+    layouts = (assetRun.context as PromptLabContext | null)?.layouts ?? [];
   }
 
   const messages = storyboardMessages(i.scriptText, assetContext, i.styleContext, i.aspectRatio, i.region, i.motionStyleId, i.format);
+  const userParts = layouts.length
+    ? [promptPart("stationViews", "Station views (layout map)", "lab layout", stationViewsText(layouts, i.aspectRatio ?? null)), ...messages.userParts]
+    : messages.userParts;
   return {
     pass,
     model: STORYBOARD_MODEL as PromptLabModel,
     productionEffort: STORY_REASONING_EFFORT,
     systemParts: messages.systemParts,
-    userParts: messages.userParts,
+    userParts,
     context,
     assetRunId,
   };

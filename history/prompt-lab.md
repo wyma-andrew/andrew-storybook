@@ -5,8 +5,101 @@ Covers: `app/(app)/labs/prompt/**`, `app/api/labs/prompt/**`, `lib/prompt-lab.ts
 `runStoryboardPass` / `parseStoryboard`, `runSceneShotsPass` / `parseSceneShots` and `extractAssetsMessages` /
 `runExtractAssetsPass` / `parseExtractedAssets` in `lib/openai.ts`, migrations
 `20261028090000_prompt_lab_runs.sql`, `20261028120000_prompt_lab_asset_pass.sql` and
-`20261029090000_prompt_lab_parts.sql`, `20261029120000_prompt_lab_versions.sql`, `20261030090000_prompt_lab_motion_overrides.sql`; `lib/prompts/parts.ts` and the
+`lib/location-layout.ts`, `app/api/labs/prompt/runs/[id]/layout`, `20261029090000_prompt_lab_parts.sql`, `20261029120000_prompt_lab_versions.sql`, `20261030090000_prompt_lab_motion_overrides.sql`; `lib/prompts/parts.ts` and the
 `*SystemPromptParts` builders and `sceneScopePrompt` in `lib/prompts/storyboard.ts` / `extract-assets.ts`.
+
+## 2026-11-26 — Layout maps: frame sides computed, not guessed
+
+**Lab-only experiment, requested by the user**, meant to pair with the
+`Storyboard-V3-Ref-Reverse` version below.
+
+**Problem.** The storyboard model derives every frame side (stone at frame left,
+bridge centre) from FIXED LAYOUT prose, and gets it wrong often enough to be the
+most common location error. Run `70f10856` said "footbridge near centre" for a
+station whose own view put it centre-right.
+
+**Decision.**
+- An asset extraction run's **Build layout maps** button runs a separate small
+  pass (`LAYOUT_SYSTEM_PROMPT` / `LAYOUT_SCHEMA`) over its locations: each becomes
+  a metric top-down map — fixtures as points, plus exactly two stations,
+  `reference` and `reverse`. Stored in that run's `context.layouts`; no migration.
+- `stationView()` computes, per station, each fixture's side (±10° = centre,
+  outside half the field of view = not visible) and distance. The field of view
+  comes from the aspect ratio (16:9 = 60°).
+- A storyboard preview chained to that asset run gets a first user-message block,
+  STATION VIEWS, telling the model to copy sides and visibility from it.
+- The asset run shows the computed views per location so a wrong map is visible
+  before a storyboard is spent on it.
+- Each station there has a Copy prompt button. Both copy a plate prompt built
+  from the map — compass look direction plus the computed frame left / centre /
+  frame right / out-of-frame lists — ahead of the location's realPrompt:
+  `referencePlatePreset` for the first image, `reversePlatePreset` (generated
+  with the reference image attached) for the reverse. Neither asks for a plan
+  image. The reference button first copied the asset card's generic exterior
+  preset; the user's render came back on a diagonal with the far route at frame
+  right, because that preset says "facing the main structure's front face",
+  which a stream crossing does not have, and never carried the map's sides.
+  The first reverse render then kept the sides but put the stone on the
+  camera's bank, copying the reference's near-bank layout; both presets now
+  also state where the camera stands against its three nearest fixtures
+  ("9 m north of the stream"), and the reverse says fixtures keep their side
+  of the place. The next reverse render returned the attached image
+  unchanged: the prompt told the model to reproduce it identically and carried
+  the full LOCATION text, which describes the reference's view. The reverse copy
+  now describes the new composition, limits the attachment to materials and
+  light, and drops the realPrompt. That too returned the attached picture
+  (three tries in all). A text-only reverse was tried next and **superseded the
+  same day by the user's call**: the reverse is generated WITH the reference
+  attached, and its prompt is short — camera position and direction, what is in
+  frame, what is behind the camera — with no style tag and no realPrompt,
+  because the attached picture already carries materials and light, and the
+  long text was what pulled renders back to the reference's composition. The
+  first short-prompt render kept the reference's background, trees and path
+  unchanged and only rearranged the foreground (stone moved to centre, bridge
+  pushed left): the model moved the objects, not the camera — the same failure
+  recorded in `history/shot-location-consistency.md` (2026-09-13). Four tries
+  in, a single attached reference does not get a 180° turn out of an
+  image-edit model; open options are text-only plus a match-the-look edit, an
+  image-to-video camera move, or no reverse plate (close/medium reverse shots
+  with a soft background).
+
+  **Decision, the user's call: no reverse plate.** Only `reference` has an
+  image. `reverse` stays in the map and in STATION VIEWS, where it fixes the
+  direction and frame sides of coverage looking back; the V3 version now says
+  its shots are medium or close only, attach no location picture, never use the
+  "attached" phrase, and name the one or two fixtures in frame as a soft
+  background. The Copy reverse prompt button and `reversePlatePreset` are gone.
+  Trade: no wide reverse shots. Paths now get a
+  point at each end in the map, because a reverse looking along a path had no
+  named background and listed only the stone.
+
+**Why a separate pass and not a field in extraction.** Extraction's schema is
+production's; a lab-only flag on it would fork the code path the lab exists to
+test (`history/prompt-lab.md`, 2026-10-28). The map is derived from the
+extracted text, so it can follow it.
+
+**Not in conflict with** `history/storyboard-site-map.md`'s rejection of
+attaching plan images: that rejected making the model read sides off a
+schematic picture. Here code computes them and the model receives text.
+
+**Reverse placement (same day).** The first maps put `reverse` across the
+stream from the action ("far side of the main action area"): the stream
+crossing's dialogue happens on the south bank, so every over-the-shoulder from
+that station would have shown the characters 14 m away across water. The pass
+did not know where anyone acts. It now also gets the chapter script and the
+asset run's scene map, and `reverse` must stand on the same side of every
+barrier as the characters' longest exchange, 3–8 m behind it, facing within 30°
+of the reference's reverse. A rebuild also passes the previous map and keeps
+its fixtures and `reference` station, because a reference image may already be
+rendered from them.
+
+**Consequences / open.**
+- Characters' positions are still the model's call; only fixtures are computed.
+- The `reference` station is the pass's guess of where the reference image was
+  taken. If the rendered reference disagrees, the sides are wrong for that
+  image. Checking the map against the actual picture is manual.
+- Rebuilding maps changes the preview; the Workbench remounts on it, so
+  unsaved prompt edits are lost.
 
 ## 2026-11-26 — Results first: runs in a side rail, prompts collapsed
 

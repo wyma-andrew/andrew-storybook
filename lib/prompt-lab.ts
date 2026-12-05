@@ -1,3 +1,4 @@
+import type { LocationLayout } from "@/lib/location-layout";
 import type { ExtractedAssets, GeneratedStoryboard } from "@/lib/openai";
 import type { PromptPart } from "@/lib/prompts/parts";
 import type { Region } from "@/lib/constants/regions";
@@ -31,6 +32,8 @@ export type PromptLabContext = {
   // Set on a run that re-shot one scene of another storyboard run; its output
   // is that run's storyboard with only this scene's shots replaced.
   sceneRegen?: PromptLabSceneRegen;
+  // Set on an asset extraction run by its Build layout maps action.
+  layouts?: LocationLayout[];
 };
 
 export type PromptLabSceneRegen = { sourceRunId: string; sceneIndex: number; coverageMode: CoverageMode };

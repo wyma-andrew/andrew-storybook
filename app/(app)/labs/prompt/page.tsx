@@ -4,8 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast } from "@geckoui/geckoui";
-import { ArrowRight, ChevronDown, ChevronRight, Columns2, Copy, Eye, FlaskConical, MoreHorizontal, Save, Play, RefreshCw, RotateCcw, Trash2, Upload, X } from "lucide-react";
-import { Button, LoadingButton, MiniButton } from "@/components/ui/Button";
+import { ArrowRight, ChevronDown, ChevronRight, Columns2, Copy, Eye, Map as MapIcon, MoreHorizontal, Save, Play, RefreshCw, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { Button, LoadingButton, MiniButton, MiniLoadingButton } from "@/components/ui/Button";
 import { Body, Crumb, TopBar, Wrap } from "@/components/ui/Layout";
 import { Tag } from "@/components/ui/Tag";
 import { useRead, useWrite } from "@/lib/spoosh";
@@ -16,6 +16,7 @@ import { MOTION_MODE_OPTIONS, resolveMotionStyle, resolveMotionText, type Motion
 import { resolveMotionMode } from "@/lib/motion";
 import { SYSTEM_PROMPTS, locationViewPreset } from "@/lib/constants/system-prompts";
 import { joinPromptParts, type PromptPart } from "@/lib/prompts/parts";
+import { horizontalFov, referencePlatePreset, stationView, type LocationLayout } from "@/lib/location-layout";
 import { sceneScopePrompt } from "@/lib/prompts/storyboard";
 import { COVERAGE_MODES, COVERAGE_MODE_LABELS, DEFAULT_COVERAGE_MODE, type CoverageMode } from "@/lib/constants/coverage-modes";
 import {
@@ -59,6 +60,9 @@ function runName(run: { label: string | null; createdAt: string }) {
   return run.label || formatTime(run.createdAt);
 }
 
+// Above the sticky toolbar (z-20); otherwise the open list slides under it.
+const PICKER_MENU = "!z-40";
+
 function Picker({
   storyId,
   chapterId,
@@ -83,7 +87,7 @@ function Picker({
   return (
     <div className="grid flex-1 gap-2 sm:grid-cols-3">
       <div>
-        <Select value={storyId ?? ""} onChange={(value) => onStory(value as string)} placeholder="Pick a story">
+        <Select value={storyId ?? ""} onChange={(value) => onStory(value as string)} placeholder="Pick a story" menuClassName={PICKER_MENU}>
           {(stories ?? []).map((s) => <SelectOption key={s.id} value={s.id} label={s.title} />)}
         </Select>
       </div>
@@ -91,6 +95,7 @@ function Picker({
         <Select
           value={chapterId ?? ""}
           onChange={(value) => onChapter(value as string)}
+          menuClassName={PICKER_MENU}
           placeholder="Pick a chapter"
           disabled={!chapters.length}
         >
@@ -98,7 +103,7 @@ function Picker({
         </Select>
       </div>
       <div>
-        <Select value={pass} onChange={(value) => onPass(value as PromptLabPass)}>
+        <Select value={pass} onChange={(value) => onPass(value as PromptLabPass)} menuClassName={PICKER_MENU}>
           {PROMPT_LAB_PASSES.map((p) => <SelectOption key={p.value} value={p.value} label={p.label} />)}
         </Select>
       </div>
@@ -712,22 +717,91 @@ function assetsCopyText(output: ExtractedAssetsOutput, styleContext: string | nu
   }).join("\n\n");
 }
 
+function LayoutViews({ run }: { run: PromptLabRun }) {
+  const layouts = run.context.layouts ?? [];
+  if (!layouts.length) return null;
+  const hfov = horizontalFov(run.context.aspectRatio);
+  const locations = (run.output as ExtractedAssetsOutput | null)?.locations ?? [];
+
+  function stationCopy(location: string, station: LocationLayout["stations"][number], fixtures: LocationLayout["fixtures"]) {
+    const asset = locations.find((l) => l.name === location);
+    if (!asset) return null;
+    if (station.key !== "reference") return null;
+    return withAssetContext(asset.realPrompt, referencePlatePreset(station, fixtures, hfov), run.context.styleContext);
+  }
+
+  return (
+    <section className="rounded-lg border border-line bg-panel p-3">
+      <div className="mb-2 text-xs font-medium tracking-wider text-fg-3 uppercase">Station views · {hfov}° field of view</div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {layouts.map((layout) => (
+          <div key={layout.location} className="min-w-0">
+            <div className="text-sm font-semibold">{layout.location}</div>
+            {layout.stations.map((station) => (
+              <div key={station.key} className="mt-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-accent">
+                    {station.key} <span className="font-normal text-fg-3">· facing {Math.round(station.facing)}°{station.key === "reverse" && " · no image, close shots only"}</span>
+                  </span>
+                  {(() => {
+                    const text = stationCopy(layout.location, station, layout.fixtures);
+                    return (
+                      text && (
+                        <MiniButton
+                          className="ml-auto"
+                          title="The location's first image, framed from this station"
+                          onClick={() => copyText(text, `${layout.location} · ${station.key} image prompt`)}
+                        >
+                          <Copy size={13} /> Copy reference prompt
+                        </MiniButton>
+                      )
+                    );
+                  })()}
+                </div>
+                <ul className="mt-0.5 space-y-0.5 text-xs text-fg-2">
+                  {stationView(station, layout.fixtures, hfov).map((v) => (
+                    <li key={v.name} className={v.side === "not visible" ? "text-fg-3 line-through" : undefined}>
+                      {v.name} — {v.side}
+                      {v.side !== "not visible" && ` · ${v.distance} m`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BuildLayoutsButton({ run }: { run: PromptLabRun }) {
+  const { trigger, loading } = useWrite((api) => api("labs/prompt/runs/:id/layout").POST());
+  const built = Boolean(run.context.layouts?.length);
+  return (
+    <MiniLoadingButton
+      loading={loading}
+      loadingText="Mapping…"
+      disabled={!run.output}
+      title="Maps each location to a metric top-down layout; storyboard runs chained to these assets get computed station views"
+      onClick={async () => {
+        const result = await trigger({ params: { id: run.id } });
+        if (result.error) toast.error(result.error.error);
+        else toast.success("Layout maps built");
+      }}
+    >
+      <MapIcon size={13} /> {built ? "Rebuild layout maps" : "Build layout maps"}
+    </MiniLoadingButton>
+  );
+}
+
 function AssetsOutput({ runs, grid }: { runs: PromptLabRun[]; grid: string }) {
   const outputs = runs.map((r) => r.output as ExtractedAssetsOutput | null);
   const comparing = runs.length > 1;
   return (
     <>
       <div className={grid}>
-        {runs.map((r, j) => (
-          <div key={r.id} className="flex justify-end">
-            <MiniButton
-              disabled={!outputs[j]}
-              onClick={() => copyText(assetsCopyText(outputs[j]!, r.context.styleContext), `${runName(r)} assets`)}
-            >
-              <Copy size={13} /> Copy all assets
-            </MiniButton>
-          </div>
-        ))}
+        {runs.map((r) => <LayoutViews key={r.id} run={r} />)}
       </div>
       {ASSET_SECTIONS.map(({ kind, key, label }) => {
         const lists = outputs.map((o) => (o?.[key] ?? []) as AnyAsset[]);
@@ -772,21 +846,45 @@ function RunMeta({
   onUseAssets: (run: PromptLabRun) => void;
 }) {
   const [show, setShow] = useState<"raw" | "analysis" | null>(null);
-  const analysis = run.pass === "extract_assets" ? (run.output as ExtractedAssetsOutput | null)?.storyAnalysis : null;
+  const assets = run.pass === "extract_assets" ? (run.output as ExtractedAssetsOutput | null) : null;
+  const analysis = assets?.storyAnalysis;
   const toggle = (value: "raw" | "analysis") => setShow(show === value ? null : value);
   return (
     <div className="min-w-0 rounded-lg border border-line bg-panel-2 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{runName(run)}</span>
-        <div className="ml-auto flex flex-wrap gap-1.5">
-          {run.pass === "extract_assets" && run.output && (
-            <MiniButton onClick={() => onUseAssets(run)}><ArrowRight size={13} /> Use as storyboard input</MiniButton>
+        <div className="ml-auto flex items-center gap-1.5">
+          {assets && (
+            <>
+              <BuildLayoutsButton run={run} />
+              <MiniButton onClick={() => onUseAssets(run)}><ArrowRight size={13} /> Use as storyboard input</MiniButton>
+            </>
           )}
-          <MiniButton onClick={() => onLoadPrompts(run)} title={run.context.sceneRegen ? "Loads the storyboard prompt without the scene scope block" : undefined}>
-            <Upload size={13} /> Load prompts
-          </MiniButton>
-          {analysis != null && <MiniButton onClick={() => toggle("analysis")}>Story analysis</MiniButton>}
-          <MiniButton onClick={() => toggle("raw")}>Raw JSON</MiniButton>
+          <Menu placement="bottom-end">
+            <MenuTrigger>
+              {({ toggleMenu }) => (
+                <MiniButton ghost aria-label="More run actions" onClick={toggleMenu}>
+                  <MoreHorizontal size={14} />
+                </MiniButton>
+              )}
+            </MenuTrigger>
+            <MenuItem onClick={() => onLoadPrompts(run)}>
+              <span className="flex items-center gap-2"><Upload size={14} /> Load prompts into editor</span>
+            </MenuItem>
+            {assets && (
+              <MenuItem onClick={() => copyText(assetsCopyText(assets, run.context.styleContext), `${runName(run)} assets`)}>
+                <span className="flex items-center gap-2"><Copy size={14} /> Copy all assets</span>
+              </MenuItem>
+            )}
+            {analysis != null && (
+              <MenuItem onClick={() => toggle("analysis")}>
+                <span className="flex items-center gap-2"><Eye size={14} /> {show === "analysis" ? "Hide" : "Show"} story analysis</span>
+              </MenuItem>
+            )}
+            <MenuItem onClick={() => toggle("raw")}>
+              <span className="flex items-center gap-2"><Eye size={14} /> {show === "raw" ? "Hide" : "Show"} raw JSON</span>
+            </MenuItem>
+          </Menu>
         </div>
       </div>
       {run.context.sceneRegen && <div className="mt-1 text-xs text-fg-2">Re-shot {sceneRegenLabel(run.context.sceneRegen)}</div>}
@@ -1397,7 +1495,7 @@ function ChapterWorkbench({
   const version = versions.find((v) => v.id === versionId) ?? null;
   return (
     <Workbench
-      key={`${chapterId}:${pass}:${preview.assetRunId ?? ""}:${version?.id ?? ""}`}
+      key={`${chapterId}:${pass}:${preview.assetRunId ?? ""}:${version?.id ?? ""}:${preview.userParts.map((p) => p.key).join(",")}`}
       chapterId={chapterId}
       preview={preview}
       versions={versions}
@@ -1439,10 +1537,7 @@ export default function PromptLabPage() {
 
       <Body>
         <Wrap wide>
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h1 className="flex items-center gap-2 text-lg font-semibold">
-              <FlaskConical size={17} className="text-accent" /> Stories Lab
-            </h1>
+          <div className="mb-3 flex">
             <Picker
               storyId={storyId}
               chapterId={chapterId}
