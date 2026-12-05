@@ -21,6 +21,17 @@ export function dropUnreliableSegments(segments: AsrSegment[]) {
   });
 }
 
+const DIALOGUE_CONTEXT_CHARS = 400;
+
+export function dialogueDuring(segments: { start: number; end: number; text: string }[], startS: number, endS: number) {
+  const text = segments
+    .filter((segment) => segment.start < endS && segment.end > startS)
+    .map((segment) => segment.text.trim())
+    .filter(Boolean)
+    .join(" ");
+  return text.length > DIALOGUE_CONTEXT_CHARS ? `${text.slice(0, DIALOGUE_CONTEXT_CHARS)}…` : text;
+}
+
 /** `MM:SS.s`, or `H:MM:SS.s` past the hour. */
 export function formatUnitStamp(seconds: number) {
   const tenths = Math.max(0, Math.round(seconds * 10));

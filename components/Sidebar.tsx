@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Beaker, BookOpen, Clapperboard, Film, LayoutGrid, Menu, FlaskConical, Shield } from "lucide-react";
+import { Beaker, BookOpen, Film, LayoutGrid, Menu, FlaskConical, Shield } from "lucide-react";
 import { OTHER_TOOLS } from "@/components/other-tools";
 import { Drawer } from "@geckoui/geckoui";
 import { Button } from "@/components/ui/Button";
@@ -22,7 +22,7 @@ import type { FeatureKey } from "@/lib/constants/features";
 // nothing about it is actionable, and the route redirects anyway.
 const NAV_ITEMS = [
   { href: "/stories", label: "Stories", icon: BookOpen, hidden: false, feature: "stories" },
-  { href: "/movie-recap", label: "Movie Recap", icon: Clapperboard, hidden: false, feature: "movie_recap" },
+  { href: "/movie-recap", label: "Recap V1", icon: Film, hidden: false, feature: "movie_recap" },
   { href: "/recap-v3", label: "Recap V3", icon: Film, hidden: false, feature: "movie_recap" },
   { href: "/labs/voice", label: "Voice Lab", icon: Beaker, hidden: false, feature: "voice_lab" },
 ] as const satisfies readonly { href: string; label: string; icon: typeof BookOpen; hidden: boolean; feature: FeatureKey }[];

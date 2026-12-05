@@ -1,6 +1,7 @@
 import {
   RECAP_V3_EDIT,
   RECAP_V3_PLAYBACK_SPEED,
+  RECAP_V3_RAW,
   RECAP_V3_RIBBON_DRIFT_CAP_S,
   RECAP_V3_SMART_SYNC,
   RECAP_V3_TARGET_FPS,
@@ -351,7 +352,7 @@ export type RecapV3SceneTimingPlan = {
 export function smartSyncWindow(
   window: { sourceStartS: number; sourceEndS: number },
   targetS: number,
-  rules = RECAP_V3_SMART_SYNC
+  rules: { [K in keyof typeof RECAP_V3_SMART_SYNC]: number } = RECAP_V3_SMART_SYNC
 ) {
   const startS = window.sourceStartS;
   const windowS = Math.max(0, window.sourceEndS - startS);
@@ -415,10 +416,14 @@ export function smartSyncWindow(
 export function buildRecapV3SceneTimingPlan({
   narration,
   targetFps = RECAP_V3_TARGET_FPS,
+  raw = false,
 }: {
   narration: RecapV3NarrationSegment[];
   targetFps?: number;
+  /** Raw film mode: normal speed and trim, never faster (RECAP_V3_RAW). */
+  raw?: boolean;
 }): RecapV3SceneTimingPlan {
+  const rules = raw ? { ...RECAP_V3_SMART_SYNC, maxSpeed: RECAP_V3_RAW.maxSpeed } : RECAP_V3_SMART_SYNC;
   let cursorS = 0;
   const groups = narration.map((segment, index): RecapV3ScenePlanGroup => {
     const sourceStartS = segment.blockStartS ?? segment.shots[0]?.sourceStartS ?? 0;
@@ -427,7 +432,7 @@ export function buildRecapV3SceneTimingPlan({
     const endS = Math.round((cursorS + narrationS) * targetFps) / targetFps;
     const targetS = Math.max(1 / targetFps, endS - cursorS);
     cursorS = cursorS + targetS;
-    const fit = smartSyncWindow({ sourceStartS, sourceEndS }, targetS);
+    const fit = smartSyncWindow({ sourceStartS, sourceEndS }, targetS, rules);
     return {
       index,
       firstBeatIndex: index,

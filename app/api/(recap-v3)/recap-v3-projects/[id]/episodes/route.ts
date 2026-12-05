@@ -23,10 +23,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const db = await supabaseRoute();
   const { data: project, error } = await db.from("recap_v3_projects")
-    .select("transcript, transcript_story, source_duration_seconds").eq("id", id).single();
+    .select("transcript, transcript_story, source_duration_seconds, transcript_dialogue_only").eq("id", id).single();
   if (error || !project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
   const beatCount = parseStory(
-    project.transcript_story ?? "", (project.transcript ?? []) as RecapV3TranscriptSegment[], Number(project.source_duration_seconds)
+    project.transcript_story ?? "", (project.transcript ?? []) as RecapV3TranscriptSegment[], Number(project.source_duration_seconds),
+    { raw: !project.transcript_dialogue_only }
   ).blocks.length;
   if (!Number.isSafeInteger(startBeat) || !Number.isSafeInteger(endBeat) ||
       startBeat < 1 || endBeat < startBeat || endBeat > beatCount) {

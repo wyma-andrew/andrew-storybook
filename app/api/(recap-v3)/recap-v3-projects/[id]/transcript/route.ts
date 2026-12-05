@@ -12,7 +12,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Redo only the parked Burmese retelling, from the transcript already stored —
   // no download, no second Whisper bill.
   const storyOnly = body?.storyOnly === true;
-  const dialogueOnly = !storyOnly;
+  // false = raw film mode: scenes are read as well (history/recap-v3.md).
+  const dialogueOnly = storyOnly ? false : body?.dialogueOnly !== false;
   const language = body?.language === "other" ? "other" : "chinese";
   const db = await supabaseRoute();
   const { data: row, error } = await db.from("recap_v3_projects").select("*").eq("id", id).single();
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Synchronous, like the render: it writes its own status onto the row, which
   // is what the browser polls while the request stays open.
-  await runRecapV3Transcript(db, project, { storyOnly, language });
+  await runRecapV3Transcript(db, project, { storyOnly, dialogueOnly, language });
 
   const { data, error: refetchError } = await db.from("recap_v3_projects").select("*").eq("id", id).single();
   if (refetchError) return NextResponse.json({ error: refetchError.message }, { status: 500 });

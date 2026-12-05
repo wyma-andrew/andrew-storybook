@@ -1,15 +1,17 @@
 import { downloadRecapV3Source } from "./recap-v3-source-download";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { retellInBurmese, type TranscriptSegment } from "./openai";
+import { describeMovieRecapTranscriptScenes, retellInBurmese, type TranscriptCastMember, type TranscriptSegment } from "./openai";
 import { readSourceCaptions } from "./recap-v3-captions";
 import { FFMPEG, run } from "./recap-v3-ffmpeg";
 import { ASR_NOT_CONFIGURED, asrWorkerConfigured, transcribeWithAsrWorker } from "./asr-worker";
 import { transcribeWithWhisperWords, WHISPER_MM_NOT_CONFIGURED, whisperWorkerConfigured } from "./transcript-worker";
 import { trimFailureMessage } from "./recap-v3";
-import { buildUnitTranscript, dropUnreliableSegments } from "./recap-v3-source-transcript";
-import { buildSentenceUnits, type SpeechWord } from "./recap-v3-sentences";
+import { detectScenes, extractKeyframes } from "./recap-v3-scenes";
+import { buildUnitTranscript, dialogueDuring, dropUnreliableSegments } from "./recap-v3-source-transcript";
+import { buildSentenceUnits, mergeSceneUnits, type SpeechWord } from "./recap-v3-sentences";
+import { RECAP_V3_KEYFRAMES_PER_SCENE } from "./constants/recap-v3";
 import type { RecapV3Project, RecapV3SpeechLanguage, RecapV3TranscriptStage } from "./api/types";
 import type { supabaseRoute } from "./supabase/route";
 
@@ -29,6 +31,10 @@ const TRANSCRIBE_AUDIO_BITRATE = "16k";
 const STORY_CHUNK_CHARS = 12000;
 
 const PROGRESS_WRITE_INTERVAL_MS = 9000;
+
+// Sequential, because each batch hands the cast and the last description to
+// the next one.
+const VISION_BATCH_SCENES = 8;
 
 export type TranscriptProgress = (
   stage: RecapV3TranscriptStage,
@@ -149,6 +155,58 @@ export async function retellTranscript(
   return passages.filter(Boolean).join("\n\n");
 }
 
+// Raw film mode only: what is on screen, one English sentence per detected
+// scene, so the clip prompt can pick a picture where nobody speaks. Same pass as
+// Movie Recap's Auto read (history/movie-recap.md, 2026-10-01).
+async function readSourceScenes(
+  localSource: string,
+  workDir: string,
+  dialogue: TranscriptSegment[],
+  onProgress: TranscriptProgress,
+  signal: AbortSignal
+) {
+  await onProgress("detecting_scenes");
+  const { scenes } = await detectScenes(localSource, workDir, signal);
+  const keyframes = await extractKeyframes(
+    FFMPEG,
+    localSource,
+    scenes,
+    workDir,
+    RECAP_V3_KEYFRAMES_PER_SCENE,
+    signal,
+    (done, total) => onProgress("detecting_scenes", done, total)
+  );
+
+  await onProgress("describing_scenes", 0, scenes.length);
+  const visuals = new Map<number, string>();
+  let cast: TranscriptCastMember[] = [];
+  let previousVisual = "";
+  for (let start = 0; start < keyframes.length; start += VISION_BATCH_SCENES) {
+    const batch = await Promise.all(
+      keyframes.slice(start, start + VISION_BATCH_SCENES).map(async (keyframe) => {
+        const scene = scenes[keyframe.index];
+        return {
+          index: keyframe.index,
+          startS: scene.start,
+          endS: scene.end,
+          dialogue: dialogueDuring(dialogue, scene.start, scene.end),
+          frames: await Promise.all(keyframe.files.map(async (file) => (await readFile(file)).toString("base64"))),
+        };
+      })
+    );
+    const described = await describeMovieRecapTranscriptScenes({ cast, previousVisual, scenes: batch }, signal);
+    cast = described.cast;
+    for (const entry of described.scenes) {
+      if (!batch.some((scene) => scene.index === entry.sceneIndex)) continue;
+      const visual = entry.visual.trim();
+      visuals.set(entry.sceneIndex, visual);
+      if (visual) previousVisual = visual;
+    }
+    await onProgress("describing_scenes", Math.min(start + VISION_BATCH_SCENES, scenes.length), scenes.length);
+  }
+  return scenes.map((scene, index) => ({ start: scene.start, end: scene.end, visual: visuals.get(index) ?? "" }));
+}
+
 // One transcript run per project at a time, the same projectId -> controller map
 // the render uses, so a cancel request can reach an in-flight run. On
 // `globalThis` for the reason the render's is: plain module state is wiped by
@@ -169,13 +227,14 @@ export function cancelRecapV3Transcript(projectId: string) {
  * The Transcript step's automatic read: the source's speech (subtitle track or
  * the speech worker's word stamps) as sentence units with start and end, stored
  * in `transcript` and shown as `#id start-end text` lines. The Burmese story
- * matches them by id — see history/recap-v3.md. With `storyOnly`, the parked
+ * matches them by id — see history/recap-v3.md. Raw film mode (`!dialogueOnly`)
+ * adds the described scenes as units of their own. With `storyOnly`, the parked
  * retelling is redone from the stored transcript.
  */
 export async function runRecapV3Transcript(
   db: Db,
   project: RecapV3Project,
-  { storyOnly = false, language = "chinese" }: { storyOnly?: boolean; language?: RecapV3SpeechLanguage } = {}
+  { storyOnly = false, dialogueOnly = true, language = "chinese" }: { storyOnly?: boolean; dialogueOnly?: boolean; language?: RecapV3SpeechLanguage } = {}
 ) {
   const controller = new AbortController();
   activeRuns.set(project.id, controller);
@@ -221,8 +280,13 @@ export async function runRecapV3Transcript(
     await downloadRecapV3Source(project, localSource, { signal });
 
     const read = await readSourceTranscript(localSource, workDir, project.sourceDurationSeconds, setProgress, signal, language);
-    const units = buildSentenceUnits(read.segments, read.words);
-    if (!units.length) throw new Error("No speech was found in the source.");
+    const sentences = buildSentenceUnits(read.segments, read.words);
+    const units = dialogueOnly
+      ? sentences
+      : mergeSceneUnits(sentences, await readSourceScenes(localSource, workDir, read.segments, setProgress, signal));
+    if (!units.length) {
+      throw new Error(dialogueOnly ? "No speech was found in the source." : "Nothing was read from the source: no speech and no scene descriptions.");
+    }
 
     await db
       .from("recap_v3_projects")

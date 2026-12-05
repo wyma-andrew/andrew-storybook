@@ -45,6 +45,15 @@ describe("Smart Sync per window", () => {
     expect(fit.clips[0].padS).toBeGreaterThan(RECAP_V3_SMART_SYNC.maxHoldS);
   });
 
+  it("plays a raw film window at normal speed and trims the tail", () => {
+    const plan = buildRecapV3SceneTimingPlan({
+      narration: [{ text: "beat", shots: [], blockStartS: 30, blockEndS: 90, audioS: 10 }],
+      raw: true,
+    });
+    expect(plan.groups[0].videoSpeed).toBe(1);
+    expect(plan.groups[0].trimS).toBeCloseTo(50, 5);
+  });
+
   it("locks beat lengths to the cumulative frame grid", () => {
     const plan = buildRecapV3SceneTimingPlan({
       narration: [1.01, 1.01, 1.01].map((audioS, i) => ({

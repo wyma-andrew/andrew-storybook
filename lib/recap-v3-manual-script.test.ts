@@ -40,3 +40,36 @@ describe("parseStory", () => {
     expect(parseStory("#1 က\n#3 ဂ", units, 20).problems).toEqual([{ kind: "missing", id: 2 }]);
   });
 });
+
+describe("parseStory, raw film mode", () => {
+  const film = [
+    { id: 1, start: 0, end: 4, text: "[Scene] A village at dawn.", kind: "scene" as const },
+    { id: 2, start: 2, end: 3, text: "Wake up." },
+    { id: 3, start: 30, end: 40, text: "[Scene] He finds a bottle.", kind: "scene" as const },
+    { id: 4, start: 35, end: 37, text: "What is this?" },
+    { id: 5, start: 90, end: 95, text: "[Scene] He drinks.", kind: "scene" as const },
+  ];
+
+  it("allows skipped ids and runs each picture to the next chosen start", () => {
+    const { blocks, problems, warnings } = parseStory("#1 ရွာ\n#3 ပုလင်း\n#5 သောက်", film, 120, { raw: true });
+    expect(problems).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(blocks.map((block) => [block.id, block.startS, block.endS])).toEqual([
+      [1, 0, 30],
+      [3, 30, 90],
+      [5, 90, 120],
+    ]);
+  });
+
+  it("still blocks unknown, repeated and out-of-order ids", () => {
+    const { blocks, problems } = parseStory("#3 က\n#1 ခ\n#3 ဂ\n#9 ဃ", film, 120, { raw: true });
+    expect(blocks).toEqual([]);
+    expect(problems.map((problem) => problem.kind)).toEqual(["out_of_order", "duplicate", "unknown"]);
+  });
+
+  it("warns when a chosen picture starts too soon after the previous one", () => {
+    const { blocks, warnings } = parseStory("#3 ပုလင်း\n#4 ဘာလဲ", film, 120, { raw: true });
+    expect(blocks).toHaveLength(2);
+    expect(warnings).toEqual([{ kind: "close", id: 4, previousId: 3, gapS: 5 }]);
+  });
+});

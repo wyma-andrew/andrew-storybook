@@ -416,8 +416,11 @@ and shown as `#id start-end text`. The Burmese story is `#id text`, matched
 strictly by id (`lib/recap-v3-manual-script.ts`); each beat's picture window is
 the midpoint between its unit and its neighbours, and
 `lib/recap-v3-scene-plan.ts` fits each window to its narration (≤1.25× then
-trim, exact stretch, or ≤1.35× slow plus spread holds). No 3s/1s cadence, no
-Raw Video mode, no transcript import.
+trim, exact stretch, or ≤1.35× slow plus spread holds). Raw film mode
+(`transcript_dialogue_only = false`) adds described scenes as units, writes the
+recap with a script prompt and a clip prompt that picks one `#id` per line, runs
+each picture to the next chosen id, and never speeds up (1× then trim). No
+3s/1s cadence, no transcript import.
 
 ### Splitter
 

@@ -23,7 +23,7 @@ import {
 } from "@/lib/constants/recap-v3";
 import { clampBlurRect, formatBytes, formatDuration } from "@/lib/recap-v3";
 import { appendRenderHistory } from "@/lib/recap-v3-render-history";
-import { parseStory } from "@/lib/recap-v3-manual-script";
+import { parseStory, recapV3RawMode } from "@/lib/recap-v3-manual-script";
 import { apiClient, useQueue, useRead, useWrite } from "@/lib/spoosh";
 import { EpisodeDialogContent, EpisodeToolbar, episodeLabel } from "./RecapV3Episodes";
 import { VoicePicker } from "@/components/voice/VoicePicker";
@@ -389,6 +389,25 @@ function RecapV3Editor({ initialProject }: { initialProject: RecapV3Project | nu
     }
   }
 
+  // Pasting into the Recap script or Burmese story box is saved when the box
+  // loses focus, so a reload or another tab does not lose it. Quiet, and only
+  // when the fields changed since the last write; the draft keeps whatever was
+  // typed while the request was out.
+  const lastSavedTranscript = useRef<string | null>(null);
+  async function autoSaveTranscript() {
+    if (!project) return;
+    const body = transcriptPatch(project);
+    const key = JSON.stringify(body);
+    if (key === lastSavedTranscript.current) return;
+    const result = await updateProject({ params: { id: project.id }, body });
+    if (result.error || !result.data) {
+      toast.error(result.error?.error ?? "Could not save the transcript.");
+      return;
+    }
+    lastSavedTranscript.current = key;
+    adoptRow(result.data);
+  }
+
   // Saved at once rather than with Continue: Build script and Re-voice in this
   // same step read the voice from the row.
   async function chooseVoice(voiceProfileId: string) {
@@ -475,7 +494,7 @@ function RecapV3Editor({ initialProject }: { initialProject: RecapV3Project | nu
 
   function openNewEpisode() {
     if (!project) return;
-    const beats = parseStory(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds).blocks.map((block) => block.text);
+    const beats = parseStory(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds, { raw: recapV3RawMode(project) }).blocks.map((block) => block.text);
     if (!beats.length) {
       toast.error("Add a Burmese story that matches the source transcript at the Transcript step first.");
       return;
@@ -1079,6 +1098,7 @@ function RecapV3Editor({ initialProject }: { initialProject: RecapV3Project | nu
                 onChange={merge}
                 onReadSource={(dialogueOnly, language) => void readSourceTranscript(dialogueOnly, language)}
                 onCancelRead={() => void cancelTranscriptRead()}
+                onSave={() => void autoSaveTranscript()}
                 cancellingRead={cancellingTranscript}
               />
             )}
@@ -1131,7 +1151,6 @@ function RecapV3Editor({ initialProject }: { initialProject: RecapV3Project | nu
                   busyMessage={scriptBusyMessage}
                   episodeId={scriptEpisode?.id}
                   onBuild={() => void buildRecapScript({ episodeId: scriptEpisode?.id })}
-                  onRevoice={() => void buildRecapScript({ revoice: true, episodeId: scriptEpisode?.id })}
                   onDelete={() => deleteRecapScript(scriptEpisode?.id)}
                   onSave={saveScriptBeat}
                   onRebuildAll={(edits) => void rebuildScriptBeats(edits)}
@@ -1373,7 +1392,7 @@ function RecapV3Editor({ initialProject }: { initialProject: RecapV3Project | nu
                       run reads, and nothing downstream touches the source text. */}
                   <LoadingButton
                     variant="primary"
-                    disabled={!project || !parseStory(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds).blocks.length}
+                    disabled={!project || !parseStory(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds, { raw: recapV3RawMode(project) }).blocks.length}
                     loading={saving}
                     onClick={() => saveAndGo(3)}
                   >Continue <ChevronRight size={16} /></LoadingButton>

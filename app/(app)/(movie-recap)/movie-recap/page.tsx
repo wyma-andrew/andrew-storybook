@@ -15,7 +15,7 @@ export default function MovieRecapPage() {
 
   function confirmDelete(id: string, name: string) {
     ConfirmDialog.show({
-      title: "Delete Movie Recap project?",
+      title: "Delete Recap V1 project?",
       content: `“${name}” and its uploaded source and logo will be permanently deleted.`,
       confirmButtonLabel: "Delete project",
       cancelButtonLabel: "Cancel",
@@ -32,7 +32,7 @@ export default function MovieRecapPage() {
 
   return (
     <>
-      <TopBar><div className="text-[19px] font-medium">Movie Recap</div><div className="ml-auto"><LinkButton variant="primary" href="/movie-recap/new"><Plus size={16} /> New project</LinkButton></div></TopBar>
+      <TopBar><div className="text-[19px] font-medium">Recap V1</div><div className="ml-auto"><LinkButton variant="primary" href="/movie-recap/new"><Plus size={16} /> New project</LinkButton></div></TopBar>
       <Body><Wrap wide>
         <div className="mb-5 flex items-baseline gap-2.5"><h1 className="text-xl font-semibold">Your Recap Projects</h1><span className="text-[13px] text-fg-3">{projects?.length ?? 0} projects</span></div>
         {error && <p className="text-danger">Couldn&apos;t load projects: {error.error}</p>}

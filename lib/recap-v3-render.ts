@@ -16,6 +16,7 @@ import { detectContentCrop } from "./recap-v3-crop";
 import { downloadRecapV3Source } from "./recap-v3-source-download";
 import type { SourceWindow } from "./recap-v3-shots";
 import { buildRecapV3SceneTimingPlan } from "./recap-v3-scene-plan";
+import { recapV3RawMode } from "./recap-v3-manual-script";
 import { renderSnapshot, writeRecapV3Script, type RecapColumnSnapshot } from "./recap-v3-episode";
 import { resolveMovieRecapVoice } from "./tts/voices";
 import {
@@ -712,6 +713,7 @@ export async function runRecapV3Render(
           : narrationTimings[index]?.durationS ?? segment.audioS,
       })),
       targetFps: RECAP_V3_TARGET_FPS,
+      raw: recapV3RawMode(project),
     });
     const plannedVideoDurationS: number | null = mock ? null : scenePlan.finalS;
 

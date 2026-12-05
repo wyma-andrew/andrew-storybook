@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, AudioLines, ChevronDown, ChevronRight, Copy, FileText, Loader2, MoreHorizontal, Pause, Play, RefreshCw, Square, Trash2, Undo2, X } from "lucide-react";
-import { ConfirmDialog, Menu, MenuItem, MenuTrigger, Textarea, toast } from "@geckoui/geckoui";
+import { AlertTriangle, Clock, Copy, FileText, Loader2, MoreHorizontal, Pause, Play, RefreshCw, Square, Trash2, Undo2, X } from "lucide-react";
+import { ConfirmDialog, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast } from "@geckoui/geckoui";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import type { RecapV3Project } from "@/lib/api/types";
 import type { RecapV3SceneTimingPlan } from "@/lib/recap-v3-scene-plan";
@@ -20,6 +20,15 @@ function formatHms(seconds: number) {
   return [hours && `${hours}h`, (hours || minutes) && `${minutes}m`, `${secs}s`].filter(Boolean).join(" ");
 }
 import { RecapV3RenderProgress } from "./RecapV3RenderProgress";
+import { BeatTimingBadge } from "./BeatTimingBadge";
+
+type BeatFilter = "all" | "hold" | "trim";
+
+const BEAT_FILTERS: { id: BeatFilter; label: string }[] = [
+  { id: "all", label: "All beats" },
+  { id: "hold", label: "Hold" },
+  { id: "trim", label: "Trim" },
+];
 
 /**
  * The narration timeline, measured once and cached per beat. Editing and
@@ -31,7 +40,6 @@ export function RecapV3Script({
   episodeId,
   busyMessage,
   onBuild,
-  onRevoice,
   onDelete,
   onSave,
   onRebuildAll,
@@ -54,7 +62,6 @@ export function RecapV3Script({
   /** Another script holds the project's one script run. */
   busyMessage?: string | null;
   onBuild: () => void;
-  onRevoice: () => void;
   onDelete: () => Promise<void>;
   /** Rebuilds audio and timing from the current saved beats without reading the Transcript story. */
   /** Rebuilds this beat's audio and the combined narration master. */
@@ -103,8 +110,6 @@ export function RecapV3Script({
   const failedBeats = script.flatMap((beat, index) => (beat.voiceError ? [index] : []));
   const builtVoiceIds = [...new Set(script.map((beat) => beat.voiceId).filter((id): id is string => Boolean(id)))];
   const builtVoiceName = builtVoiceIds.length === 1 ? resolveMovieRecapVoice(builtVoiceIds[0]).name : null;
-  const voiceName = resolveMovieRecapVoice(project.voiceProfileId).name;
-  const voiceChanged = builtVoiceIds.length > 1 || (builtVoiceIds.length === 1 && builtVoiceIds[0] !== project.voiceProfileId);
   const totalAudioS = script.reduce((total, beat) => total + (beat.audioS ?? 0), 0);
   // A beat with no measurement is not a beat that fits. A script left by an
   // older render has none at all, and reading `beatOverrunS` alone made the
@@ -141,8 +146,20 @@ export function RecapV3Script({
   const beatRefs = useRef(new Map<number, HTMLDivElement>());
   const [previewingBeat, setPreviewingBeat] = useState<number | null>(null);
   const [scenePlan, setScenePlan] = useState<RecapV3SceneTimingPlan | null>(null);
-  const [scenePlanMeasured, setScenePlanMeasured] = useState(true);
-  const [scenePlanOpen, setScenePlanOpen] = useState(false);
+  const [beatFilter, setBeatFilter] = useState<BeatFilter>("all");
+  const timingKind = (index: number): BeatFilter => {
+    const group = scenePlan?.groups[index];
+    if (!group) return "all";
+    return group.freezeS > 0.01 ? "hold" : group.trimS > 0.05 ? "trim" : "all";
+  };
+  const filterCounts = {
+    all: script.length,
+    hold: script.filter((_, index) => timingKind(index) === "hold").length,
+    trim: script.filter((_, index) => timingKind(index) === "trim").length,
+  };
+  // Without a plan (just after an edit, until it is fetched again) nothing can
+  // be filtered, so every beat shows.
+  const activeFilter = scenePlan ? beatFilter : "all";
   const autoPlanKey = useRef<string | null>(null);
   const scriptSignature = script.map((beat) => `${beat.text}:${beat.audioS ?? ""}:${beat.audioStale ? "stale" : ""}`).join("\u0001");
   const previousScriptSignature = useRef(scriptSignature);
@@ -281,8 +298,6 @@ export function RecapV3Script({
       .then((result) => {
         if (!result.error && result.data) {
           setScenePlan(result.data.plan);
-          setScenePlanMeasured(result.data.measured);
-          setScenePlanOpen(false);
         }
       });
   }, [project.id, episodeId, script.length, scriptSignature]);
@@ -296,6 +311,21 @@ export function RecapV3Script({
             <FileText size={16} className="text-fg-3" />
             <span className="text-sm font-medium">Narration script</span>
             {script.length > 0 && <span className="text-xs text-fg-3">{script.length} beats{builtVoiceName ? ` · ${builtVoiceName}` : ""}</span>}
+            {script.length > 0 && unmeasured < script.length && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-accent-dim px-2 py-0.5 text-xs font-medium tabular-nums text-fg"
+                title={unmeasured > 0 ? "Total of the beats spoken so far" : "Total narration length"}
+              >
+                <Clock size={12} /> {formatHms(totalAudioS)}{unmeasured > 0 && " so far"}
+              </span>
+            )}
+            {unmeasured > 0 && (
+              <span className="flex items-center gap-1 text-xs font-medium text-fg-2 tabular-nums">
+                <AlertTriangle size={12} /> {unmeasured} never spoken
+              </span>
+            )}
+            {stale > 0 && <span className="text-xs text-fg-3">{stale} need rebuilding</span>}
+            {dirty && <span className="text-xs text-fg-3">{dirtyCount} edited</span>}
           </div>
           <div className="flex items-center gap-2">
             {rebuildingAll ? (
@@ -313,6 +343,19 @@ export function RecapV3Script({
                 {restorableAll.length === 1 ? "" : "s"}
               </LoadingButton>
             )}
+            {scenePlan && script.length > 0 && (
+              <Select
+                value={activeFilter}
+                onChange={(value) => setBeatFilter(value as BeatFilter)}
+                wrapperClassName="w-36"
+                className="!min-h-8"
+                aria-label="Filter beats"
+              >
+                {BEAT_FILTERS.map((filter) => (
+                  <SelectOption key={filter.id} value={filter.id} label={`${filter.label} (${filterCounts[filter.id]})`} />
+                ))}
+              </Select>
+            )}
             {script.length > 0 && (
               <Menu menuClassName="min-w-[220px] p-0" placement="bottom-end">
                 <MenuTrigger>
@@ -326,14 +369,11 @@ export function RecapV3Script({
                     </Button>
                   )}
                 </MenuTrigger>
-                <MenuItem disabled={busy || savingBeats.size > 0} onClick={() => confirmRevoice(onRevoice, resolveMovieRecapVoice(project.voiceProfileId).name)}>
-                  <span className="flex items-center gap-2"><AudioLines size={14} /> Re-voice with {resolveMovieRecapVoice(project.voiceProfileId).name}</span>
-                </MenuItem>
                 <MenuItem
                   disabled={busy || savingBeats.size > 0 || !project.transcriptStory?.trim()}
-                  onClick={() => confirmResync(onBuild, dirtyCount)}
+                  onClick={() => confirmRegenerate(onBuild, dirtyCount)}
                 >
-                  <span className="text-danger">Resync with Main Script</span>
+                  <span className="flex items-center gap-2 text-danger"><RefreshCw size={14} /> Regenerate</span>
                 </MenuItem>
                 <MenuItem disabled={busy || savingBeats.size > 0} onClick={() => confirmDeleteScript(onDelete, Boolean(episodeId))}>
                   <span className="flex items-center gap-2 text-danger"><Trash2 size={14} /> Delete script</span>
@@ -347,17 +387,6 @@ export function RecapV3Script({
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-line bg-panel p-3 text-sm text-fg-2">
             <Loader2 size={15} className="shrink-0 animate-spin text-fg-3" />
             {busyMessage}
-          </div>
-        )}
-        {voiceChanged && !running && (
-          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel p-3">
-            <AlertTriangle size={16} className="shrink-0 text-warn" />
-            <span className="min-w-0 flex-1 text-sm text-fg-2">
-              {builtVoiceName ? `This script was built with ${builtVoiceName}.` : "This script mixes voices."} Re-voice it to use {voiceName}.
-            </span>
-            <Button disabled={busy || savingBeats.size > 0} onClick={() => confirmRevoice(onRevoice, voiceName)}>
-              <AudioLines size={14} /> Re-voice
-            </Button>
           </div>
         )}
         {running && (
@@ -393,86 +422,17 @@ export function RecapV3Script({
           <p className="mb-4 text-sm text-danger">{project.scriptError}</p>
         )}
 
-        {scenePlan && (
-          <div className="mb-4 rounded-lg border border-line bg-panel px-3 py-3 text-xs">
-            <Button
-              variant="ghost"
-              className="!h-auto !w-full !justify-between !px-0 !py-0 text-left"
-              aria-expanded={scenePlanOpen}
-              aria-label={scenePlanOpen ? "Collapse scene timing plan" : "Expand scene timing plan"}
-              title={scenePlanOpen ? "Collapse scene timing plan" : "Expand scene timing plan"}
-              onClick={() => setScenePlanOpen((open) => !open)}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                {scenePlanOpen ? <ChevronDown className="shrink-0" size={14} /> : <ChevronRight className="shrink-0" size={14} />}
-                <span className="font-medium text-fg">Scene timing plan</span>
-                <span className="text-fg-3">{scenePlan.groups.length} scene groups</span>
-              </span>
-              <span className={scenePlanMeasured ? "text-ok" : "text-fg-3"}>
-                {scenePlanMeasured ? "Measured narration" : "Some beats need Re Build"}
-              </span>
-            </Button>
-            {scenePlanOpen && (
-              <>
-                <div className="mb-3 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-fg-2 tabular-nums">
-                  <span>Narration {scenePlan.narrationS.toFixed(2)}s</span>
-                  <span>Final {scenePlan.finalS.toFixed(2)}s</span>
-                </div>
-                <div className="space-y-1.5">
-                  {scenePlan.groups.map((group) => (
-                    <div key={group.index} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-fg-2">
-                      <span className="font-medium text-fg">Scene {group.index + 1}</span>
-                      <span>
-                        Beat {group.beatIndices.map((index) => index + 1).join(", ")} · source {formatDuration(group.sourceStartS)}–{formatDuration(group.sourceEndS)}
-                      </span>
-                      <span className="tabular-nums">
-                        {group.videoSpeed.toFixed(2)}x · {group.freezeS > 0.01 ? `${group.holdCount} hold${group.holdCount === 1 ? "" : "s"} ${group.freezeS.toFixed(2)}s` : `trim ${group.trimS.toFixed(2)}s`}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {script.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2.5 text-xs">
-            <span className="tabular-nums text-fg-2">
-              {unmeasured < script.length && (
-                <>
-                  <span className="font-medium text-fg">{formatHms(totalAudioS)}</span> of narration
-                  {unmeasured > 0 && " so far"}
-                </>
-              )}
-            </span>
-            {unmeasured > 0 && (
-              <span className="flex items-center gap-1 font-medium text-fg-2 tabular-nums">
-                <AlertTriangle size={12} /> {unmeasured} beat
-                {unmeasured === 1 ? "" : "s"} never spoken — rebuild {unmeasured === 1 ? "it" : "them"}
-              </span>
-            )}
-            {unmeasured === 0 && failedBeats.length === 0 && <span className="font-medium text-ok">Narration timeline ready</span>}
-            {failedBeats.length > 0 && <span className="font-medium text-danger">{failedBeats.length} silent</span>}
-            {stale > 0 && <span className="text-fg-3">{stale} need rebuilding</span>}
-            {dirty && (
-              <span className="ml-auto text-fg-3">
-                Re Build {dirtyCount} edited beat
-                {dirtyCount === 1 ? "" : "s"} first
-              </span>
-            )}
-          </div>
-        )}
-
         {script.length > 0 && (
           <div className="space-y-3">
             {script.map((beat, index) => {
+              if (activeFilter !== "all" && timingKind(index) !== activeFilter) return null;
               const changed = texts[index] !== serverTexts[index];
               // Offered against the BOX, so it disappears the moment the original
               // is back in it — whether that came from this button or by hand.
               const restorable = Boolean(beat.originalText) && texts[index] !== beat.originalText;
               const length = (texts[index] ?? "").trim().length;
               const tooLong = length > RECAP_V3_MAX_NARRATION_LINE_CHARS;
+              const timing = scenePlan?.groups[index];
               return (
                 <div
                   key={index}
@@ -484,14 +444,14 @@ export function RecapV3Script({
                 >
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-fg-3">
                     <span className="font-medium text-fg-2">Beat {index + 1}</span>
-                    <span>{formatDuration(beat.shots[0]?.sourceStartS ?? 0)}</span>
-                    <span>
-                      · {beat.shots.length} shot
-                      {beat.shots.length === 1 ? "" : "s"}
+                    <span className="tabular-nums">
+                      {formatDuration(beat.blockStartS ?? beat.shots[0]?.sourceStartS ?? 0)}–
+                      {formatDuration(beat.blockEndS ?? beat.shots.at(-1)?.sourceEndS ?? 0)}
                     </span>
                     <span className="tabular-nums">
                       {typeof beat.audioS === "number" && `· ${beat.audioS.toFixed(1)}s narration`}
                     </span>
+                    {timing && <BeatTimingBadge timing={timing} />}
                     <Button
                       className="!h-7 !w-7 !px-0"
                       disabled={busy || savingBeats.has(index) || changed || Boolean(beat.audioStale) || previewingBeat !== null}
@@ -631,19 +591,6 @@ async function copyShortenPrompt(text: string) {
   }
 }
 
-function confirmRevoice(run: () => void, voiceName: string) {
-  ConfirmDialog.show({
-    title: `Re-voice with ${voiceName}?`,
-    content: `Every beat keeps its text and footage; only the narration is spoken again with ${voiceName} and the timings are measured again. Use this after changing the voice.`,
-    confirmButtonLabel: "Re-voice",
-    cancelButtonLabel: "Cancel",
-    onConfirm: ({ dismiss }) => {
-      dismiss();
-      run();
-    },
-  });
-}
-
 function confirmDeleteScript(run: () => Promise<void>, episode: boolean) {
   ConfirmDialog.show({
     title: "Delete script",
@@ -656,18 +603,18 @@ function confirmDeleteScript(run: () => Promise<void>, episode: boolean) {
   });
 }
 
-function confirmResync(run: () => void, dirtyCount: number) {
+function confirmRegenerate(run: () => void, dirtyCount: number) {
   ConfirmDialog.show({
-    title: "Resync with Main Script",
+    title: "Regenerate",
     content:
-      "This rebuilds every beat from the Burmese story at the Transcript step: scenes are detected again, the story is divided again, and every line is spoken again. Every beat here is replaced by what the transcript says." +
+      "This rebuilds every beat from the Burmese story at the Transcript step and speaks every line again, even unchanged ones. Every beat here is replaced by what the story says." +
       // Named and counted, because this is the one button still enabled while
       // beats are unsaved — the others wait for the edits, so it is the one that
       // gets clicked by someone trying to make progress.
       (dirtyCount > 0
         ? ` ${dirtyCount} beat${dirtyCount === 1 ? " has" : "s have"} unsaved edits right now, and those go too.`
         : ""),
-    confirmButtonLabel: "Resync",
+    confirmButtonLabel: "Regenerate",
     cancelButtonLabel: "Cancel",
     // Swallowed on purpose: handing the promise to ConfirmDialog holds the
     // dialog open for the whole run, over the progress it should be showing.

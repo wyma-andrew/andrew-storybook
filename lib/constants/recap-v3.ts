@@ -154,6 +154,18 @@ export const RECAP_V3_PLAYBACK_SPEED = RECAP_V3_EDIT.playbackSpeed;
 // across the window in holds of at most `maxHoldS` (at most `maxHolds` of them,
 // past which each hold grows). Unlimited slow motion was rejected: Burmese runs
 // longer than the source, and it looks heavy.
+// Raw film mode (history/recap-v3.md). Movie Recap's measured numbers
+// (history/movie-recap.md, 2026-10-04): a Burmese recap line reads in about 6 s
+// for the length budget and is written to about 10 s; chosen pictures at least
+// that far apart leave each line enough footage without holds. The film plays at
+// normal speed and the unused tail is trimmed, never sped up.
+export const RECAP_V3_RAW = {
+  secondsPerLine: 10,
+  readSecondsPerLine: 6,
+  shareSpread: 0.1,
+  maxSpeed: 1,
+} as const;
+
 export const RECAP_V3_SMART_SYNC = {
   maxSpeed: 1.25,
   maxStretch: 1.35,

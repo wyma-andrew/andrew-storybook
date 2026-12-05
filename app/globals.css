@@ -17,6 +17,8 @@
    two selectors directly. */
 
 @theme inline {
+  --animate-indeterminate: indeterminate 1.2s ease-in-out infinite;
+  --animate-stripes: stripes 1.2s linear infinite;
   /* Monospace fonts carry no Myanmar glyphs; without a named fallback Burmese
      names inside prompts render as broken clusters. */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", "Myanmar Sangam MN", "Noto Sans Myanmar", "Padauk", monospace;
@@ -326,6 +328,8 @@ body{
 }
 
 @keyframes blink{50%{opacity:0}}
+@keyframes indeterminate{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes stripes{to{background-position:16px 0}}
 
 /* Tiptap renders arbitrary nested HTML we don't control node-by-node, so
    this block stays plain CSS rather than per-node Tailwind classes. */

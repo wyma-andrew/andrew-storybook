@@ -132,3 +132,38 @@ export function midpointWindows(units: { start: number; end: number }[], duratio
   bounds.push(Math.max(bounds.at(-1)!, durationS));
   return units.map((_, i) => ({ startS: Number(bounds[i].toFixed(3)), endS: Number(bounds[i + 1].toFixed(3)) }));
 }
+
+export const SCENE_TAG = "[Scene]";
+
+/**
+ * Raw film mode: sentences and described scenes in one list by start, numbered
+ * again from 1, so the clip prompt picks a picture from either. A scene sorts
+ * before a sentence that starts with it, because its start is where the action
+ * begins on screen. Scenes the vision pass left empty are dropped.
+ */
+export function mergeSceneUnits(
+  sentences: SentenceUnit[],
+  scenes: { start: number; end: number; visual: string }[]
+): (RecapV3TranscriptSegment & { id: number })[] {
+  const sceneUnits = scenes
+    .filter((scene) => scene.visual.trim())
+    .map((scene) => ({ start: scene.start, end: scene.end, text: `${SCENE_TAG} ${scene.visual.trim()}`, kind: "scene" as const }));
+  return [...sceneUnits, ...sentences.map(({ start, end, text }) => ({ start, end, text }))]
+    .map((unit, order) => ({ unit, order }))
+    .sort((a, b) => a.unit.start - b.unit.start || a.order - b.order)
+    .map(({ unit }, index) => ({ id: index + 1, ...unit, start: Number(unit.start.toFixed(3)), end: Number(unit.end.toFixed(3)) }));
+}
+
+/**
+ * Raw film mode's picture: each chosen unit's footage runs from its own start to
+ * the next chosen unit's start, the last to the source end. The units skipped
+ * between them are the part of the film the recap leaves out; Smart Sync trims
+ * the tail the narration does not need.
+ */
+export function chosenWindows(units: { start: number }[], durationS: number) {
+  return units.map((unit, i) => {
+    const startS = Math.min(unit.start, durationS);
+    const endS = Math.max(startS, Math.min(durationS, units[i + 1]?.start ?? durationS));
+    return { startS: Number(startS.toFixed(3)), endS: Number(endS.toFixed(3)) };
+  });
+}

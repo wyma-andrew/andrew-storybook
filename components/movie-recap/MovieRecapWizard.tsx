@@ -175,13 +175,13 @@ export function MovieRecapWizard({ projectId }: { projectId?: string }) {
     { enabled: Boolean(projectId) }
   );
 
-  if (loading && !data) return <><TopBar><div className="text-[19px] font-medium">Movie Recap</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>;
-  if (error && !data) return <><TopBar><div className="text-[19px] font-medium">Movie Recap</div></TopBar><Body><Wrap><p className="text-danger">Couldn&apos;t load project: {error.error}</p></Wrap></Body></>;
+  if (loading && !data) return <><TopBar><div className="text-[19px] font-medium">Recap V1</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>;
+  if (error && !data) return <><TopBar><div className="text-[19px] font-medium">Recap V1</div></TopBar><Body><Wrap><p className="text-danger">Couldn&apos;t load project: {error.error}</p></Wrap></Body></>;
   // The editor reads the step from the query string, which makes it a
   // useSearchParams consumer — Next needs a Suspense boundary above one, or
   // /movie-recap/new (a statically prerendered route) fails the build.
   return (
-    <Suspense fallback={<><TopBar><div className="text-[19px] font-medium">Movie Recap</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>}>
+    <Suspense fallback={<><TopBar><div className="text-[19px] font-medium">Recap V1</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>}>
       <MovieRecapEditor key={data?.id ?? "new"} initialProject={data ?? null} />
     </Suspense>
   );
@@ -1048,7 +1048,7 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
 
   return (
     <>
-      <TopBar><Crumb><Link href="/movie-recap" className="shrink-0 whitespace-nowrap">Movie Recap</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span></Crumb></TopBar>
+      <TopBar><Crumb><Link href="/movie-recap" className="shrink-0 whitespace-nowrap">Recap V1</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span></Crumb></TopBar>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-line py-4">
           <Wrap wide>

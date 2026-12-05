@@ -754,7 +754,7 @@ export type RecapV3SpeechLanguage = "chinese" | "other";
 
 // One line of the source's dialogue, timed against the ORIGINAL source video.
 // `id` is the sentence unit's number, the key the Burmese story is matched on.
-export type RecapV3TranscriptSegment = { id?: number; start: number; end: number; text: string };
+export type RecapV3TranscriptSegment = { id?: number; start: number; end: number; text: string; kind?: "scene" };
 
 // Mirrors the stage names lib/recap-v3-transcript.ts writes as it runs.
 export type RecapV3TranscriptStage =

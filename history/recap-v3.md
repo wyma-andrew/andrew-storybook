@@ -5,6 +5,71 @@ Covers: `app/(app)/(recap-v3)/**`, `app/api/(recap-v3)/**`,
 `scripts/recap-v3-job.ts`, `.github/workflows/recap-v3-job.yml`, and
 `supabase/migrations/20261205120100_recap_v3.sql`.
 
+## 2026-12-06 — Narration endings: ပါတယ် base, verb varies, flowing lines
+
+**Decision, by the user** (their own wording, adopted into the shared WORDING
+block, so both the translation and the script prompt carry it): each line is
+one flowing sentence chained with sequence/cause connectors (prefer
+တဲ့အတွက်/ကြောင့်/မို့ over plain ပြီး). "ပါတယ်" is the default ending; variety
+comes from the verb before it (နေ/လိုက်/သွား/လာ/ပေး/ကြ + ပါတယ်), with about one
+line in four ending otherwise (တာပါ for background, တော့တယ်/ပါတော့တယ် for a
+sudden or final action, ပေါ့). Neighbouring lines never share verb + ending;
+the first line, a firm decision, a turning point and the last line always end
+in ပါတယ်. Tense and mood never change for variety.
+
+**Why:** the user's own raw-film recap ended 7 of 9 sentences in the same
+ပါတယ်/ခဲ့ပါတယ်, which is tiring to hear. Movie Recap (history/movie-recap.md,
+2026-09-16) left repetition alone because forcing other endings changed tense;
+varying the verb and the sentence shape answers that.
+
+**Superseded, same day:** a first version made plain တယ် the default and kept
+ပါတယ် for weighty lines. The user chose ပါတယ် as the base instead — it sounds
+steadier — with the verb carrying the variety. Not yet checked against a fresh
+generation.
+
+## 2026-12-06 — Raw film mode (supersedes "Raw Video to Recap removed")
+
+**Decision, by the user:** V3 takes raw, uncut films as well as recap videos.
+Plan: `plans/recap-v3-raw-mode.md`. The mode is chosen in the auto-generate
+dialog and stored in `transcript_dialogue_only` (`false` = raw film).
+
+- **Units:** raw mode reads speech as in recap mode **and** Movie Recap's scene
+  pass (PySceneDetect + keyframe vision with the carried cast list,
+  history/movie-recap.md 2026-10-01). Sentences and described scenes go into
+  one list by start, renumbered from `#1`; a scene sorts first on a tie, empty
+  descriptions are dropped (`mergeSceneUnits`).
+- **Two prompts, story first,** as Movie Recap settled: the script prompt writes
+  an untimed Burmese recap to the recommended recap-length budget (from the
+  source length; no length menu — the user dropped it, the prompt's story
+  priorities choose what to keep and the budget only stops it running long,
+  which "keep what matters" alone did in Movie Recap); the clip
+  prompt returns `#ID line`, choosing one id per line (prefer `[Scene]`, ids
+  increasing, never reused, starts ~10 s apart). No times from the AI.
+  *Rejected again:* one prompt that picks, condenses, times and translates —
+  its rules contradicted each other in Movie Recap.
+- **Parsing:** a skipped id is not a problem in raw mode (skipping is how the
+  film gets shorter); unknown, repeated, out-of-order and empty ids still block.
+  Chosen starts closer than 10 s are a warning, not a block.
+- **Picture:** each chosen unit's window runs from its start to the next chosen
+  unit's start (the last to the source end), not to its own end — a spoken
+  sentence is 2–6 s and a Burmese line ~10 s, so the unit alone would mostly
+  hold. Smart Sync runs with `maxSpeed: 1` (`RECAP_V3_RAW`): normal speed and the
+  unused tail trimmed, never sped up; short windows still slow ≤1.35× and hold.
+- Recap video mode is unchanged.
+
+**Superseded:** the 2026-12-05 line "Removed from V3: Raw Video to Recap mode
+(story-first, can't be matched one line per id)". The objection was that a
+story-first script has no line per id; the clip prompt answers it by choosing
+ids instead of filling every one.
+
+**Consequences, not bugs:** the mode follows the last auto-generate run, so
+re-reading the source in the other mode changes how an existing story parses
+and how the render times it — rebuild the script after switching. A fresh
+project shows recap mode until a raw read has run. Scene reading on a
+feature-length film is slow and runs inside the transcript route
+(`maxDuration = 300`); a host that enforces it can cut a long film off. Every
+raw beat jumps forward in the source, so each gets the forward-skip crossfade.
+
 ## 2026-12-05 — Sentence start/end timing (Smart Sync)
 
 **Decision, by the user:** V3 times narration the way recap-en-to-mm does
@@ -35,7 +100,7 @@ cadence. Plan: `plans/recap-v3-start-end.md`.
   3s/1s cadence, which removes ~25 % of the source and breaks the
   sentence-to-picture match. Beat lengths stay on the cumulative frame grid.
 - **Removed from V3:** Raw Video to Recap mode (story-first, can't be matched
-  one line per id), transcript import/Get Transcript (start-only, no end), the
+  one line per id — SUPERSEDED 2026-12-06, raw film mode above), transcript import/Get Transcript (start-only, no end), the
   Silent Timing Test (cadence-only, no route called it). Mock Preview now
   plans with the same Smart Sync rule. Movie Recap keeps all of these.
 

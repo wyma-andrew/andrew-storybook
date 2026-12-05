@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { detectContentCrop } from "./recap-v3-crop";
 import { downloadRecapV3Source } from "./recap-v3-source-download";
-import { storyBlocksOrThrow, type StoryBlock } from "./recap-v3-manual-script";
+import { recapV3RawMode, storyBlocksOrThrow, type StoryBlock } from "./recap-v3-manual-script";
 import {
   ensureNarrationMaster,
   narrationClip,
@@ -106,12 +106,12 @@ async function cancelledElsewhere(db: Db, projectId: string) {
  * row — same contract as the render.
  */
 // `revoice` keeps the beats as they are — text, edits, footage — and only speaks
-// them again with the project's current voice. For a voice change; Resync is the
+// them again with the project's current voice. For a voice change; Regenerate is the
 // path that rebuilds beats from the story.
 // With `episode`, only its beat range of the story is built and the result goes
 // to the episode row; `previous` is the project's pre-claim script columns,
 // restored when the run ends.
-// Resync speaks every line fresh instead of reusing cached clips. A Normal
+// Regenerate speaks every line fresh instead of reusing cached clips. A Normal
 // resync clears the whole narration prefix, episodes' audio included; those
 // rebuild themselves at their next render. An episode resync clears only its own
 // beats, so Normal keeps its cache. See history/movie-recap.md.
@@ -155,7 +155,7 @@ export async function runRecapV3Script(
       if (!project.renderScript?.length) throw new Error("There is no script to re-voice yet. Build it first.");
       narration = project.renderScript.map((beat) => ({ ...beat, audioStale: undefined }));
     } else if (episode) {
-      const blocks = storyBlocksOrThrow(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds)
+      const blocks = storyBlocksOrThrow(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds, recapV3RawMode(project))
         .slice(episode.startBeat - 1, episode.endBeat);
       if (blocks.length !== episode.endBeat - episode.startBeat + 1) {
         throw new Error(`The Transcript story no longer has beats ${episode.startBeat}–${episode.endBeat}.`);
@@ -165,7 +165,7 @@ export async function runRecapV3Script(
       await setStage(db, project.id, "writing_script", blocks.length, blocks.length);
       narration = blocks.map((block, i) => beatOf(block, episode.startBeat - 1 + i));
     } else {
-      const blocks = storyBlocksOrThrow(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds);
+      const blocks = storyBlocksOrThrow(project.transcriptStory ?? "", project.transcript ?? [], project.sourceDurationSeconds, recapV3RawMode(project));
 
       await setStage(db, project.id, "downloading_source");
       const sourcePath = path.join(workDir, "source.mp4");
