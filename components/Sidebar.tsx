@@ -21,9 +21,9 @@ import type { FeatureKey } from "@/lib/constants/features";
 // the account cannot use is left out entirely rather than shown disabled —
 // nothing about it is actionable, and the route redirects anyway.
 const NAV_ITEMS = [
+  { href: "/recap-v3", label: "Recap V3", icon: Film, hidden: false, feature: "movie_recap" },
   { href: "/stories", label: "Stories", icon: BookOpen, hidden: false, feature: "stories" },
   { href: "/movie-recap", label: "Recap V1", icon: Film, hidden: false, feature: "movie_recap" },
-  { href: "/recap-v3", label: "Recap V3", icon: Film, hidden: false, feature: "movie_recap" },
   { href: "/labs/voice", label: "Voice Lab", icon: Beaker, hidden: false, feature: "voice_lab" },
 ] as const satisfies readonly { href: string; label: string; icon: typeof BookOpen; hidden: boolean; feature: FeatureKey }[];
 
