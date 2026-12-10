@@ -7,6 +7,7 @@ import { joinPromptParts, promptPart } from "@/lib/prompts/parts";
 import { sceneScopePrompt } from "@/lib/prompts/storyboard";
 import { isCoverageMode } from "@/lib/constants/coverage-modes";
 import {
+  cleanPromptLabSettings,
   isPromptLabEffort,
   isPromptLabModel,
   labSceneTarget,
@@ -19,8 +20,8 @@ export const maxDuration = 300;
 
 // Re-shoots one scene of a storyboard run, like the storyboard page's scene
 // regenerate, with that run's neighbouring scenes as the continuity seams. The
-// result is saved as a new run holding the source storyboard with only this
-// scene's shots replaced, so the two compare scene by scene.
+// result overwrites the source run in place (one output per version — see
+// history/prompt-lab.md), and a failed re-shoot leaves it untouched.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string; index: string }> }) {
   const { unauthorized } = await requireAdmin();
   if (unauthorized) return unauthorized;
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const chapterId = source.chapter_id as string;
   const assetRunId = body.assetRunId ?? null;
-  const preview = await loadPromptLabPreview(db, chapterId, "storyboard", assetRunId);
+  const preview = await loadPromptLabPreview(db, chapterId, "storyboard", assetRunId, cleanPromptLabSettings(body.settings));
   if ("error" in preview) return NextResponse.json({ error: preview.error.message }, { status: preview.error.status });
 
   const coverageMode = body.coverageMode;
@@ -81,14 +82,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     runError = error instanceof Error ? error.message : "Run failed";
   }
 
+  if (runError) return NextResponse.json({ error: runError }, { status: 502 });
+
   const { data, error } = await db
     .from("prompt_lab_runs")
-    .insert({
-      chapter_id: chapterId,
-      pass: "storyboard",
+    .update({
       asset_run_id: assetRunId,
       version_id: body.versionId ?? null,
-      label: body.label?.trim() || null,
       model: body.model,
       reasoning_effort: reasoningEffort ?? null,
       system_prompt: system,
@@ -103,7 +103,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       error: runError,
       usage,
       latency_ms: latencyMs,
+      created_at: new Date().toISOString(),
     })
+    .eq("id", id)
     .select("*")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

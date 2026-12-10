@@ -79,7 +79,7 @@ export function StoryControlsMenu({
       body: { aspectRatio: value },
       optimistic: (cache) => cache(`stories/${storyId}`).set((current) => ({ ...current, aspectRatio: value })),
     });
-    toast.info("Aspect ratio updated — regenerate a chapter's storyboard to apply it to shots.");
+    toast.info("Aspect ratio updated — regenerate the storyboard to apply it to shots.");
   }
 
   async function handleRegionChange(value: string) {
@@ -109,7 +109,7 @@ export function StoryControlsMenu({
       body: { format },
       optimistic: (cache) => cache(`stories/${storyId}`).set((current) => ({ ...current, format })),
     });
-    toast.info("Format updated — regenerate a chapter's storyboard to apply it.");
+    toast.info("Format updated — regenerate the storyboard to apply it.");
   }
 
   function handleDelete() {

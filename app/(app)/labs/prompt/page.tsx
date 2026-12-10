@@ -1,19 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast } from "@geckoui/geckoui";
-import { ArrowRight, ChevronDown, ChevronRight, Columns2, Copy, Eye, Map as MapIcon, MoreHorizontal, Save, Play, RefreshCw, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { parseAsString, useQueryState } from "nuqs";
+import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast, useClickOutside, useEscListener } from "@geckoui/geckoui";
+import { ChevronDown, Pencil, ChevronRight, Columns2, Copy, Eye, Map as MapIcon, MoreHorizontal, Play, RefreshCw, ExternalLink, FileText, RotateCcw, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { Button, LoadingButton, MiniButton, MiniLoadingButton } from "@/components/ui/Button";
 import { Body, Crumb, TopBar, Wrap } from "@/components/ui/Layout";
 import { Tag } from "@/components/ui/Tag";
 import { useRead, useWrite } from "@/lib/spoosh";
 import { copyText } from "@/lib/copy";
+import { tiptapToText } from "@/lib/tiptap-text";
 import { withAssetContext, withFrameDescription, withStyle } from "@/lib/prompt-copy";
 import { resolveShotOptics } from "@/lib/constants/shot-scales";
-import { MOTION_MODE_OPTIONS, resolveMotionStyle, resolveMotionText, type MotionMode } from "@/lib/constants/motion-styles";
+import { MOTION_MODE_OPTIONS, MOTION_STYLES, resolveMotionStyle, resolveMotionText, type MotionMode } from "@/lib/constants/motion-styles";
 import { resolveMotionMode } from "@/lib/motion";
+import { REGIONS } from "@/lib/constants/regions";
+import { VISUAL_STYLES } from "@/lib/constants/visual-styles";
+import { STORY_FORMATS } from "@/lib/constants/story-formats";
+import { ASPECT_RATIOS } from "@/lib/constants/aspect-ratios";
 import { SYSTEM_PROMPTS, locationViewPreset } from "@/lib/constants/system-prompts";
 import { joinPromptParts, type PromptPart } from "@/lib/prompts/parts";
 import { horizontalFov, referencePlatePreset, stationView, type LocationLayout } from "@/lib/location-layout";
@@ -24,24 +30,85 @@ import {
   PROMPT_LAB_MODELS,
   PROMPT_LAB_PASSES,
   applyOverrides,
+  cleanMotionOverrides,
+  cleanPromptLabSettings,
   hasMotionOverrides,
   labSceneTarget,
-  passLabel,
   promptOverrides,
+  sameSettings,
   sceneRegenLabel,
   type ExtractedAssetsOutput,
   type PromptLabMotionOverrides,
   type PromptLabEffort,
   type PromptLabModel,
+  type PromptLabOverride,
   type PromptLabPass,
   type PromptLabPreview,
   type PromptLabRun,
-  type PromptLabRunSummary,
+  type PromptLabSettings,
   type PromptLabVersion,
 } from "@/lib/prompt-lab";
 import type { ExtractedAsset, ExtractedCharacter, ExtractedLocation, GeneratedScene, GeneratedShot, GeneratedStoryboard } from "@/lib/openai";
 
-const PASS_VALUES = PROMPT_LAB_PASSES.map((p) => p.value);
+const PASS_VALUES: string[] = PROMPT_LAB_PASSES.map((p) => p.value);
+
+function readStored(key: string) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {}
+}
+
+type Draft = { overrides: PromptLabOverride[]; motionEdits: PromptLabMotionOverrides; settings: PromptLabSettings };
+
+const draftKey = (pass: PromptLabPass, versionId: string | null) => `lab:draft:${pass}:${versionId ?? "code"}`;
+
+function readDraft(pass: PromptLabPass, versionId: string | null): Draft | null {
+  const raw = readStored(draftKey(pass, versionId));
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw) as Partial<Draft>;
+    return {
+      overrides: Array.isArray(d.overrides) ? d.overrides : [],
+      motionEdits: cleanMotionOverrides(d.motionEdits),
+      settings: cleanPromptLabSettings(d.settings),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// A query param that falls back to the last choice saved under `storageKey`.
+// A value already in the URL wins on first load, so shared links still work;
+// when `storageKey` changes later (another story, another step), the saved
+// choice for the new key replaces the param.
+function useRememberedQuery(param: string, storageKey: string | null) {
+  const [value, setValue] = useQueryState(param, parseAsString);
+  const first = useRef(true);
+  useEffect(() => {
+    if (!storageKey) return;
+    const keepUrl = first.current && value !== null;
+    first.current = false;
+    if (!keepUrl) setValue(readStored(storageKey));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restore only when the key changes
+  }, [storageKey]);
+  const set = useCallback(
+    (next: string | null) => {
+      if (storageKey) writeStored(storageKey, next);
+      return setValue(next);
+    },
+    [storageKey, setValue]
+  );
+  return [value, set] as const;
+}
 
 function formatTokens(n: number | null | undefined) {
   if (n == null) return "–";
@@ -56,57 +123,114 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function runName(run: { label: string | null; createdAt: string }) {
-  return run.label || formatTime(run.createdAt);
+// One output per version per story: the runs list keeps the newest run of each
+// version. Older duplicates come from before 2026-12-10 and stay in the table.
+function latestPerVersion<T extends { versionId: string | null }>(runs: T[]) {
+  const seen = new Set<string | null>();
+  return runs.filter((r) => {
+    if (seen.has(r.versionId)) return false;
+    seen.add(r.versionId);
+    return true;
+  });
+}
+
+function versionTitle(run: { label: string | null; versionId: string | null }, versions: { id: string; name: string }[]) {
+  return run.label || versions.find((v) => v.id === run.versionId)?.name || "Code default";
+}
+
+function nextVersionName(versions: { name: string }[]) {
+  const names = new Set(versions.map((v) => v.name.toLowerCase()));
+  let n = versions.length + 1;
+  while (names.has(`v${n}`)) n += 1;
+  return `v${n}`;
 }
 
 // Above the sticky toolbar (z-20); otherwise the open list slides under it.
 const PICKER_MENU = "!z-40";
 
+const STEPS: { pass: PromptLabPass; label: string }[] = [
+  { pass: "extract_assets", label: "1. Assets" },
+  { pass: "storyboard", label: "2. Storyboard" },
+];
+
 function Picker({
   storyId,
-  chapterId,
   pass,
   onStory,
-  onChapter,
   onPass,
+  onSettingsSlot,
+  script,
 }: {
+  script: unknown;
+  onSettingsSlot: (el: HTMLElement | null) => void;
   storyId: string | null;
-  chapterId: string | null;
   pass: PromptLabPass;
   onStory: (id: string) => void;
-  onChapter: (id: string) => void;
   onPass: (pass: PromptLabPass) => void;
 }) {
   const { data: stories } = useRead((api) => api("stories").GET());
-  const { data: story } = useRead((api) => api("stories/:id").GET({ params: { id: storyId ?? "" } }), {
-    enabled: Boolean(storyId),
-  });
-  const chapters = storyId ? story?.chapters ?? [] : [];
+  const story = stories?.find((s) => s.id === storyId);
 
   return (
-    <div className="grid flex-1 gap-2 sm:grid-cols-3">
-      <div>
-        <Select value={storyId ?? ""} onChange={(value) => onStory(value as string)} placeholder="Pick a story" menuClassName={PICKER_MENU}>
-          {(stories ?? []).map((s) => <SelectOption key={s.id} value={s.id} label={s.title} />)}
-        </Select>
-      </div>
-      <div>
-        <Select
-          value={chapterId ?? ""}
-          onChange={(value) => onChapter(value as string)}
-          menuClassName={PICKER_MENU}
-          placeholder="Pick a chapter"
-          disabled={!chapters.length}
+    <div className="flex flex-1 flex-wrap items-center gap-3">
+      <Menu className="min-w-0" menuClassName={`${PICKER_MENU} max-h-80 min-w-60 overflow-y-auto`} placement="bottom-start">
+        <MenuTrigger>
+          {({ toggleMenu }) => (
+            <Button variant="ghost" className="!h-auto min-w-0 !px-1.5 !py-1" onClick={toggleMenu}>
+              <h1 className={`truncate text-xl font-semibold ${story ? "text-fg" : "text-fg-3"}`}>{story?.title ?? "Pick a story"}</h1>
+              <ChevronDown size={18} className="shrink-0 text-fg-3" />
+            </Button>
+          )}
+        </MenuTrigger>
+        {(stories ?? []).map((s) => (
+          <MenuItem key={s.id} onClick={() => onStory(s.id)}>
+            <span className={s.id === storyId ? "font-medium text-fg" : undefined}>{s.title}</span>
+          </MenuItem>
+        ))}
+      </Menu>
+      <nav className="flex gap-1 rounded-full border border-line bg-panel-3 p-1">
+        {STEPS.map((step) => (
+          <Button
+            key={step.pass}
+            variant="ghost"
+            aria-current={pass === step.pass ? "step" : undefined}
+            className={`!h-8 !rounded-full !px-4 !text-sm ${pass === step.pass ? "!bg-accent !text-on-accent" : "!text-fg-2"}`}
+            onClick={() => onPass(step.pass)}
+          >
+            {step.label}
+          </Button>
+        ))}
+      </nav>
+      <div ref={onSettingsSlot} className="min-w-0" />
+      {script != null && (
+        <Button
+          variant="ghost"
+          className="!h-9 !px-3"
+          onClick={() =>
+            Dialog.show({
+              className: "w-[calc(100vw-2rem)] max-w-[760px]",
+              content: ({ dismiss }) => <ScriptDialog title={story?.title ?? "Script"} text={tiptapToText(script)} editHref={`/stories/${storyId}/script`} dismiss={dismiss} />,
+            })
+          }
         >
-          {chapters.map((c) => <SelectOption key={c.id} value={c.id} label={`${c.index}. ${c.title}`} />)}
-        </Select>
+          <FileText size={15} /> Script
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ScriptDialog({ title, text, editHref, dismiss }: { title: string; text: string; editHref: string; dismiss: () => void }) {
+  return (
+    <div className="max-h-[80vh] overflow-auto">
+      <div className="flex items-start gap-2">
+        <h3 className="min-w-0 flex-1 text-base font-semibold">{title}</h3>
+        <a href={editHref} target="_blank" rel="noopener noreferrer">
+          <MiniButton ghost aria-label="Edit script in a new tab"><ExternalLink size={14} /> Edit</MiniButton>
+        </a>
+        <MiniButton ghost onClick={dismiss} aria-label="Close"><X size={14} /></MiniButton>
       </div>
-      <div>
-        <Select value={pass} onChange={(value) => onPass(value as PromptLabPass)} menuClassName={PICKER_MENU}>
-          {PROMPT_LAB_PASSES.map((p) => <SelectOption key={p.value} value={p.value} label={p.label} />)}
-        </Select>
-      </div>
+      <pre className="mt-3 font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-fg-2">{text || "This story has no script yet."}</pre>
     </div>
   );
 }
@@ -133,8 +257,8 @@ function PromptBlock({
   const edited = !samePart(original, part);
   return (
     <li className="border-t border-line">
-      <div className="flex flex-wrap items-center gap-2 py-2 pr-4 pl-6">
-        <Button variant="ghost" className="!px-1" onClick={onToggle}>
+      <div className="flex cursor-pointer flex-wrap items-center gap-2 py-2 pr-4 pl-6 hover:bg-hover" onClick={onToggle}>
+        <Button variant="ghost" className="!bg-transparent !px-1" aria-expanded={open}>
           {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           <span className="text-[13px]">
             <span className="text-fg-3">{index + 1}.</span> {part.label}
@@ -143,7 +267,7 @@ function PromptBlock({
         <Tag>{part.source}</Tag>
         <span className="text-xs text-fg-3">{part.text.length.toLocaleString()} chars</span>
         {edited && <Tag className="!border-warn !text-warn">Edited</Tag>}
-        <div className="ml-auto flex gap-1.5">
+        <div className="ml-auto flex gap-1.5" onClick={(event) => event.stopPropagation()}>
           <MiniButton onClick={() => copyText(part.text, part.label)}><Copy size={13} /> Copy</MiniButton>
           {original && (
             <MiniButton onClick={() => onChange(original.text)} disabled={!edited}><RotateCcw size={13} /> Reset</MiniButton>
@@ -238,22 +362,29 @@ function editedCount(parts: PromptPart[], original: PromptPart[]) {
 function PromptPanel({
   system,
   user,
+  motion,
 }: {
   system: { parts: PromptPart[]; original: PromptPart[]; onChange: (parts: PromptPart[]) => void };
   user: { parts: PromptPart[]; original: PromptPart[]; onChange: (parts: PromptPart[]) => void };
+  motion?: { styleId: string | null; edits: MotionOverrides; onChange: (next: MotionOverrides) => void };
 }) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"system" | "user">("system");
+  const [tab, setTab] = useState<"system" | "user" | "motion">("system");
   const tabs = [
     { key: "system" as const, label: "System", ...system },
     { key: "user" as const, label: "User message", ...user },
   ];
   const active = tabs.find((t) => t.key === tab) ?? tabs[0];
+  const switches = [...tabs.map((t) => ({ key: t.key, label: t.label })), ...(motion ? [{ key: "motion" as const, label: "Motion" }] : [])];
+  const motionEdited = motion ? Object.keys(motion.edits).length : 0;
 
   return (
     <section className="rounded-xl border border-line bg-panel-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-        <Button variant="ghost" className="!px-1" onClick={() => setOpen(!open)}>
+      <div
+        className={`flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-hover ${open ? "rounded-t-xl" : "rounded-xl"}`}
+        onClick={() => setOpen(!open)}
+      >
+        <Button variant="ghost" className="!bg-transparent !px-1" aria-expanded={open}>
           {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
           <span className="text-sm font-medium">Prompt</span>
         </Button>
@@ -266,8 +397,14 @@ function PromptPanel({
             </span>
           );
         })}
-        <div className="ml-auto inline-flex rounded-lg border border-line bg-sunken p-0.5" role="tablist">
-          {tabs.map((t) => {
+        {motion && (
+          <span className="text-xs text-fg-3">
+            Motion · {resolveMotionStyle(motion.styleId).name}
+            {motionEdited > 0 && <span className="text-warn"> · {motionEdited} edited</span>}
+          </span>
+        )}
+        <div className="ml-auto inline-flex gap-0.5 rounded-lg border border-line-2 bg-sunken p-0.5" role="tablist" onClick={(event) => event.stopPropagation()}>
+          {switches.map((t) => {
             const active = open && tab === t.key;
             return (
               <Button
@@ -275,7 +412,7 @@ function PromptPanel({
                 variant="ghost"
                 role="tab"
                 aria-selected={active}
-                className={`!h-7 !rounded-md !px-3 !text-xs ${active ? "!bg-panel-3 !text-fg shadow-sm" : "!text-fg-3"}`}
+                className={`!h-7 !rounded-md !px-3 !text-xs !font-medium ${active ? "!bg-accent !text-on-accent shadow-sm" : "!text-fg-2 hover:!bg-hover hover:!text-fg"}`}
                 onClick={() => {
                   setTab(t.key);
                   setOpen(true);
@@ -289,103 +426,119 @@ function PromptPanel({
       </div>
       {open && (
         <div className="border-t border-line">
-          <PromptGroup key={active.key} title={active.label} parts={active.parts} original={active.original} onChange={active.onChange} />
+          {tab === "motion" && motion ? (
+            <MotionPresetEditor styleId={motion.styleId} edits={motion.edits} onChange={motion.onChange} />
+          ) : (
+            <PromptGroup key={active.key} title={active.label} parts={active.parts} original={active.original} onChange={active.onChange} />
+          )}
         </div>
       )}
     </section>
   );
 }
 
-function ContextTags({ preview }: { preview: PromptLabPreview }) {
-  const c = preview.context;
+const SETTING_FIELDS: { key: keyof PromptLabSettings; label: string; storyboardOnly: boolean; options: { value: string; label: string }[] }[] = [
+  { key: "region", label: "Region", storyboardOnly: false, options: REGIONS },
+  { key: "visualStyleId", label: "Style", storyboardOnly: false, options: VISUAL_STYLES.map((v) => ({ value: v.id, label: v.name })) },
+  { key: "format", label: "Format", storyboardOnly: true, options: STORY_FORMATS },
+  { key: "motionStyleId", label: "Motion", storyboardOnly: true, options: MOTION_STYLES.map((m) => ({ value: m.id, label: m.name })) },
+  { key: "aspectRatio", label: "Aspect", storyboardOnly: true, options: ASPECT_RATIOS },
+];
+
+// A version's own story settings; "Story" keeps whatever the story is set to.
+function SettingsButton({
+  pass,
+  context,
+  settings,
+  onChange,
+}: {
+  pass: PromptLabPass;
+  context: PromptLabPreview["context"];
+  settings: PromptLabSettings;
+  onChange: (next: PromptLabSettings) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(() => setOpen(false), [ref]);
+  useEscListener(() => setOpen(false));
+  const fields = SETTING_FIELDS.filter((f) => pass === "storyboard" || !f.storyboardOnly);
+  const labelOf = (f: (typeof fields)[number]) => {
+    const effective = settings[f.key] ?? context[f.key] ?? null;
+    return f.options.find((o) => o.value === effective)?.label ?? effective ?? "none";
+  };
+  const changed = fields.filter((f) => settings[f.key]).length;
+
   return (
-    <div className="flex flex-wrap gap-1.5 text-fg-3 [&>*]:!text-[11px]">
-      <Tag>Region: {c.region}</Tag>
-      <Tag>Style: {c.visualStyleId ?? "none"}</Tag>
-      {preview.pass === "storyboard" && (
-        <>
-          <Tag>Format: {c.format}</Tag>
-          <Tag>Aspect: {c.aspectRatio ?? "default"}</Tag>
-          <Tag>Motion: {c.motionStyleId ?? "default"}</Tag>
-          <Tag>Assets: {c.assetCount}</Tag>
-        </>
+    <div ref={ref} className="relative min-w-0">
+      <Button variant="ghost" className="!h-9 min-w-0 !px-3" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <SlidersHorizontal size={15} className="shrink-0" />
+        <span className="max-w-72 truncate text-sm">{fields.slice(0, 2).map(labelOf).join(" · ")}</span>
+        {changed > 0 && <Tag className="!border-warn !text-warn">{changed} changed</Tag>}
+        <ChevronDown size={14} className="shrink-0 text-fg-3" />
+      </Button>
+      {open && (
+        <div className="absolute top-full left-0 z-40 mt-2 w-80 space-y-3 rounded-xl border border-line bg-panel-2 p-3 shadow-lg">
+          {fields.map((f) => {
+            const own = settings[f.key];
+            return (
+              <div key={f.key} className="space-y-1">
+                <span className="text-xs text-fg-3">{f.label}</span>
+                <Select
+                  menuClassName={PICKER_MENU}
+                  value={own ?? "story"}
+                  onChange={(value) => {
+                    const next = { ...settings };
+                    if (value === "story") delete next[f.key];
+                    else (next as Record<string, string>)[f.key] = value as string;
+                    onChange(next);
+                  }}
+                >
+                  <SelectOption value="story" label={own ? "Story" : `Story · ${labelOf(f)}`} />
+                  {f.options.map((o) => <SelectOption key={o.value} value={o.value} label={o.label} />)}
+                </Select>
+              </div>
+            );
+          })}
+          <p className="text-xs text-fg-3">Story keeps the story&apos;s own setting. A change is saved with the next version; the story itself never changes.</p>
+        </div>
       )}
     </div>
   );
 }
 
-function RunRow({
-  run,
-  versionName,
-  viewing,
-  comparing,
-  onView,
-  onCompare,
+function RenameDialog({
+  heading,
+  current,
+  required = false,
+  onSave,
+  dismiss,
 }: {
-  run: PromptLabRunSummary;
-  versionName: string | null;
-  viewing: boolean;
-  comparing: boolean;
-  onView: () => void;
-  onCompare: () => void;
+  heading: string;
+  required?: boolean;
+  current: string;
+  onSave: (label: string) => Promise<boolean>;
+  dismiss: () => void;
 }) {
-  const { trigger: remove, loading: removing } = useWrite((api) => api("labs/prompt/runs/:id").DELETE());
-
-  function handleDelete() {
-    ConfirmDialog.show({
-      title: "Delete this run?",
-      content: "The run and its output will be deleted.",
-      confirmButtonLabel: "Delete",
-      onConfirm: async () => {
-        const result = await remove({ params: { id: run.id } });
-        if (result.error) toast.error(result.error.error);
-      },
-    });
+  const [label, setLabel] = useState(current);
+  const [saving, setSaving] = useState(false);
+  async function handleSave() {
+    setSaving(true);
+    const ok = await onSave(label);
+    setSaving(false);
+    if (ok) dismiss();
   }
-
-  const tags = [
-    run.sceneRegen && `Re-shot ${sceneRegenLabel(run.sceneRegen)}`,
-    run.systemPromptEdited && "System edited",
-    run.userPromptEdited && "User edited",
-    run.assetRunId && "Lab assets",
-  ].filter(Boolean);
-
   return (
-    <li
-      className={`flex items-start gap-1 rounded-lg border ${
-        viewing ? "border-accent bg-hover" : comparing ? "border-line-3 bg-hover" : "border-transparent"
-      }`}
-    >
-      <Button variant="ghost" className="!h-auto min-w-0 flex-1 !justify-start !px-2.5 !py-2 text-left" onClick={onView}>
-        <span className="block min-w-0">
-          <span className="flex items-center gap-1.5">
-            <span className={`size-1.5 shrink-0 rounded-full ${run.error ? "bg-danger" : "bg-fg-3"}`} />
-            <span className="truncate text-sm font-medium">{runName(run)}</span>
-            {comparing && <Columns2 size={12} className="shrink-0 text-fg-3" />}
-          </span>
-          <span className="mt-0.5 block truncate text-xs font-normal text-fg-3">
-            {run.label ? `${formatTime(run.createdAt)} · ` : ""}
-            {versionName ?? "Code default"} · {run.outputSummary}
-          </span>
-          {tags.length > 0 && <span className="mt-0.5 block truncate text-[11px] font-normal text-fg-3">{tags.join(" · ")}</span>}
-        </span>
-      </Button>
-      <Menu placement="bottom-end">
-        <MenuTrigger>
-          {({ toggleMenu }) => (
-            <Button variant="ghost" className="!mt-1.5 !h-7 !px-1.5" aria-label="Run options" disabled={removing} onClick={toggleMenu}>
-              <MoreHorizontal size={14} />
-            </Button>
-          )}
-        </MenuTrigger>
-        <MenuItem disabled={viewing} onClick={onCompare}>
-          <span className="flex items-center gap-2"><Columns2 size={14} /> {comparing ? "Stop comparing" : "Compare with viewed run"}</span>
-        </MenuItem>
-        <MenuItem onClick={handleDelete}>
-          <span className="flex items-center gap-2 text-danger"><Trash2 size={14} /> Delete run</span>
-        </MenuItem>
-      </Menu>
-    </li>
+    <div>
+      <h3 className="text-base font-semibold">{heading}</h3>
+      {!required && <p className="mt-1 text-xs text-fg-3">Leave empty to show the version name instead.</p>}
+      <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="e.g. stricter lighting rule" className="mt-3" autoFocus />
+      <div className="mt-4 flex justify-end gap-2">
+        <Button onClick={dismiss}>Cancel</Button>
+        <LoadingButton variant="primary" loading={saving} onClick={handleSave} disabled={required && !label.trim()}>
+          Save
+        </LoadingButton>
+      </div>
+    </div>
   );
 }
 
@@ -562,44 +715,41 @@ function StoryboardOutput({
   runs,
   grid,
   motionEdits,
+  collapsed,
+  onCollapsedChange,
   onReshoot,
 }: {
   runs: PromptLabRun[];
   grid: string;
   motionEdits: PromptLabMotionOverrides;
+  collapsed: Set<number>;
+  onCollapsedChange: (next: Set<number>) => void;
   onReshoot: (run: PromptLabRun, sceneIndex: number) => void;
 }) {
   const outputs = runs.map((r) => r.output as GeneratedStoryboard | null);
   const sceneCount = Math.max(0, ...outputs.map((o) => o?.scenes.length ?? 0));
+
+  function toggle(i: number) {
+    const next = new Set(collapsed);
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    onCollapsedChange(next);
+  }
+
   return (
     <>
-      <div className={grid}>
-        {runs.map((r, j) => {
-          const styleId = resolveMotionStyle(r.context.motionStyleId).id;
-          const scenes = outputs[j]?.scenes ?? [];
-          return (
-            <div key={r.id} className="flex justify-end">
-              <MiniButton
-                disabled={!scenes.length}
-                onClick={() =>
-                  copyText(
-                    scenes
-                      .map((scene) => sceneCopyText(scene, r.context.styleContext, r.context.motionStyleId, motionEdits[styleId] ?? {}))
-                      .join("\n\n"),
-                    `${runName(r)} scenes`
-                  )
-                }
-              >
-                <Copy size={13} /> Copy all scenes
-              </MiniButton>
-            </div>
-          );
-        })}
-      </div>
       {Array.from({ length: sceneCount }, (_, i) => (
         <section key={i}>
-          <div className="mb-2 text-xs font-medium tracking-wider text-fg-3 uppercase">Scene {i + 1}</div>
-          <div className={grid}>
+          <Button variant="ghost" className="mb-2 w-full !justify-start !px-1" onClick={() => toggle(i)} aria-expanded={!collapsed.has(i)}>
+            {collapsed.has(i) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+            <span className="text-xs font-medium tracking-wider text-fg-3 uppercase">Scene {i + 1}</span>
+            {collapsed.has(i) && (
+              <span className="min-w-0 truncate text-xs font-normal text-fg-2">
+                {outputs.map((o) => (o?.scenes[i] ? `${o.scenes[i].title} · ${o.scenes[i].shots.length} shots` : "—")).join("  vs  ")}
+              </span>
+            )}
+          </Button>
+          {!collapsed.has(i) && <div className={grid}>
             {runs.map((r, j) => (
               <SceneColumn
                 key={r.id}
@@ -611,7 +761,7 @@ function StoryboardOutput({
                 onReshoot={() => onReshoot(r, i + 1)}
               />
             ))}
-          </div>
+          </div>}
         </section>
       ))}
     </>
@@ -798,12 +948,40 @@ function BuildLayoutsButton({ run }: { run: PromptLabRun }) {
 function AssetsOutput({ runs, grid }: { runs: PromptLabRun[]; grid: string }) {
   const outputs = runs.map((r) => r.output as ExtractedAssetsOutput | null);
   const comparing = runs.length > 1;
+  const hasLayouts = runs.some((r) => r.context.layouts?.length);
+  const [view, setView] = useState<"assets" | "layouts">("assets");
+  const showing = hasLayouts ? view : "assets";
   return (
     <>
-      <div className={grid}>
-        {runs.map((r) => <LayoutViews key={r.id} run={r} />)}
-      </div>
-      {ASSET_SECTIONS.map(({ kind, key, label }) => {
+      {hasLayouts && (
+        <div className="flex justify-center">
+          <div className="inline-flex gap-0.5 rounded-lg border border-line-2 bg-sunken p-0.5" role="tablist">
+            {(
+              [
+                { key: "assets", label: "Assets" },
+                { key: "layouts", label: "Station views" },
+              ] as const
+            ).map((t) => (
+              <Button
+                key={t.key}
+                variant="ghost"
+                role="tab"
+                aria-selected={showing === t.key}
+                className={`!h-7 !rounded-md !px-3 !text-xs !font-medium ${showing === t.key ? "!bg-accent !text-on-accent shadow-sm" : "!text-fg-2 hover:!bg-hover hover:!text-fg"}`}
+                onClick={() => setView(t.key)}
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {showing === "layouts" && (
+        <div className={grid}>
+          {runs.map((r) => <LayoutViews key={r.id} run={r} />)}
+        </div>
+      )}
+      {showing === "assets" && ASSET_SECTIONS.map(({ kind, key, label }) => {
         const lists = outputs.map((o) => (o?.[key] ?? []) as AnyAsset[]);
         const names = [...new Set(lists.flatMap((list) => list.map((a) => a.name)))];
         if (!names.length) return null;
@@ -838,27 +1016,92 @@ function AssetsOutput({ runs, grid }: { runs: PromptLabRun[]; grid: string }) {
 
 function RunMeta({
   run,
+  motionEdits,
+  title,
+  compare,
+  onDeleted,
+  scenesCollapsed,
+  onToggleScenes,
   onLoadPrompts,
-  onUseAssets,
 }: {
+  title: string;
+  compare?: { options: { id: string; title: string }[]; current: string | null; onChange: (id: string | null) => void };
+  onDeleted: () => void;
   run: PromptLabRun;
+  motionEdits: PromptLabMotionOverrides;
+  scenesCollapsed?: boolean;
+  onToggleScenes?: () => void;
   onLoadPrompts: (run: PromptLabRun) => void;
-  onUseAssets: (run: PromptLabRun) => void;
 }) {
   const [show, setShow] = useState<"raw" | "analysis" | null>(null);
   const assets = run.pass === "extract_assets" ? (run.output as ExtractedAssetsOutput | null) : null;
   const analysis = assets?.storyAnalysis;
+  const scenes = run.pass !== "extract_assets" ? (run.output as GeneratedStoryboard | null)?.scenes ?? [] : [];
+  const motionStyleKey = resolveMotionStyle(run.context.motionStyleId).id;
   const toggle = (value: "raw" | "analysis") => setShow(show === value ? null : value);
+  const { trigger: remove } = useWrite((api) => api("labs/prompt/runs/:id").DELETE());
+  const { trigger: patch } = useWrite((api) => api("labs/prompt/runs/:id").PATCH());
+
+  function openRename() {
+    Dialog.show({
+      className: "w-[90vw] !max-w-md",
+      content: ({ dismiss }) => (
+        <RenameDialog
+          heading="Rename output"
+          current={run.label ?? ""}
+          dismiss={dismiss}
+          onSave={async (label) => {
+            const result = await patch({ params: { id: run.id }, body: { label } });
+            if (result.error) {
+              toast.error(result.error.error);
+              return false;
+            }
+            return true;
+          }}
+        />
+      ),
+    });
+  }
+
+  function handleDelete() {
+    ConfirmDialog.show({
+      title: `Delete the output of ${title}?`,
+      content: "The version is kept; only this story's output for it is deleted.",
+      confirmButtonLabel: "Delete",
+      onConfirm: async ({ dismiss }) => {
+        dismiss();
+        const result = await remove({ params: { id: run.id } });
+        if (result.error) toast.error(result.error.error);
+        else onDeleted();
+      },
+    });
+  }
+
   return (
-    <div className="min-w-0 rounded-lg border border-line bg-panel-2 p-3">
+    <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">{runName(run)}</span>
+        <h2 className="text-base font-semibold">{title}</h2>
+        <span className="text-xs text-fg-3">{formatTime(run.createdAt)}</span>
         <div className="ml-auto flex items-center gap-1.5">
-          {assets && (
-            <>
-              <BuildLayoutsButton run={run} />
-              <MiniButton onClick={() => onUseAssets(run)}><ArrowRight size={13} /> Use as storyboard input</MiniButton>
-            </>
+          {onToggleScenes && scenes.length > 1 && (
+            <MiniButton onClick={onToggleScenes}>
+              {scenesCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />} {scenesCollapsed ? "Expand all scenes" : "Collapse all scenes"}
+            </MiniButton>
+          )}
+          {assets && <BuildLayoutsButton run={run} />}
+          {scenes.length > 0 && (
+            <MiniButton
+              onClick={() =>
+                copyText(
+                  scenes
+                    .map((scene) => sceneCopyText(scene, run.context.styleContext, run.context.motionStyleId, motionEdits[motionStyleKey] ?? {}))
+                    .join("\n\n"),
+                  `${title} scenes`
+                )
+              }
+            >
+              <Copy size={13} /> Copy all scenes
+            </MiniButton>
           )}
           <Menu placement="bottom-end">
             <MenuTrigger>
@@ -868,11 +1111,23 @@ function RunMeta({
                 </MiniButton>
               )}
             </MenuTrigger>
+            {compare && compare.current && (
+              <MenuItem onClick={() => compare.onChange(null)}>
+                <span className="flex items-center gap-2"><Columns2 size={14} /> Stop comparing</span>
+              </MenuItem>
+            )}
+            {compare?.options
+              .filter((o) => o.id !== compare.current)
+              .map((o) => (
+                <MenuItem key={o.id} onClick={() => compare.onChange(o.id)}>
+                  <span className="flex items-center gap-2"><Columns2 size={14} /> Compare with {o.title}</span>
+                </MenuItem>
+              ))}
             <MenuItem onClick={() => onLoadPrompts(run)}>
               <span className="flex items-center gap-2"><Upload size={14} /> Load prompts into editor</span>
             </MenuItem>
             {assets && (
-              <MenuItem onClick={() => copyText(assetsCopyText(assets, run.context.styleContext), `${runName(run)} assets`)}>
+              <MenuItem onClick={() => copyText(assetsCopyText(assets, run.context.styleContext), `${title} assets`)}>
                 <span className="flex items-center gap-2"><Copy size={14} /> Copy all assets</span>
               </MenuItem>
             )}
@@ -884,14 +1139,23 @@ function RunMeta({
             <MenuItem onClick={() => toggle("raw")}>
               <span className="flex items-center gap-2"><Eye size={14} /> {show === "raw" ? "Hide" : "Show"} raw JSON</span>
             </MenuItem>
+            <MenuItem onClick={openRename}>
+              <span className="flex items-center gap-2"><Pencil size={14} /> Rename</span>
+            </MenuItem>
+            <MenuItem onClick={handleDelete}>
+              <span className="flex items-center gap-2 text-danger"><Trash2 size={14} /> Delete output</span>
+            </MenuItem>
           </Menu>
         </div>
       </div>
       {run.context.sceneRegen && <div className="mt-1 text-xs text-fg-2">Re-shot {sceneRegenLabel(run.context.sceneRegen)}</div>}
-      <div className="mt-1 text-xs text-fg-3">
-        {run.model} · effort {run.reasoningEffort ?? "none"} · {formatSeconds(run.latencyMs)} · in{" "}
-        {formatTokens(run.usage?.promptTokens)} / out {formatTokens(run.usage?.completionTokens)}
-        {run.usage?.reasoningTokens ? ` (reasoning ${formatTokens(run.usage.reasoningTokens)})` : ""}
+      <div className="mt-2 flex flex-wrap gap-1.5 text-fg-2 [&>*]:!text-[11px]">
+        <Tag title="Model">{run.model}</Tag>
+        <Tag title="Reasoning effort">effort {run.reasoningEffort ?? "none"}</Tag>
+        <Tag title="Latency">{formatSeconds(run.latencyMs)}</Tag>
+        <Tag title="Input tokens">in {formatTokens(run.usage?.promptTokens)}</Tag>
+        <Tag title="Output tokens">out {formatTokens(run.usage?.completionTokens)}</Tag>
+        {run.usage?.reasoningTokens ? <Tag title="Reasoning tokens">reasoning {formatTokens(run.usage.reasoningTokens)}</Tag> : null}
       </div>
       {run.error && <p className="mt-2 text-xs text-danger">{run.error}</p>}
       {show && (
@@ -916,47 +1180,39 @@ function MotionPresetEditor({
 }) {
   const style = resolveMotionStyle(styleId);
   const modes = MOTION_MODE_OPTIONS.filter((option) => style.allowedModes.includes(option.value));
-  const editedCount = modes.filter((option) => option.value in edits).length;
-  const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-lg border border-line bg-panel p-3">
-      <Button variant="ghost" className="!px-1" onClick={() => setOpen(!open)}>
-        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span className="text-xs font-medium tracking-wider text-fg-3 uppercase">Motion preset · {style.name}</span>
-        {editedCount > 0 && <span className="text-xs font-normal text-warn">{editedCount} edited</span>}
-      </Button>
-      {open && <div className="mt-3 space-y-3">
-        {modes.map((option) => {
-          const edited = option.value in edits;
-          return (
-            <div key={option.value}>
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">
-                  {option.label}
-                  {edited && <span className="ml-1.5 font-normal text-warn">edited</span>}
-                </span>
-                {edited && (
-                  <MiniButton
-                    onClick={() => {
-                      const next = { ...edits };
-                      delete next[option.value];
-                      onChange(next);
-                    }}
-                  >
-                    <RotateCcw size={13} /> Reset
-                  </MiniButton>
-                )}
-              </div>
-              <Textarea
-                rows={4}
-                value={edits[option.value] ?? style.text[option.value]}
-                onChange={(event) => onChange({ ...edits, [option.value]: event.target.value })}
-              />
+    <div className="space-y-3 p-3">
+      <div className="text-xs text-fg-3">{style.name} · appended to copied video prompts, not sent to the model</div>
+      {modes.map((option) => {
+        const edited = option.value in edits;
+        return (
+          <div key={option.value}>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold">
+                {option.label}
+                {edited && <span className="ml-1.5 font-normal text-warn">edited</span>}
+              </span>
+              {edited && (
+                <MiniButton
+                  onClick={() => {
+                    const next = { ...edits };
+                    delete next[option.value];
+                    onChange(next);
+                  }}
+                >
+                  <RotateCcw size={13} /> Reset
+                </MiniButton>
+              )}
             </div>
-          );
-        })}
-      </div>}
-    </section>
+            <Textarea
+              rows={4}
+              value={edits[option.value] ?? style.text[option.value]}
+              onChange={(event) => onChange({ ...edits, [option.value]: event.target.value })}
+            />
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -975,44 +1231,53 @@ function RunOutput({
   runId,
   compareId,
   motionEdits,
-  onMotionChange,
+  versions,
+  compareOptions,
+  onCompare,
   onLoadPrompts,
-  onUseAssets,
   onReshoot,
 }: {
+  versions: PromptLabVersion[];
+  compareOptions: { id: string; title: string }[];
+  onCompare: (id: string | null) => void;
   runId: string;
   compareId: string | null;
   motionEdits: PromptLabMotionOverrides;
-  onMotionChange: (next: PromptLabMotionOverrides) => void;
   onLoadPrompts: (run: PromptLabRun) => void;
-  onUseAssets: (run: PromptLabRun) => void;
   onReshoot: (run: PromptLabRun, sceneIndex: number) => void;
 }) {
   const { data: run } = useRead((api) => api("labs/prompt/runs/:id").GET({ params: { id: runId } }));
   const { data: other } = useRead((api) => api("labs/prompt/runs/:id").GET({ params: { id: compareId ?? "" } }), {
     enabled: Boolean(compareId),
   });
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   if (!run) return <p className="text-sm text-fg-3">Loading run…</p>;
 
   const runs = compareId && other ? [run, other] : [run];
   const grid = runs.length === 2 ? "grid gap-4 md:grid-cols-2" : "grid gap-4";
   const storyboard = run.pass !== "extract_assets";
-  const styleId = resolveMotionStyle(run.context.motionStyleId).id;
+  const sceneCount = storyboard ? Math.max(0, ...runs.map((r) => (r.output as GeneratedStoryboard | null)?.scenes.length ?? 0)) : 0;
+  const allCollapsed = sceneCount > 0 && collapsed.size === sceneCount;
 
   return (
     <div className="space-y-5">
       <div className={grid}>
-        {runs.map((r) => <RunMeta key={r.id} run={r} onLoadPrompts={onLoadPrompts} onUseAssets={onUseAssets} />)}
+        {runs.map((r, j) => (
+          <RunMeta
+            key={r.id}
+            run={r}
+            title={versionTitle(r, versions)}
+            compare={j === 0 ? { options: compareOptions, current: compareId, onChange: onCompare } : undefined}
+            onDeleted={() => (j === 0 ? undefined : onCompare(null))}
+            motionEdits={motionEdits}
+            scenesCollapsed={allCollapsed}
+            onToggleScenes={j === 0 ? () => setCollapsed(allCollapsed ? new Set() : new Set(Array.from({ length: sceneCount }, (_, i) => i))) : undefined}
+            onLoadPrompts={onLoadPrompts}
+          />
+        ))}
       </div>
-      {storyboard && (
-        <MotionPresetEditor
-          styleId={run.context.motionStyleId}
-          edits={motionEdits[styleId] ?? {}}
-          onChange={(next) => onMotionChange({ ...motionEdits, [styleId]: next })}
-        />
-      )}
       {storyboard ? (
-        <StoryboardOutput runs={runs} grid={grid} motionEdits={motionEdits} onReshoot={onReshoot} />
+        <StoryboardOutput runs={runs} grid={grid} motionEdits={motionEdits} collapsed={collapsed} onCollapsedChange={setCollapsed} onReshoot={onReshoot} />
       ) : (
         <AssetsOutput runs={runs} grid={grid} />
       )}
@@ -1020,57 +1285,29 @@ function RunOutput({
   );
 }
 
-function SaveVersionDialog({ onSave, dismiss }: { onSave: (name: string) => Promise<boolean>; dismiss: () => void }) {
-  const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
-  async function handleSave() {
-    setSaving(true);
-    const ok = await onSave(name.trim());
-    setSaving(false);
-    if (ok) dismiss();
-  }
-  return (
-    <div>
-      <h3 className="text-base font-semibold">Save as new version</h3>
-      <p className="mt-1 text-xs text-fg-3">
-        Only the edited system-prompt blocks and motion preset text are saved, so the version can be applied to any chapter of any story.
-      </p>
-      <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. parent-site v1" className="mt-3" autoFocus />
-      <div className="mt-4 flex justify-end gap-2">
-        <Button onClick={dismiss}>Cancel</Button>
-        <LoadingButton variant="primary" loading={saving} onClick={handleSave} disabled={!name.trim()}>
-          <Save size={15} /> Save
-        </LoadingButton>
-      </div>
-    </div>
-  );
-}
-
 function VersionBar({
-  pass,
   versions,
   version,
-  overrides,
-  motionOverrides,
   skipped,
   dirty,
   onSelect,
+  withOutput,
+  leading,
+  settings,
   children,
 }: {
+  withOutput: Set<string | null>;
+  leading?: React.ReactNode;
+  settings: React.ReactNode;
   children: React.ReactNode;
-  pass: PromptLabPass;
   versions: PromptLabVersion[];
   version: PromptLabVersion | null;
-  overrides: ReturnType<typeof promptOverrides>;
-  motionOverrides: PromptLabMotionOverrides;
   skipped: string[];
   dirty: boolean;
   onSelect: (id: string | null) => void;
 }) {
-  const { trigger: create } = useWrite((api) => api("labs/prompt/passes/:pass/versions").POST());
   const { trigger: update, loading: updating } = useWrite((api) => api("labs/prompt/versions/:id").PATCH());
   const { trigger: remove } = useWrite((api) => api("labs/prompt/versions/:id").DELETE());
-  const canSave = overrides.length > 0 || hasMotionOverrides(motionOverrides);
 
   function select(value: string) {
     const id = value === "code" ? null : value;
@@ -1087,20 +1324,22 @@ function VersionBar({
     });
   }
 
-  function openSave() {
+  function openRename() {
+    if (!version) return;
     Dialog.show({
       className: "w-[90vw] !max-w-md",
       content: ({ dismiss }) => (
-        <SaveVersionDialog
+        <RenameDialog
+          heading="Rename version"
+          current={version.name}
+          required
           dismiss={dismiss}
           onSave={async (name) => {
-            const result = await create({ params: { pass }, body: { name, overrides, motionOverrides } });
+            const result = await update({ params: { id: version.id }, body: { name } });
             if (result.error) {
               toast.error(result.error.error);
               return false;
             }
-            toast.success(`Saved "${name}"`);
-            if (result.data) onSelect(result.data.id);
             return true;
           }}
         />
@@ -1108,18 +1347,11 @@ function VersionBar({
     });
   }
 
-  async function handleUpdate() {
-    if (!version) return;
-    const result = await update({ params: { id: version.id }, body: { overrides, motionOverrides } });
-    if (result.error) toast.error(result.error.error);
-    else toast.success(`Updated "${version.name}"`);
-  }
-
   function handleDelete() {
     if (!version) return;
     ConfirmDialog.show({
       title: `Delete version "${version.name}"?`,
-      content: "Runs made with it keep their saved prompts.",
+      content: "Deletes the version and its output in every story. Cannot be undone.",
       confirmButtonLabel: "Delete",
       onConfirm: async ({ dismiss }) => {
         dismiss();
@@ -1135,46 +1367,42 @@ function VersionBar({
     // padding: the negative top pins the bar to the edge so content can't show above it.
     <section className="sticky -top-5 z-20 -mx-1 rounded-xl border border-line bg-panel-2 px-3 py-2.5 shadow-sm md:-top-9">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-60 flex-[2]" title="A version keeps only edited system-prompt blocks and motion text, and swaps them into whichever chapter is open">
+        {leading}
+        <div className="min-w-56 flex-[2]" title="A version keeps only edited system-prompt blocks and motion text, and swaps them into whichever story is open">
           <Select value={version?.id ?? "code"} onChange={(value) => select(value as string)}>
-            <SelectOption value="code" label="Code default" />
+            <SelectOption value="code" label={`Code default${withOutput.has(null) ? "" : " · no output"}`} />
             {versions.map((v) => (
               <SelectOption
                 key={v.id}
                 value={v.id}
-                label={`${v.name} (${v.overrides.length} ${v.overrides.length === 1 ? "block" : "blocks"}${hasMotionOverrides(v.motionOverrides) ? " + motion" : ""})`}
+                label={`${v.name} (${v.overrides.length} ${v.overrides.length === 1 ? "block" : "blocks"}${hasMotionOverrides(v.motionOverrides) ? " + motion" : ""})${withOutput.has(v.id) ? "" : " · no output"}`}
               />
             ))}
           </Select>
         </div>
-        {dirty && <Tag className="!border-warn !text-warn">Unsaved</Tag>}
-        <Menu placement="bottom-end">
-          <MenuTrigger>
-            {({ toggleMenu }) => (
-              <Button variant="ghost" className="!px-2" aria-label="Version options" disabled={updating} onClick={toggleMenu}>
-                <Save size={15} /><ChevronDown size={12} />
-              </Button>
-            )}
-          </MenuTrigger>
-          <MenuItem disabled={!canSave} onClick={openSave}>
-            <span className="flex items-center gap-2"><Save size={14} /> Save as new version</span>
-          </MenuItem>
-          {version && (
-            <MenuItem disabled={!dirty || !canSave} onClick={handleUpdate}>
-              <span className="flex items-center gap-2"><Upload size={14} /> Update &quot;{version.name}&quot;</span>
+        {version && (
+          <Menu placement="bottom-end">
+            <MenuTrigger>
+              {({ toggleMenu }) => (
+                <Button variant="ghost" className="!px-2" aria-label="Version options" disabled={updating} onClick={toggleMenu}>
+                  <MoreHorizontal size={15} />
+                </Button>
+              )}
+            </MenuTrigger>
+            <MenuItem onClick={openRename}>
+              <span className="flex items-center gap-2"><Pencil size={14} /> Rename version</span>
             </MenuItem>
-          )}
-          {version && (
             <MenuItem onClick={handleDelete}>
               <span className="flex items-center gap-2 text-danger"><Trash2 size={14} /> Delete version</span>
             </MenuItem>
-          )}
-        </Menu>
-        <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
-        {children}
+          </Menu>
+        )}
+        {settings}
+        {dirty && <Tag className="!border-warn !text-warn">Unsaved</Tag>}
+        <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
       </div>
       {skipped.length > 0 && (
-        <p className="mt-1.5 text-xs text-warn">Not in this chapter&apos;s prompt, so not applied: {skipped.join(", ")}</p>
+        <p className="mt-1.5 text-xs text-warn">Not in this story&apos;s prompt, so not applied: {skipped.join(", ")}</p>
       )}
     </section>
   );
@@ -1193,19 +1421,18 @@ function ReshootDialog({
   model: PromptLabModel;
   effort: PromptLabEffort;
   dismiss: () => void;
-  onRun: (coverageMode: CoverageMode, sceneScope: string, label: string) => Promise<boolean>;
+  onRun: (coverageMode: CoverageMode, sceneScope: string) => Promise<boolean>;
 }) {
   const output = source.output as GeneratedStoryboard;
   const [coverageMode, setCoverageMode] = useState<CoverageMode>(DEFAULT_COVERAGE_MODE);
   const defaultScope = sceneScopePrompt(labSceneTarget(output, sceneIndex, coverageMode));
   const [editedScope, setEditedScope] = useState<string | null>(null);
   const scope = editedScope ?? defaultScope;
-  const [label, setLabel] = useState("");
   const [running, setRunning] = useState(false);
 
   async function handleRun() {
     setRunning(true);
-    const ok = await onRun(coverageMode, scope, label);
+    const ok = await onRun(coverageMode, scope);
     setRunning(false);
     if (ok) dismiss();
   }
@@ -1217,8 +1444,8 @@ function ReshootDialog({
           <h3 className="text-base font-semibold">Re-shoot scene {sceneIndex}: {output.scenes[sceneIndex - 1]?.title}</h3>
           <p className="mt-1 text-xs leading-relaxed text-fg-3">
             Sends the system prompt and user message in the editor, plus the scope block below. Its neighbouring states, site map and
-            lighting come from run <span className="font-medium text-fg-2">{runName(source)}</span>. The result is a new run that is
-            this run with only scene {sceneIndex} replaced, opened in compare against it.
+            lighting come from this run. Only scene {sceneIndex} of this run is replaced; if the re-shoot fails, the run is left as it
+            was.
           </p>
         </div>
         <MiniButton ghost onClick={dismiss} aria-label="Close"><X size={14} /></MiniButton>
@@ -1229,10 +1456,6 @@ function ReshootDialog({
           <Select value={coverageMode} onChange={(value) => setCoverageMode(value as CoverageMode)} wrapperClassName="mt-1.5">
             {COVERAGE_MODES.map((m) => <SelectOption key={m} value={m} label={COVERAGE_MODE_LABELS[m]} />)}
           </Select>
-        </div>
-        <div className="min-w-48 flex-1">
-          <span className="text-xs text-fg-3">Label</span>
-          <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="e.g. scene 3, tighter" className="mt-1.5" />
         </div>
       </div>
       <div className="mt-3 mb-1 flex items-center gap-2">
@@ -1266,49 +1489,97 @@ function Workbench({
   versions,
   version,
   onSelectVersion,
-  onUseAssets,
-  onClearAssets,
+  assetSource,
+  settings,
+  onSettings,
+  settingsSlot,
 }: {
+  assetSource?: React.ReactNode;
+  settingsSlot: HTMLElement | null;
+  settings: PromptLabSettings;
+  onSettings: (next: PromptLabSettings) => void;
   chapterId: string;
   preview: PromptLabPreview;
   versions: PromptLabVersion[];
   version: PromptLabVersion | null;
   onSelectVersion: (id: string | null) => void;
-  onUseAssets: (run: PromptLabRun) => void;
-  onClearAssets: () => void;
 }) {
-  const title = passLabel(preview.pass);
   const applied = version ? applyOverrides(preview.systemParts, version.overrides) : { parts: preview.systemParts, skipped: [] };
-  const [systemParts, setSystemParts] = useState(applied.parts);
+  const [draft] = useState(() => readDraft(preview.pass, version?.id ?? null));
+  const [systemParts, setSystemParts] = useState(() => (draft ? applyOverrides(preview.systemParts, draft.overrides).parts : applied.parts));
   const overrides = promptOverrides(systemParts, preview.systemParts);
-  const [motionEdits, setMotionEdits] = useState<PromptLabMotionOverrides>(version?.motionOverrides ?? {});
+  const [motionEdits, setMotionEdits] = useState<PromptLabMotionOverrides>(draft?.motionEdits ?? version?.motionOverrides ?? {});
+  const motionStyleKey = resolveMotionStyle(preview.context.motionStyleId).id;
   const dirty =
-    joinPromptParts(systemParts) !== joinPromptParts(applied.parts) || !sameMotion(motionEdits, version?.motionOverrides ?? {});
+    joinPromptParts(systemParts) !== joinPromptParts(applied.parts) ||
+    !sameMotion(motionEdits, version?.motionOverrides ?? {}) ||
+    !sameSettings(settings, version?.settings ?? {});
+  const draftJson = dirty ? JSON.stringify({ overrides, motionEdits, settings } satisfies Draft) : null;
+  const storageKey = draftKey(preview.pass, version?.id ?? null);
+  useEffect(() => {
+    writeStored(storageKey, draftJson);
+  }, [storageKey, draftJson]);
   const [userParts, setUserParts] = useState(preview.userParts);
-  const [model, setModel] = useState<PromptLabModel>(preview.model);
-  const [effort, setEffort] = useState<PromptLabEffort>("default");
-  const [label, setLabel] = useState("");
-  const [runId, setRunId] = useQueryState("run", parseAsString);
+  // A settings change rebuilds the prompts; keep the blocks edited so far.
+  const [base, setBase] = useState(preview);
+  if (base !== preview) {
+    setBase(preview);
+    setSystemParts(applyOverrides(preview.systemParts, promptOverrides(systemParts, base.systemParts)).parts);
+    setUserParts(applyOverrides(preview.userParts, promptOverrides(userParts, base.userParts)).parts);
+  }
+  const [model, setModelState] = useState<PromptLabModel>(() => {
+    const saved = readStored("lab:model");
+    return PROMPT_LAB_MODELS.find((m) => m === saved) ?? preview.model;
+  });
+  const [effort, setEffortState] = useState<PromptLabEffort>(() => {
+    const saved = readStored("lab:effort");
+    return PROMPT_LAB_EFFORTS.find((e) => e === saved) ?? "default";
+  });
+  function setModel(next: PromptLabModel) {
+    writeStored("lab:model", next);
+    setModelState(next);
+  }
+  function setEffort(next: PromptLabEffort) {
+    writeStored("lab:effort", next);
+    setEffortState(next);
+  }
   const [compareId, setCompareId] = useQueryState("compare", parseAsString);
 
   const { data: allRuns } = useRead((api) => api("labs/prompt/chapters/:id/runs").GET({ params: { id: chapterId } }));
-  const runs = allRuns?.filter((r) => r.pass === preview.pass);
-  const assetRun = preview.assetRunId ? allRuns?.find((r) => r.id === preview.assetRunId) : null;
+  const runs = allRuns && latestPerVersion(allRuns.filter((r) => r.pass === preview.pass));
+  const current = runs?.find((r) => r.versionId === (version?.id ?? null)) ?? null;
+  const newVersionName = nextVersionName(versions);
   const { trigger: run, loading: running } = useWrite((api) => api("labs/prompt/runs").POST());
+  const { trigger: createVersion, loading: creatingVersion } = useWrite((api) => api("labs/prompt/passes/:pass/versions").POST());
   const { trigger: reshoot } = useWrite((api) => api("labs/prompt/runs/:id/scenes/:index").POST());
 
+  // Edited prompt -> saved as the next version and run fresh; unchanged -> the
+  // version's output for this story is regenerated in place.
   async function handleRun() {
+    let versionId = version?.id ?? null;
+    if (dirty) {
+      const created = await createVersion({
+        params: { pass: preview.pass },
+        body: { name: newVersionName, overrides, motionOverrides: motionEdits, settings },
+      });
+      if (created.error || !created.data) {
+        toast.error(created.error?.error ?? "Could not save the version");
+        return;
+      }
+      versionId = created.data.id;
+    }
     const result = await run({
       body: {
         chapterId,
         pass: preview.pass,
         assetRunId: preview.assetRunId,
-        versionId: version?.id ?? null,
-        label,
+        versionId,
+        replaceRunId: dirty ? null : current?.id ?? null,
         model,
         reasoningEffort: effort,
         systemParts,
         userParts,
+        settings,
       },
     });
     if (result.error) {
@@ -1316,10 +1587,10 @@ function Workbench({
       return;
     }
     if (result.data?.error) toast.error(`Run failed: ${result.data.error}`);
-    else toast.success("Run finished");
-    setLabel("");
+    else toast.success(dirty ? `Saved and ran ${newVersionName}` : "Regenerated");
     setCompareId(null);
-    setRunId(result.data?.id ?? null);
+    writeStored(storageKey, null);
+    if (versionId !== (version?.id ?? null)) onSelectVersion(versionId);
   }
 
   function openReshoot(source: PromptLabRun, sceneIndex: number) {
@@ -1332,17 +1603,17 @@ function Workbench({
           model={model}
           effort={effort}
           dismiss={dismiss}
-          onRun={async (coverageMode, sceneScope, runLabel) => {
+          onRun={async (coverageMode, sceneScope) => {
             const result = await reshoot({
               params: { id: source.id, index: String(sceneIndex) },
               body: {
                 assetRunId: preview.assetRunId,
                 versionId: version?.id ?? null,
-                label: runLabel,
                 model,
                 reasoningEffort: effort,
                 systemParts,
                 userParts,
+                settings,
                 coverageMode,
                 sceneScope,
               },
@@ -1351,10 +1622,8 @@ function Workbench({
               toast.error(result.error.error);
               return false;
             }
-            if (result.data?.error) toast.error(`Re-shoot failed: ${result.data.error}`);
-            else toast.success(`Scene ${sceneIndex} re-shot`);
-            setRunId(result.data?.id ?? null);
-            setCompareId(source.id);
+            toast.success(`Scene ${sceneIndex} re-shot`);
+            setCompareId(null);
             return true;
           }}
         />
@@ -1370,98 +1639,127 @@ function Workbench({
 
   return (
     <div className="space-y-4">
-      <ContextTags preview={preview} />
-      {preview.assetRunId && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-isnew-border bg-isnew-bg px-3 py-2.5 text-xs text-fg-2">
-          <span>
-            Known assets come from asset run <span className="font-medium text-fg">{assetRun ? runName(assetRun) : "…"}</span>, not the
-            chapter&apos;s stored assets.
-          </span>
-          <MiniButton className="ml-auto" onClick={onClearAssets}><X size={13} /> Use chapter assets</MiniButton>
-        </div>
-      )}
+      {settingsSlot &&
+        createPortal(<SettingsButton pass={preview.pass} context={preview.context} settings={settings} onChange={onSettings} />, settingsSlot)}
       <VersionBar
-        pass={preview.pass}
         versions={versions}
         version={version}
-        overrides={overrides}
-        motionOverrides={motionEdits}
         skipped={applied.skipped.map((o) => o.label)}
         dirty={dirty}
         onSelect={onSelectVersion}
+        leading={assetSource}
+        withOutput={new Set((runs ?? []).map((r) => r.versionId))}
+        settings={
+          <>
+            <div className="min-w-36 flex-1" title="Model">
+              <Select value={model} onChange={(value) => setModel(value as PromptLabModel)}>
+                {PROMPT_LAB_MODELS.map((m) => <SelectOption key={m} value={m} label={m} />)}
+              </Select>
+            </div>
+            <div className="min-w-44 flex-1" title="Reasoning effort">
+              <Select value={effort} onChange={(value) => setEffort(value as PromptLabEffort)}>
+                {PROMPT_LAB_EFFORTS.map((e) => (
+                  <SelectOption key={e} value={e} label={e === "default" ? `default (${preview.productionEffort ?? "none"})` : e} />
+                ))}
+              </Select>
+            </div>
+          </>
+        }
       >
-        <div className="min-w-36 flex-1">
-          <Select value={model} onChange={(value) => setModel(value as PromptLabModel)}>
-            {PROMPT_LAB_MODELS.map((m) => <SelectOption key={m} value={m} label={m} />)}
-          </Select>
-        </div>
-        <div className="min-w-44 flex-1" title="Reasoning effort">
-          <Select value={effort} onChange={(value) => setEffort(value as PromptLabEffort)}>
-            {PROMPT_LAB_EFFORTS.map((e) => (
-              <SelectOption key={e} value={e} label={e === "default" ? `default (${preview.productionEffort ?? "none"})` : e} />
-            ))}
-          </Select>
-        </div>
-        <div className="min-w-40 flex-[2]">
-          <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Run label, e.g. stricter lighting rule" />
-        </div>
         <LoadingButton
           variant="primary"
-          loading={running}
-          loadingText="Running…"
+          loading={running || creatingVersion}
+          loadingText={dirty ? "Running…" : current ? "Regenerating…" : "Running…"}
           onClick={handleRun}
-          disabled={running}
-          title="Runs are saved here only. The chapter's assets, scenes and shots are never changed."
+          disabled={running || creatingVersion}
+          title={
+            dirty
+              ? `Saves the edited prompt and settings as ${newVersionName} and runs it. The story's assets, scenes and shots are never changed.`
+              : current
+                ? "Replaces this version's output for this story."
+                : "Runs this version for this story. The story's assets, scenes and shots are never changed."
+          }
         >
-          <Play size={15} /> Run
+          {dirty ? <><Play size={15} /> Run as {newVersionName}</> : current ? <><RefreshCw size={15} /> Regenerate</> : <><Play size={15} /> Run</>}
         </LoadingButton>
       </VersionBar>
       <PromptPanel
         system={{ parts: systemParts, original: preview.systemParts, onChange: setSystemParts }}
         user={{ parts: userParts, original: preview.userParts, onChange: setUserParts }}
+        motion={
+          preview.pass === "storyboard"
+            ? {
+                styleId: preview.context.motionStyleId,
+                edits: motionEdits[motionStyleKey] ?? {},
+                onChange: (next) => setMotionEdits({ ...motionEdits, [motionStyleKey]: next }),
+              }
+            : undefined
+        }
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-8">
-          <div className="mb-2 text-xs font-medium tracking-wider text-fg-3 uppercase">Runs — {title}</div>
-          {runs?.length ? (
-            <ul className="space-y-1 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
-              {runs.map((r) => (
-                <RunRow
-                  key={r.id}
-                  run={r}
-                  versionName={versions.find((v) => v.id === r.versionId)?.name ?? null}
-                  viewing={r.id === runId}
-                  comparing={r.id === compareId}
-                  onView={() => {
-                    setRunId(r.id);
-                    if (compareId === r.id) setCompareId(null);
-                  }}
-                  onCompare={() => setCompareId(compareId === r.id ? null : r.id)}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-fg-3">No runs yet.</p>
-          )}
-        </aside>
-        <div className="min-w-0">
-          {runId && runs?.some((r) => r.id === runId) ? (
-            <RunOutput
-              runId={runId}
-              compareId={compareId}
-              motionEdits={motionEdits}
-              onMotionChange={setMotionEdits}
-              onLoadPrompts={loadPrompts}
-              onUseAssets={onUseAssets}
-              onReshoot={openReshoot}
-            />
-          ) : (
-            <Missing>Pick a run to see its output.</Missing>
-          )}
-        </div>
-      </div>
+      {current ? (
+        <RunOutput
+          runId={current.id}
+          compareId={runs?.some((r) => r.id === compareId) ? compareId : null}
+          compareOptions={(runs ?? []).filter((r) => r.id !== current.id).map((r) => ({ id: r.id, title: versionTitle(r, versions) }))}
+          onCompare={setCompareId}
+          motionEdits={motionEdits}
+          versions={versions}
+          onLoadPrompts={loadPrompts}
+          onReshoot={openReshoot}
+        />
+      ) : (
+        <Missing>No output for {version?.name ?? "Code default"} in this story yet. Run it to see one.</Missing>
+      )}
     </div>
+  );
+}
+
+function LayoutBadge() {
+  return (
+    <Tag className="shrink-0 !border-accent !px-1.5 !py-0 !text-[10px] !text-accent" title="Layout maps built: the storyboard gets STATION VIEWS">
+      layout
+    </Tag>
+  );
+}
+
+type AssetOption = { versionId: string | null; title: string; run: { id: string; layoutCount: number } | null };
+
+function AssetSourceBar({
+  options,
+  assetRunId,
+  onChange,
+}: {
+  options: AssetOption[];
+  assetRunId: string | null;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <>
+      <div className="min-w-56 flex-[2]" title="Known Assets sent to the storyboard pass: an Asset extraction version's output">
+        <Select
+          value={assetRunId ?? ""}
+          onChange={(value) => onChange(value as string)}
+          placeholder="Assets"
+          menuClassName={PICKER_MENU}
+          suffix={options.some((o) => o.run?.id === assetRunId && o.run.layoutCount > 0) ? <LayoutBadge /> : undefined}
+        >
+          {options.map((o) =>
+            o.run ? (
+              <SelectOption key={o.run.id} value={o.run.id} label={`Assets: ${o.title}`}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate">Assets: {o.title}</span>
+                  {o.run.layoutCount > 0 && <LayoutBadge />}
+                </span>
+              </SelectOption>
+            ) : (
+              <SelectOption key={`none:${o.versionId}`} value={`none:${o.versionId}`} label={`Assets: ${o.title} · no output`} disabled />
+            )
+          )}
+        </Select>
+      </div>
+      <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
+    </>
   );
 }
 
@@ -1469,61 +1767,110 @@ function ChapterWorkbench({
   chapterId,
   pass,
   assetRunId,
-  onUseAssets,
-  onClearAssets,
+  onAssetRun,
+  settingsSlot,
 }: {
   chapterId: string;
   pass: PromptLabPass;
   assetRunId: string | null;
-  onUseAssets: (run: PromptLabRun) => void;
-  onClearAssets: () => void;
+  onAssetRun: (id: string | null) => void;
+  settingsSlot: HTMLElement | null;
 }) {
-  const chained = pass === "storyboard" && Boolean(assetRunId);
+  const storyboard = pass === "storyboard";
+  const { data: allRuns } = useRead((api) => api("labs/prompt/chapters/:id/runs").GET({ params: { id: chapterId } }));
+  const { data: assetVersions } = useRead((api) => api("labs/prompt/passes/:pass/versions").GET({ params: { pass: "extract_assets" } }));
+  const assetRuns = latestPerVersion((allRuns ?? []).filter((r) => r.pass === "extract_assets"));
+  const assetOptions: AssetOption[] = [null, ...(assetVersions ?? []).map((v) => v.id)].map((versionId) => {
+    const run = assetRuns.find((r) => r.versionId === versionId);
+    const name = assetVersions?.find((v) => v.id === versionId)?.name ?? "Code default";
+    return { versionId, run: run && !run.error ? run : null, title: run ? versionTitle(run, assetVersions ?? []) : name };
+  });
+  const available = assetOptions.flatMap((o) => (o.run ? [o.run.id] : []));
+  const optionsReady = Boolean(allRuns && assetVersions);
+  // The storyboard step always reads an Asset extraction output; a remembered
+  // run that is gone falls back to the first version that has one.
+  const effectiveAssetRunId = !storyboard
+    ? null
+    : assetRunId && available.includes(assetRunId)
+      ? assetRunId
+      : optionsReady
+        ? available[0] ?? null
+        : null;
+
+  useEffect(() => {
+    if (storyboard && optionsReady && effectiveAssetRunId !== assetRunId) onAssetRun(effectiveAssetRunId);
+  }, [storyboard, optionsReady, effectiveAssetRunId, assetRunId, onAssetRun]);
+
+  const { data: versions } = useRead((api) => api("labs/prompt/passes/:pass/versions").GET({ params: { pass } }));
+  const [versionId, setVersionId] = useRememberedQuery(`version_${pass}`, `lab:version:${pass}`);
+  const version = versions?.find((v) => v.id === versionId) ?? null;
+  const versionKey = `${pass}:${version?.id ?? ""}:${versions ? "ready" : ""}`;
+  const initialSettings = () => readDraft(pass, version?.id ?? null)?.settings ?? version?.settings ?? {};
+  const [settingsState, setSettingsState] = useState({ key: versionKey, settings: initialSettings() });
+  if (settingsState.key !== versionKey) setSettingsState({ key: versionKey, settings: initialSettings() });
+  const settings = settingsState.key === versionKey ? settingsState.settings : initialSettings();
+
   const direct = useRead(
-    (api) => api("labs/prompt/chapters/:id/preview/:pass").GET({ params: { id: chapterId, pass } }),
-    { enabled: !chained }
+    (api) => api("labs/prompt/chapters/:id/preview/:pass").GET({ params: { id: chapterId, pass }, query: settings }),
+    { enabled: !storyboard && Boolean(versions) }
   );
   const fromAssets = useRead(
-    (api) => api("labs/prompt/runs/:id/storyboard-preview").GET({ params: { id: assetRunId ?? "" } }),
-    { enabled: chained }
+    (api) => api("labs/prompt/runs/:id/storyboard-preview").GET({ params: { id: effectiveAssetRunId ?? "" }, query: settings }),
+    { enabled: storyboard && Boolean(effectiveAssetRunId) && Boolean(versions) }
   );
-  const { data: preview, error } = chained ? fromAssets : direct;
-  const { data: versions } = useRead((api) => api("labs/prompt/passes/:pass/versions").GET({ params: { pass } }));
-  const [versionId, setVersionId] = useQueryState(`version_${pass}`, parseAsString);
-  if (error) return <p className="text-sm text-danger">{error.error}</p>;
-  if (!preview || !versions) return <p className="text-sm text-fg-3">Building prompts…</p>;
-  const version = versions.find((v) => v.id === versionId) ?? null;
+  const { data: fetched, error } = storyboard ? fromAssets : direct;
+  // Keep the last prompts on screen while a settings change refetches, so the
+  // editor (and its unsaved edits) is not torn down.
+  const previewKey = `${chapterId}:${pass}:${effectiveAssetRunId ?? ""}:${versionKey}`;
+  const [kept, setKept] = useState<{ key: string; preview: PromptLabPreview } | null>(null);
+  if (fetched && (kept?.key !== previewKey || kept.preview !== fetched)) setKept({ key: previewKey, preview: fetched });
+  const preview = fetched ?? (kept?.key === previewKey ? kept.preview : undefined);
+  const assetSource = storyboard ? <AssetSourceBar options={assetOptions} assetRunId={effectiveAssetRunId} onChange={onAssetRun} /> : null;
+
+  if (storyboard && optionsReady && !available.length) {
+    return <Missing>No Asset extraction output for this story yet. Run a version in &quot;1. Assets&quot; first; the storyboard uses its output.</Missing>;
+  }
   return (
-    <Workbench
-      key={`${chapterId}:${pass}:${preview.assetRunId ?? ""}:${version?.id ?? ""}:${preview.userParts.map((p) => p.key).join(",")}`}
-      chapterId={chapterId}
-      preview={preview}
-      versions={versions}
-      version={version}
-      onSelectVersion={setVersionId}
-      onUseAssets={onUseAssets}
-      onClearAssets={onClearAssets}
-    />
+    <div className="space-y-4">
+      {error ? (
+        <>
+          {assetSource && <div className="flex flex-wrap items-center gap-2">{assetSource}</div>}
+          <p className="text-sm text-danger">{error.error}</p>
+        </>
+      ) : !preview || !versions ? (
+        <p className="text-sm text-fg-3">Building prompts…</p>
+      ) : (
+        <Workbench
+          key={previewKey}
+          chapterId={chapterId}
+          preview={preview}
+          versions={versions}
+          version={version}
+          onSelectVersion={setVersionId}
+          assetSource={assetSource}
+          settings={settings}
+          onSettings={(next) => setSettingsState({ key: versionKey, settings: next })}
+          settingsSlot={settingsSlot}
+        />
+      )}
+    </div>
   );
 }
 
 export default function PromptLabPage() {
-  const [storyId, setStoryId] = useQueryState("story", parseAsString);
-  const [chapterId, setChapterId] = useQueryState("chapter", parseAsString);
-  const [pass, setPass] = useQueryState("pass", parseAsStringLiteral(PASS_VALUES).withDefault("storyboard"));
-  const [assetRunId, setAssetRunId] = useQueryState("assets", parseAsString);
-  const [, setRunId] = useQueryState("run", parseAsString);
+  const [storyId, setStoryId] = useRememberedQuery("story", "lab:story");
+  const { data: story } = useRead((api) => api("stories/:id").GET({ params: { id: storyId ?? "" } }), {
+    enabled: Boolean(storyId),
+  });
+  const chapterId = storyId ? story?.chapters.at(-1)?.id ?? null : null;
+  const [rawPass, setPass] = useRememberedQuery("pass", "lab:pass");
+  const pass: PromptLabPass = rawPass && PASS_VALUES.includes(rawPass) ? (rawPass as PromptLabPass) : "storyboard";
+  const [assetRunId, setAssetRunId] = useRememberedQuery("assets", chapterId ? `lab:assets:${chapterId}` : null);
   const [, setCompareId] = useQueryState("compare", parseAsString);
+  const [settingsSlot, setSettingsSlot] = useState<HTMLElement | null>(null);
 
   function clearRuns() {
-    setRunId(null);
     setCompareId(null);
-  }
-
-  function chainAssets(run: PromptLabRun) {
-    setAssetRunId(run.id);
-    setPass("storyboard");
-    clearRuns();
   }
 
   return (
@@ -1539,18 +1886,12 @@ export default function PromptLabPage() {
         <Wrap wide>
           <div className="mb-3 flex">
             <Picker
+              script={story?.chapters.at(-1)?.script ?? null}
+              onSettingsSlot={setSettingsSlot}
               storyId={storyId}
-              chapterId={chapterId}
               pass={pass}
               onStory={(id) => {
                 setStoryId(id);
-                setChapterId(null);
-                setAssetRunId(null);
-                clearRuns();
-              }}
-              onChapter={(id) => {
-                setChapterId(id);
-                setAssetRunId(null);
                 clearRuns();
               }}
               onPass={(value) => {
@@ -1565,14 +1906,14 @@ export default function PromptLabPage() {
               chapterId={chapterId}
               pass={pass}
               assetRunId={assetRunId}
-              onUseAssets={chainAssets}
-              onClearAssets={() => {
-                setAssetRunId(null);
+              onAssetRun={(id) => {
+                setAssetRunId(id);
                 clearRuns();
               }}
+              settingsSlot={settingsSlot}
             />
           ) : (
-            <p className="text-sm text-fg-3">Pick a chapter to load its prompts.</p>
+            <p className="text-sm text-fg-3">{storyId ? "This story has no script yet." : "Pick a story to load its prompts."}</p>
           )}
         </Wrap>
       </Body>

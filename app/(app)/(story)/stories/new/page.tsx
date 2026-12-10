@@ -51,7 +51,7 @@ export default function CreateStoryPage() {
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="One or two lines about the story — helps AI keep tone consistent across episodes."
+              placeholder="One or two lines about the story — helps AI keep the tone consistent."
             />
           </Field>
 

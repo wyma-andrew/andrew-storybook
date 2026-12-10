@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const { data, error } = await (await supabaseRoute())
     .from("prompt_lab_runs")
-    .select("id, chapter_id, pass, asset_run_id, version_id, label, model, reasoning_effort, system_prompt_edited, user_prompt_edited, error, usage, latency_ms, output, created_at, scene_regen:context->sceneRegen")
+    .select("id, chapter_id, pass, asset_run_id, version_id, label, model, reasoning_effort, system_prompt_edited, user_prompt_edited, error, usage, latency_ms, output, created_at, scene_regen:context->sceneRegen, layouts:context->layouts")
     .eq("chapter_id", id)
     .order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

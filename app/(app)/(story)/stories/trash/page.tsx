@@ -19,7 +19,7 @@ export default function StoriesTrashPage() {
   function handleDeleteForever(id: string, title: string) {
     ConfirmDialog.show({
       title: `Permanently delete "${title}"?`,
-      content: "This removes every episode, script, and asset for good. Cannot be undone.",
+      content: "This removes the script, assets, and storyboard for good. Cannot be undone.",
       confirmButtonLabel: "Delete forever",
       cancelButtonLabel: "Cancel",
       onConfirm: async ({ dismiss }) => {
@@ -63,9 +63,6 @@ export default function StoriesTrashPage() {
                   <h3 className="mb-1.5 text-[15px] font-semibold">{s.title}</h3>
                   <div className="mb-3.5 line-clamp-2 text-[12.5px] text-fg-2">{s.description || "No description yet."}</div>
                   <div className="mb-3.5 flex gap-3.5 border-t border-line pt-3 text-[11.5px] text-fg-3">
-                    <span>
-                      <b className="font-semibold text-fg-2">{s.chapterCount}</b> episodes
-                    </span>
                     <span>Deleted {s.deletedAt ? new Date(s.deletedAt).toLocaleDateString() : ""}</span>
                   </div>
                   <div className="flex gap-2">

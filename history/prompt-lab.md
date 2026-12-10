@@ -5,8 +5,195 @@ Covers: `app/(app)/labs/prompt/**`, `app/api/labs/prompt/**`, `lib/prompt-lab.ts
 `runStoryboardPass` / `parseStoryboard`, `runSceneShotsPass` / `parseSceneShots` and `extractAssetsMessages` /
 `runExtractAssetsPass` / `parseExtractedAssets` in `lib/openai.ts`, migrations
 `20261028090000_prompt_lab_runs.sql`, `20261028120000_prompt_lab_asset_pass.sql` and
-`lib/location-layout.ts`, `app/api/labs/prompt/runs/[id]/layout`, `20261029090000_prompt_lab_parts.sql`, `20261029120000_prompt_lab_versions.sql`, `20261030090000_prompt_lab_motion_overrides.sql`; `lib/prompts/parts.ts` and the
+`lib/location-layout.ts`, `app/api/labs/prompt/runs/[id]/layout`, `20261029090000_prompt_lab_parts.sql`, `20261029120000_prompt_lab_versions.sql`, `20261030090000_prompt_lab_motion_overrides.sql`, `20261210120000_prompt_lab_version_settings.sql`; `lib/prompts/parts.ts` and the
 `*SystemPromptParts` builders and `sceneScopePrompt` in `lib/prompts/storyboard.ts` / `extract-assets.ts`.
+
+## 2026-12-10 — Unsaved edits are a browser draft, a version only on Run
+
+Edited system blocks, motion text and settings are kept in `localStorage`
+(`lab:draft:<pass>:<versionId|code>`) as they change, so a refresh or switching
+versions no longer loses them. A draft is cleared when it equals its version
+again or after Run as vN saves it.
+
+- Why: the user wants edits to pile up and become ONE version when run, not a
+  version per edit — and not an edit saved into an existing version, which would
+  leave that version's output made from a different prompt (see "One output per
+  version per story").
+- Rejected: save-on-blur into the selected version (breaks that rule, and Code
+  default has no row to update); a new version per blur (a trail of near-empty
+  versions).
+- Consequence: drafts are per browser, not per story or account, and user-message
+  edits are not drafted (they were never saved in versions either).
+
+## 2026-12-10 — Versions carry their own story settings (default + override)
+
+Region, Style, Format, Motion and Aspect were read-only tags showing the story's
+settings. They are now selects on each version (`prompt_lab_versions.settings`):
+"Story" keeps the story's value, anything else overrides it for that version
+only. Changing one counts as an edit, so Run saves it as the next version, like
+a prompt edit.
+
+They sit behind one Settings button beside the step switch (a summary label,
+"N changed" when overridden), not as a row of selects: the storyboard step has
+five, which would not fit the heading row, and a separate row was rejected as
+clutter.
+
+- Why: the user wants to compare settings the same way as prompts (e.g. region
+  A vs B as two versions) without touching the story.
+- Rejected: dropping the settings from stories entirely. The real Assets /
+  Storyboard tabs still generate from the story's settings; the lab never
+  changes production, so the story keeps them as the default.
+- Consequence: a version's prompt overrides are keyed by block, not by region.
+  A block edited under one region replaces that block's text under another
+  region too. Not a bug in the override merge.
+- Consequence: changing a setting rebuilds the prompts and re-applies the
+  blocks edited so far onto the new ones; the run's `context` records the
+  settings actually used.
+
+## 2026-12-10 — Version menu: Rename and Delete only
+
+**Decision, requested by the user:** the version menu beside the Version
+select has Rename version and Delete version. "Save as new version" is gone
+(an edited prompt is saved as the next `vN` on Run) and so is "Update
+version" (changing a version's prompt would leave its output describing a
+different prompt). **Delete version now deletes its runs in every story**
+with it; kept, they would have shown up as "Code default" outputs.
+
+## 2026-12-10 — Build layout maps lives on the Assets output again
+
+**Decision, requested by the user:** Build/Rebuild layout maps is back in the
+Assets step's output header, beside the station views it produces — the maps
+are stored on that extraction output. On the Storyboard step, an Assets
+option whose output has maps reads "· layout" (no separate tag; the runs
+summary now carries `layoutCount`). Moving the button to the
+storyboard side earlier the same day read as a storyboard action.
+
+## 2026-12-10 — Storyboard step reads only Asset extraction outputs
+
+**Decision, requested by the user:** the Storyboard step's Known Assets always
+come from an Asset extraction version's output in the lab. The option to use
+the story's own stored assets (`chapter_assets`, the Assets tab) is removed:
+the Assets select lists exactly the extraction versions of step 1 (those
+without an output are shown disabled). With no extraction output yet, the
+step says to run step 1 first. A remembered or linked asset run that no longer
+has an output falls back to the first version that has one.
+
+**Supersedes** the 2026-10-28 rule that the storyboard preview uses
+`chapter_assets` unless an extraction run is chained.
+
+**Consequence:** older storyboard runs made from stored assets
+(`asset_run_id` null) still display, but a new storyboard run always records
+an `asset_run_id`.
+
+## 2026-12-10 — No runs rail; the version select picks the output
+
+**Decision, requested by the user:** with one output per version, the runs
+rail only repeated the Version select, so it was removed. The output shown is
+the selected version's output for this story, full width; a version without
+one is marked "· no output" in the select and the page says to run it.
+Rename, Delete output and "Compare with <version>" / Stop comparing moved into
+the output header's ⋯ menu. The `?run=` param is gone (`?compare=` stays).
+
+**Supersedes** the 2026-11-26 "runs sit in a narrow sticky rail" layout.
+
+**Consequence:** there is no at-a-glance list of every version's summary or
+error; each version is opened from the select.
+
+## 2026-12-10 — One output per version per story
+
+**Decision, requested by the user:** a version holds one output per story.
+- **Run** with an edited prompt (system blocks or motion text differ from the
+  selected version) first saves the edits as the next free `vN` version, then
+  runs it fresh. The button reads "Run as vN".
+- With the prompt unchanged, the button is **Regenerate** when the version
+  already has an output for this story: the run row is overwritten in place
+  (`replaceRunId`, same id, so a storyboard run's `asset_run_id` and `?run=`
+  links still hold). A failed regenerate returns the error and keeps the old
+  output.
+- **Re-shoot** a scene now overwrites that run in place too, and a failed
+  re-shoot leaves it untouched.
+- The runs list and the Storyboard Assets select show the newest run of each
+  version, titled by the version name (a renamed run shows its label).
+
+**Why:** several outputs under one version made it unclear which output a
+version stood for.
+
+**Supersedes** the 2026-11-02 re-shoot rule "saved as a new run ... so the two
+compare scene by scene" — before/after of a re-shoot can no longer be compared.
+Versions still apply across stories (2026-10-29), which is why it is one
+output per version *per story*.
+
+**Consequences:**
+- Older duplicate runs of a version (from before this) stay in the table but
+  are hidden; a storyboard chained to a hidden extraction run shows an empty
+  Assets select until another source is picked.
+- User-message edits are not part of a version: they are sent but do not
+  create a new version, and they are lost when Run as vN switches to the new
+  version.
+- Editing only motion text also creates a new version and a fresh model run.
+
+## 2026-12-10 — Selects remember the last choice
+
+**Decision, requested by the user:** Story, step, Assets source, Version, Model
+and Effort are saved in localStorage (`lab:story`, `lab:pass`,
+`lab:assets:<chapterId>`, `lab:version:<pass>`, `lab:model`, `lab:effort`) and
+restored when the page opens without them. A value already in the URL wins on
+first load, so a shared link still opens what it names. The asset source is
+remembered per story (its runs belong to that story's chapter); the version
+per step.
+
+**Consequence:** a remembered asset run or version that was deleted falls back
+the usual way — a deleted version shows Code default, a deleted asset run makes
+the preview fail until another source is picked.
+
+## 2026-12-10 — Motion preset is a tab of the Prompt panel
+
+**Decision, requested by the user:** the Motion preset editor moved out of the
+run output into the top Prompt panel as a third tab, "Motion" (Storyboard step
+only), beside System and User message. It is an input setting saved with the
+version, so it belongs with the other prompt inputs.
+
+**Supersedes** the 2026-10-30 consequence "the editor is per run style": the
+editor now edits the story's current motion style (the preview's), not the
+viewed run's. A run made under a different motion style shows those edits only
+if the edits were made for its style.
+
+## 2026-12-10 — Two steps instead of a Pass picker; asset source is explicit
+
+**Problem, from the user:** too many options, and the asset and storyboard
+sides felt crossed. Assets → Storyboard is a sequence, but the page offered it
+as an equal Pass dropdown, and the link between them was hidden in an asset
+run's "Use as storyboard input" button plus a banner; "Build layout maps" sat
+on the asset run although only storyboard runs use the maps.
+
+**Decision.**
+- The Pass select became step tabs, "1. Assets" and "2. Storyboard" (same
+  `?pass=` param).
+- The Storyboard step picks its Known Assets with an **Assets** select (same
+  `?assets=` param and `asset_run_id` as before). "Use as storyboard input"
+  and the chained-assets banner are removed. The asset run still shows its station views, so a wrong map is
+  still visible before a storyboard is spent on it.
+- The sticky toolbar is one row of inputs: on the Storyboard step the
+  **Assets** select (an extraction version) comes first, then Version (with its save menu), Model, Effort,
+  the Unsaved tag and Run. A collapsed "Run settings" row was tried the same
+  day and dropped at the user's request — the inputs read better in view, next
+  to the asset source, than behind a toggle. The run label field was removed from the toolbar (a new run is named
+  by its time); a run is named afterwards with **Rename** in its ⋯ menu
+  (`PATCH /api/labs/prompt/runs/:id`, label only).
+
+**Supersedes** the 2026-11-26 "one sticky toolbar" layout (Version / Model /
+Effort / Label / Run all in view) and the 2026-10-28 chaining UI. Chaining
+itself is unchanged.
+
+## 2026-12-10 — No chapter picker; Prompt Lab uses the story's latest chapter
+
+**Decision, requested by the user:** the chapter picker and the `?chapter=`
+query param are gone. Picking a story loads its latest chapter (highest
+index), the same one the story workspace opens (see history/routing.md,
+"Stories have no chapters in the UI"). Runs are still stored per chapter, so
+existing runs stay attached to that chapter.
+
+**Consequence:** old Prompt Lab links with `?chapter=` ignore that param.
 
 ## 2026-11-26 — Layout maps: frame sides computed, not guessed
 

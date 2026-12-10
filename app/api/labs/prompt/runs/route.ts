@@ -7,6 +7,7 @@ import { joinPromptParts } from "@/lib/prompts/parts";
 import {
   isPromptLabEffort,
   isPromptLabModel,
+  cleanPromptLabSettings,
   isPromptLabPass,
   mapPromptLabRun,
   type PromptLabRunBody,
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
   const assetRunId = pass === "storyboard" ? body.assetRunId ?? null : null;
 
   const db = await supabaseRoute();
-  const preview = await loadPromptLabPreview(db, body.chapterId, pass, assetRunId);
+  const preview = await loadPromptLabPreview(db, body.chapterId, pass, assetRunId, cleanPromptLabSettings(body.settings));
   if ("error" in preview) return NextResponse.json({ error: preview.error.message }, { status: preview.error.status });
 
   type SentEffort = Exclude<PromptLabRunBody["reasoningEffort"], "default">;
@@ -59,31 +60,43 @@ export async function POST(req: NextRequest) {
     runError = error instanceof Error ? error.message : "Run failed";
   }
 
-  const { data, error } = await db
-    .from("prompt_lab_runs")
-    .insert({
-      chapter_id: body.chapterId,
-      pass,
-      asset_run_id: assetRunId,
-      version_id: body.versionId ?? null,
-      label: body.label?.trim() || null,
-      model: body.model,
-      reasoning_effort: reasoningEffort ?? null,
-      system_prompt: system,
-      user_prompt: user,
-      system_parts: systemParts,
-      user_parts: userParts,
-      system_prompt_edited: system !== joinPromptParts(preview.systemParts),
-      user_prompt_edited: user !== joinPromptParts(preview.userParts),
-      context: preview.context,
-      raw_output: rawOutput,
-      output,
-      error: runError,
-      usage,
-      latency_ms: latencyMs,
-    })
-    .select("*")
-    .single();
+  // A failed regenerate keeps the version's previous output rather than wiping it.
+  if (body.replaceRunId && runError) return NextResponse.json({ error: runError }, { status: 502 });
+
+  const row = {
+    chapter_id: body.chapterId,
+    pass,
+    asset_run_id: assetRunId,
+    version_id: body.versionId ?? null,
+    model: body.model,
+    reasoning_effort: reasoningEffort ?? null,
+    system_prompt: system,
+    user_prompt: user,
+    system_parts: systemParts,
+    user_parts: userParts,
+    system_prompt_edited: system !== joinPromptParts(preview.systemParts),
+    user_prompt_edited: user !== joinPromptParts(preview.userParts),
+    context: preview.context,
+    raw_output: rawOutput,
+    output,
+    error: runError,
+    usage,
+    latency_ms: latencyMs,
+  };
+  const { data, error } = body.replaceRunId
+    ? await db
+        .from("prompt_lab_runs")
+        .update({ ...row, created_at: new Date().toISOString() })
+        .eq("id", body.replaceRunId)
+        .eq("chapter_id", body.chapterId)
+        .eq("pass", pass)
+        .select("*")
+        .single()
+    : await db
+        .from("prompt_lab_runs")
+        .insert({ ...row, label: body.label?.trim() || null })
+        .select("*")
+        .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(mapPromptLabRun(data));
 }

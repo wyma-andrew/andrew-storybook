@@ -1,9 +1,88 @@
 # Recap V2
 
-Covers (removed 2026-12-05): `app/(app)/(recap-v2)/**`, `app/api/(recap-v2)/**`,
+Covers of the old, removed V2 (2026-12-05): `app/(app)/(recap-v2)/**`, `app/api/(recap-v2)/**`,
 `components/recap-v2/**`, `lib/recap-v2*.ts`,
 `lib/prompts/recap-v2-translation.ts`, `lib/video-framing.ts`, and the
 `recap_v2_projects` migrations (`20261114120000_recap_v2_restore.sql`).
+
+Covers (current, from 2026-12-11): `app/(app)/(recap-v2)/**`,
+`app/api/(recap-v2)/**`, `components/recap-v2/**`, `lib/recap-v2*.ts`,
+`lib/constants/recap-v2.ts`, `lib/prompts/recap-v2-*.ts`,
+`scripts/recap-v2-job.ts`, `.github/workflows/recap-v2-job.yml`, and
+`supabase/migrations/20261211120000_recap_v2.sql`.
+
+## 2026-12-11 — V2 videos use the player.style Sutro theme (on media-chrome) through `components/ui/VideoPlayer.tsx`
+
+**Decision, requested by the user:** V2's videos get one real player instead of
+the browser's bare `controls`. `media-chrome` was chosen because it only adds a
+control bar around the existing `<video slot="media">`, so refs (`sourceVideoRef`
+reads `currentTime`), `crossOrigin`, `muted` and the V2 preview CSS keep working.
+*Not chosen:* Plyr and Video.js, which wrap the element in their own markup.
+The bare media-chrome control bar looked wrong to the user, who wanted the
+look of player.style's floating bar, so `@player.style/sutro` (a theme over
+media-chrome) replaced it; its colours are the theme's own, not app tokens.
+
+**Not converted on purpose:** `RecapV2Preview`'s two videos (the blur background
+and the framed picture). They are driven by that component's own time display
+and have no native controls to replace.
+
+**Consequence:** only V2 uses it; V1 and V3 still use bare `<video controls>`.
+Not checked in a browser yet: the bar's theme tokens, the 9:16 Facebook preview,
+and autohide over the burned-in captions.
+
+## 2026-12-11 — Script prompt is Auto only; the % length mode is removed
+
+**Decision, by the user:** V2's script prompt is the ChatGPT-drafted "Auto"
+template: no target line count and no share of the film — the story decides
+("the shortest recap that still delivers a coherent, complete story"). The
+Recap length menu (`RecapLengthMenu`, 10-30% presets, Custom) and the
+line-budget prompt are removed from V2. The user will judge results before
+deciding whether any length control comes back. V1 keeps its menu.
+
+**Kept on purpose:** one line = one on-screen moment of about 10 s, in order,
+never merged, last-line hook, no repeated beats. The clip prompt places each
+line at a timestamp at least 10 s after the previous one, so these are
+structural, not editorial. The template limits a narrative bridge to a clause
+inside one line for that reason.
+
+**Ceiling:** `recapLineCeiling` (source seconds / 10, min 3) is only a warning
+beside the pasted script, never in the prompt, because a number in the prompt
+anchors the model.
+
+**Consequence a reader might mistake for a bug:** `recap_share`, the PATCH
+field and the `recapShare` type still exist but nothing reads them. Script
+length now varies between runs and films. Not run against a real film: whether
+the model over-compresses ("prefer fewer lines", "shortest recap") is not
+checked. Rejected: keeping manual % as a second mode for now.
+
+## 2026-12-11 — Recap V2 returns as a full copy of Recap V1
+
+**Decision, requested by the user and approved over the entry below:** "Recap
+V2" is a name for a second, independent copy of Recap V1 (Movie Recap). Every
+file V1 owns was cloned with a rename (`movie-recap` -> `recap-v2`,
+`MovieRecap` -> `RecapV2`, `movie_recap_projects` -> `recap_v2_projects`), the
+same recipe `e414359` used for Recap V3: its own routes, API
+(`recap-v2-projects`), components, lib, constants, prompts, OpenAI passes
+(`describeRecapV2*`, `retellRecapV2InBurmese`), R2 prefix `recap-v2/`, GitHub
+job (`recap-v2-job.yml`, `scripts/recap-v2-job.ts`), and the three tables
+`recap_v2_projects`, `recap_v2_episodes`, `recap_v2_social_posts`
+(`like movie_recap_* including all`, same RLS and feature gate).
+
+**Shared on purpose, same as V3:** the `movie_recap` access flag, logo
+templates (`movie_recap_logo_templates`, via `recap-v2-logo-templates`
+routes), voice profiles and `resolveMovieRecapVoice`, the
+`MOVIE_RECAP_SUBTITLE_FONT*` env vars, `public/movie-recap/voices`, and the
+Video Cutter page. Sidebar order is Recap V1, Recap V2, Recap V3, Stories;
+landing stays `/movie-recap`.
+
+**Why:** the user wants a V1-identical copy to change without touching V1 or
+V3. **Consequence a reader might mistake for a bug:** V2 duplicates V1's code
+and prompts, so a fix to V1 does not reach V2 and the reverse. Not run against
+a real render yet; the migration is not pushed until `supabase db push`.
+
+**Supersedes:** the removal below. It stays as the record of the old V2 (a
+different tool, Smart Sync port), whose code and `recap_v2_projects` table
+were deleted; the new tables reuse the name but share nothing with it.
 
 ## 2026-12-05 — Recap V2 removed again, for Recap V3 *(supersedes the 2026-11-14 restore)*
 

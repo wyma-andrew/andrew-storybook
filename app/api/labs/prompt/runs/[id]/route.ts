@@ -20,3 +20,18 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(null);
 }
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { unauthorized } = await requireAdmin();
+  if (unauthorized) return unauthorized;
+  const { id } = await params;
+  const body = (await req.json().catch(() => ({}))) as { label?: string | null };
+  const { data, error } = await (await supabaseRoute())
+    .from("prompt_lab_runs")
+    .update({ label: body.label?.trim() || null })
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json(mapPromptLabRun(data));
+}

@@ -6,8 +6,9 @@ changing a feature; history explains **why** its behavior was chosen.
 
 ## Product model
 
-One user owns many stories. A story holds shared settings. Each story has many episodes (called `chapters` in code and the database),
-and each chapter follows this flow:
+One user owns many stories. A story holds shared settings and exactly one working
+`chapters` row (hidden in the UI; it stores the script, assets and storyboard).
+Each story follows this flow:
 
 ```text
 Tiptap screenplay
@@ -28,7 +29,7 @@ matching predefined motion paragraph is appended at copy time. A story-wide
 format (Cinematic, Cozy POV ASMR) changes what the storyboard pass produces:
 the ASMR format appends first-person hands/process/pacing rules to the same
 prompt and adds a per-shot sound prompt. Aspect ratio
-defaults at story level and can be overridden by a chapter.
+is set at story level (`chapters.aspect_ratio` still overrides it but has no UI).
 
 ## Repository map
 
@@ -49,6 +50,7 @@ app/
     voice-overs/               Edit narration text overrides and shot ranges
     (movie-recap)/movie-recaps/ Recap CRUD, source/logo upload, episodes, default and episode render
     (translate)/translate-projects/ Translate CRUD, multipart source upload, MP4 render
+    (recap-v2)/recap-v2-projects/ Recap V2: Movie Recap's routes copied onto V2 tables
     (recap-v3)/recap-v3-projects/ Recap V3: Movie Recap's routes copied onto V3 tables
     (splitter)/splitter-projects/ Splitter CRUD, upload, check cuts, split into parts, part download
     (transcript)/transcript-projects/ Burmese video upload and speech-to-text
@@ -57,11 +59,13 @@ app/
   (app)/                       Shared layout.tsx: renders MobileNavProvider, Sidebar and the
                                rounded panel once, so they survive client-side navigation here
     (story)/
-      stories/                 Story list/detail and three-step chapter UI (URL: /stories)
+      stories/                 Story list; /stories/:id redirects to (workspace)/script|assets|storyboard|images
     (movie-recap)/
       movie-recap/             Recap project list + five-step editor (URL: /movie-recap)
     (translate)/
       translate/               Translate project list, upload and editor (URL: /translate)
+    (recap-v2)/
+      recap-v2/                Recap V2 list + five-step editor, copied from Movie Recap (URL: /recap-v2)
     (recap-v3)/
       recap-v3/                Recap V3 list + five-step editor, copied from Movie Recap (URL: /recap-v3)
     (splitter)/
@@ -79,15 +83,15 @@ app/
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Stories, Stories Lab (admin), Movie Recap, Recap V3, Voice Lab, Other (Transcript, Translate, Splitter, Video Cutter via `components/other-tools.ts`), Admin.
+  Sidebar.tsx                  Persistent left nav: Stories, Stories Lab (admin), Movie Recap, Recap V2, Recap V3, Tools (`/tools`: Transcript, Translate, Splitter, Voices, Video Cutter via `components/other-tools.ts`), Admin.
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)
+  StoryChapterProvider.tsx     Resolves (or creates) the story's one chapter for workspace pages
   ScriptEditor.tsx             Tiptap screenplay editor and import UI
   StoryTransfer.tsx            Export-story menu item and import-file button
-  ChapterHeader.tsx            Chapter navigation and workflow tabs
+  ChapterHeader.tsx            Story title, workflow tabs, Story options
   StoryControlsMenu.tsx        Story style, motion style, region, aspect, export, delete
-  ChapterControlsMenu.tsx      Chapter aspect override and story region
   ui/                          Shared GeckoUI-backed presentation primitives
 
 lib/
@@ -394,6 +398,18 @@ discarding either; an explicit delete removes synced timing. The server download
 and selected subtitle timing with ffmpeg/libass, and saves an MP4 back to R2.
 The editor follows a render through `GET translate-projects/:id/progress`.
 
+### Recap V2
+
+- UI: `app/(app)/(recap-v2)/recap-v2/` and `components/recap-v2/`
+- API: `app/api/(recap-v2)/recap-v2-projects/`, `recap-v2-social-posts/`, `recap-v2-logo-templates/`
+- Storage: `recap_v2_projects`, `recap_v2_episodes`, `recap_v2_social_posts` (gated by `movie_recap`) and `recap-v2/<id>/` in R2
+
+An unchanged copy of Movie Recap on its own tables, routes, lib
+(`lib/recap-v2*.ts`, `lib/constants/recap-v2.ts`, `lib/prompts/recap-v2-*.ts`,
+OpenAI passes `describeRecapV2*`) and GitHub job (`lib/recap-v2-job-dispatch.ts`
+→ `.github/workflows/recap-v2-job.yml` → `scripts/recap-v2-job.ts`). Access flag,
+logo templates and voice profiles are shared with Movie Recap. See `history/recap-v2.md`.
+
 ### Recap V3
 
 - UI: `app/(app)/(recap-v3)/recap-v3/` and `components/recap-v3/`
@@ -489,7 +505,7 @@ through the shared `components/voice/VoicePicker.tsx`.
 
 ### Script
 
-- UI: `app/stories/[id]/chapters/[chapterId]/script/page.tsx`
+- UI: `app/(app)/(story)/stories/[id]/(workspace)/script/page.tsx`
 - Editor: `components/ScriptEditor.tsx`
 - Nodes/import: `lib/tiptap/screenplay-nodes.ts`, `screenplay-parser.ts`
 - Persistence: `PATCH /api/chapters/:id`
@@ -505,7 +521,7 @@ labels include `Voice Over:`, `Voiceover:`, `VO:`, and `Narration:`.
 - Full rebuild: `POST /api/chapters/:id/analyze`
 - Incremental update: `POST /api/chapters/:id/sync`
 - Per-card regeneration: `POST /api/chapter-assets/:id/regenerate`
-- UI: `app/stories/[id]/chapters/[chapterId]/assets/page.tsx`
+- UI: `app/(app)/(story)/stories/[id]/(workspace)/assets/page.tsx`
 
 Character cards allow chapter-local edits to their short `meta` information and
 detailed `real_prompt` through a dialog opened from the card header. Names remain
@@ -541,7 +557,7 @@ reference images are URL-only and chapter-scoped. Characters and props currently
 - Regenerate one scene: `POST /api/scenes/:id/regenerate`
 - Read: `GET /api/chapters/:id/storyboard`
 - Prompt edit/restore: `PATCH /api/shots/:id`
-- UI: `app/stories/[id]/chapters/[chapterId]/storyboard/page.tsx`
+- UI: `app/(app)/(story)/stories/[id]/(workspace)/storyboard/page.tsx`
 
 Generation sends the tagged script and all chapter asset prompts to the model,
 then replaces the chapter's existing scenes and shots. The model first returns a
@@ -660,6 +676,7 @@ voice_over_segments.start_shot_id / end_shot_id -> shots.id
 | `movie_recap_episodes` | Named beat ranges with their own narration script, run status, and one rendered MP4 |
 | `movie_recap_range_renders` | Legacy: rows from the removed beat-range render; nothing reads it |
 | `movie_recap_social_posts` | Facebook Reels scheduled from the default render or an episode (`episode_id`): video id, caption, publish time, status |
+| `recap_v2_projects`, `recap_v2_episodes`, `recap_v2_social_posts` | Recap V2's copies of the three Movie Recap tables above |
 | `recap_v3_projects`, `recap_v3_episodes`, `recap_v3_social_posts` | Recap V3's copies of the three Movie Recap tables above |
 | `translate_projects` | Owned source upload, SRT, blur/subtitle settings, and rendered MP4 |
 
@@ -675,14 +692,14 @@ tables. Their sources of truth are `lib/constants/visual-styles.ts`,
 ## Implemented surface and current limits
 
 Implemented: email/password auth, per-user stories, soft-delete trash,
-multi-chapter stories, Tiptap screenplay import/editing, three-kind asset
+single-workspace stories (no chapter UI), Tiptap screenplay import/editing, three-kind asset
 extraction, chapter-local character-info and prompt editing,
 location reference-image URLs, storyboard
 generation, editable/restorable shot prompts, style/region selection,
 story-wide motion style with a per-shot motion mode override, per-scene
 storyboard regeneration, and
-story/chapter aspect ratios, cross-account story export/import as a JSON file,
-and a per-chapter gallery of externally generated
+story-wide aspect ratio, cross-account story export/import as a JSON file,
+and a per-story gallery of externally generated
 images uploaded to R2 and ordered by file name. Anonymous Voice Over blocks are mapped to editable
 storyboard shot ranges as a separate narration overlay. The UI ships a dark and a
 light theme, chosen by the user in the account menu (dark by default, OS
@@ -726,7 +743,7 @@ location/character reference-image rows remain URL-only and unrelated to it. The
 | Shot prompts holding the location reference | `history/shot-location-consistency.md` |
 | Chapter image gallery and R2 uploads | `history/chapter-images.md` |
 | Movie Recap phase-one projects and uploads | `history/movie-recap.md` |
-| Recap V3 (copy of Movie Recap) and Recap V2's removal | `history/recap-v3.md`, `history/recap-v2.md` |
+| Recap V2 (copy of Movie Recap), Recap V3 (copy of Movie Recap) and the old V2's removal | `history/recap-v3.md`, `history/recap-v2.md` |
 | Translated SRT projects and rendering | `history/translate.md` |
 | Per-user feature access and the admin user manager | `history/admin-users.md` |
 | Story export/import bundle format | `history/story-transfer.md` |

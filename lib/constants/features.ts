@@ -20,6 +20,8 @@ export const FEATURE_HREFS: Record<FeatureKey, string> = {
   voice_lab: "/labs/voice",
 };
 
+export const LANDING_ORDER: readonly FeatureKey[] = ["movie_recap", "stories", "voice_lab", "translate"];
+
 export type UserFeatures = Record<FeatureKey, boolean>;
 
 export const NO_FEATURES: UserFeatures = { stories: false, movie_recap: false, translate: false, voice_lab: false };

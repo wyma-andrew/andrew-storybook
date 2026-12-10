@@ -33,7 +33,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { unauthorized } = await requireAdmin();
   if (unauthorized) return unauthorized;
   const { id } = await params;
-  const { error } = await (await supabaseRoute()).from("prompt_lab_versions").delete().eq("id", id);
+  const db = await supabaseRoute();
+  // A version and its outputs are one thing (history/prompt-lab.md, one output per
+  // version); left behind, the runs would turn into "Code default" outputs.
+  const { error: runsError } = await db.from("prompt_lab_runs").delete().eq("version_id", id);
+  if (runsError) return NextResponse.json({ error: runsError.message }, { status: 500 });
+  const { error } = await db.from("prompt_lab_versions").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(null);
 }

@@ -72,8 +72,7 @@ Three-step flow, one story project:
 
 A story-wide **Style** setting is injected into copied prompts and used as
 context during generation. A story-wide region selects the English, Myanmar, or
-historical Buddha-era prompt variant. Aspect ratio is story-wide with an optional
-chapter override.
+historical Buddha-era prompt variant. Aspect ratio is story-wide.
 
 ## Stack
 

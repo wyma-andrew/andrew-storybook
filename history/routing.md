@@ -1,5 +1,53 @@
 Covers: app/(app)/**, app/page.tsx, app/sign-in/page.tsx, app/sign-up/page.form.tsx, app/api/(story)/**, lib/spoosh.ts (Spoosh keys), lib/supabase/middleware.ts (auth redirects), route.pathname redirects, components/Sidebar.tsx, components/other-tools.ts, components/MobileNav.tsx, components/Frame.tsx, components/ui/Layout.tsx (TopBar), components/ChapterHeader.tsx (header layout only)
 
+## 2026-12-10 — Stories have no chapters in the UI
+
+**Decision, requested by the user:** a story is one workspace. Clicking a
+story opens `/stories/:id/{script,assets,storyboard,images}` directly (route
+group `stories/[id]/(workspace)`); `/stories/:id` only redirects to the tab
+matching the chapter's status. The episode list, New/Duplicate/Delete episode,
+the chapter switcher and "Rename episode" are gone; the header shows the story
+title (rename edits the story) and Story options. Chapter options
+(`ChapterControlsMenu`) was removed — aspect ratio is changed in Story options.
+
+**How:** the `chapters` table is kept as the story's hidden working row, so
+scripts, assets, storyboard, images, Voice Over, Prompt Lab and export/import
+are unchanged. `StoryChapterProvider` uses the latest chapter (highest index) and
+creates one on first open. Prompt Lab uses the same chapter.
+
+**Rejected:** migrating script/assets/storyboard onto `stories` and dropping
+`chapters` — a large schema and API rewrite for no visible difference. The
+user confirmed no existing story has more than one chapter.
+
+**Consequences:** a story imported from an older multi-chapter export, or any
+extra chapter row, is not reachable from the UI (only the latest is shown).
+A chapter `aspect_ratio` override set before this still wins over the story's
+and can no longer be changed from the UI.
+
+## 2026-12-10 — Movie Recap lands on Recap V1, sidebar V1 before V3
+
+**Decision, requested by the user:** Movie Recap's post-sign-in destination is
+`/movie-recap` (Recap V1) and the sidebar order is Recap V1, Recap V3, Stories (Recap V2 added between V1 and V3 on 2026-12-11; see history/recap-v2.md).
+`LANDING_ORDER` (Movie Recap, Stories, Voice Lab, Translate) is unchanged.
+**Supersedes** the same-day entry that made `/recap-v3` the landing and put
+Recap V3 first (kept below as superseded).
+
+### Superseded: Movie Recap lands on Recap V3
+
+Landing was `/recap-v3`, sidebar Recap V3, Recap V1, Stories. This itself
+superseded the Stories-first order in the 2026-09-29 entry below.
+
+## 2026-12-10 — Voices moves under "Other", renamed "Tools"
+
+**Decision, requested by the user:** Voice Lab (labelled "Voices") leaves the
+sidebar and becomes a card in `components/other-tools.ts`, gated by
+`voice_lab`. The sidebar entry and the page title read "Tools", and the grid
+moves from `/other` to `/tools`. `next.config.ts` redirects `/other` to
+`/tools` (308) so old links and bookmarks still land. `/labs/voice` is
+unchanged.
+
+**Why:** same reason as the entry below: a shorter sidebar for secondary tools.
+
 ## 2026-11-11 — Transcript, Translate and Video Cutter under "Other"
 
 **Decision, requested by the user:** the three leave the sidebar and are

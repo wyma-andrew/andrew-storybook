@@ -30,6 +30,21 @@ import {
   MOVIE_RECAP_SCENE_SPLIT_SCHEMA,
   movieRecapSceneSplitSystemPrompt,
 } from "./prompts/movie-recap-scene-split";
+import { recapV2StorySystemPrompt } from "./prompts/recap-v2-translation";
+import {
+  RECAP_V2_NARRATION_SCHEMA,
+  RECAP_V2_SCENE_VISION_SCHEMA,
+  recapV2NarrationSystemPrompt,
+  recapV2SceneVisionSystemPrompt,
+} from "./prompts/recap-v2-narration";
+import {
+  RECAP_V2_TRANSCRIPT_VISION_SCHEMA,
+  recapV2TranscriptVisionSystemPrompt,
+} from "./prompts/recap-v2-transcript-vision";
+import {
+  RECAP_V2_SCENE_SPLIT_SCHEMA,
+  recapV2SceneSplitSystemPrompt,
+} from "./prompts/recap-v2-scene-split";
 import type { Region } from "./constants/regions";
 import type { StoryFormat } from "./constants/story-formats";
 import type { VoiceOverAssignment, VoiceOverSource } from "./voice-over";
@@ -564,6 +579,203 @@ export async function retellInBurmese(
       model: STORY_MODEL,
       messages: [
         { role: "system", content: movieRecapStorySystemPrompt },
+        { role: "user", content: text },
+      ],
+      stream: true,
+    },
+    { signal }
+  );
+  let out = "";
+  for await (const part of stream) {
+    const delta = part.choices[0]?.delta?.content;
+    if (!delta) continue;
+    out += delta;
+    onProgress?.(out.length);
+  }
+  return out.trim();
+}
+
+
+// Recap V2 copies of the Recap V1 passes above, so its prompts and calls can change on their own.
+// Keyframes are sent at `detail: "low"` — roughly 19 prompt tokens per image,
+// so describing a few hundred scenes costs about as much as one page of text.
+export async function describeRecapV2Scenes(
+  scenes: { index: number; frames: string[] }[],
+  signal?: AbortSignal
+): Promise<{ sceneIndex: number; visual: string; peakFrame: number }[]> {
+  const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [];
+  for (const scene of scenes) {
+    // The frame count is stated because `peakFrame` is an index into it — the
+    // model has to know how many it is choosing between.
+    content.push({
+      type: "text",
+      text:
+        scene.frames.length > 1
+          ? `Scene ${scene.index} — ${scene.frames.length} frames in order:`
+          : `Scene ${scene.index}:`,
+    });
+    for (const frame of scene.frames) {
+      content.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${frame}`, detail: "low" } });
+    }
+  }
+  const res = await openai().chat.completions.create(
+    {
+      model: MOVIE_RECAP_VISION_MODEL,
+      // Describing what is in a frame is recall, not reasoning, and this runs
+      // once per eight scenes across the whole film — the cheapest setting is
+      // also the one that keeps a long source from spending minutes here.
+      reasoning_effort: "low",
+      messages: [
+        { role: "system", content: recapV2SceneVisionSystemPrompt },
+        { role: "user", content },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "recap_v2_scene_vision", schema: RECAP_V2_SCENE_VISION_SCHEMA, strict: true },
+      },
+    },
+    { signal }
+  );
+  const raw = res.choices[0]?.message?.content ?? "{}";
+  return (JSON.parse(raw) as { scenes: { sceneIndex: number; visual: string; peakFrame: number }[] }).scenes ?? [];
+}
+
+
+/**
+ * The Transcript step's scene pass. Unlike `describeRecapV2Scenes`, it sees
+ * the dialogue under each scene, may return an empty description for a scene
+ * that adds nothing, and carries a cast list between batches so a recurring
+ * person keeps one label for the whole film.
+ */
+export async function describeRecapV2TranscriptScenes(
+  input: {
+    cast: TranscriptCastMember[];
+    previousVisual: string;
+    scenes: { index: number; startS: number; endS: number; dialogue: string; frames: string[] }[];
+  },
+  signal?: AbortSignal
+): Promise<{ scenes: { sceneIndex: number; visual: string }[]; cast: TranscriptCastMember[] }> {
+  const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [
+    {
+      type: "text",
+      text:
+        `Cast so far: ${input.cast.length ? input.cast.map((member) => `${member.label} — ${member.look}`).join("; ") : "none"}.\n` +
+        `Previous scene: ${input.previousVisual || "none"}`,
+    },
+  ];
+  for (const scene of input.scenes) {
+    content.push({
+      type: "text",
+      text:
+        `Scene ${scene.index} (${scene.startS.toFixed(1)}s-${scene.endS.toFixed(1)}s), ${scene.frames.length} frames in order. ` +
+        `Dialogue: ${scene.dialogue || "none"}`,
+    });
+    for (const frame of scene.frames) {
+      content.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${frame}`, detail: "low" } });
+    }
+  }
+  const res = await openai().chat.completions.create(
+    {
+      model: MOVIE_RECAP_VISION_MODEL,
+      reasoning_effort: "low",
+      messages: [
+        { role: "system", content: recapV2TranscriptVisionSystemPrompt },
+        { role: "user", content },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "recap_v2_transcript_vision", schema: RECAP_V2_TRANSCRIPT_VISION_SCHEMA, strict: true },
+      },
+    },
+    { signal }
+  );
+  const parsed = JSON.parse(res.choices[0]?.message?.content ?? "{}") as {
+    scenes?: { sceneIndex: number; visual: string }[];
+    cast?: TranscriptCastMember[];
+  };
+  return { scenes: parsed.scenes ?? [], cast: parsed.cast?.length ? parsed.cast : input.cast };
+}
+
+
+/**
+ * Divide ONE passage of the user's own Burmese across the scenes it plays over.
+ *
+ * Nothing here writes narration: the passage is the user's, and this pass only
+ * decides where it breaks. The result is positional — one entry per scene given,
+ * in the same order — so a model that loses count is caught by the caller rather
+ * than silently re-ordering the story.
+ */
+export async function splitRecapV2Beat(
+  scenes: { index: number; seconds: number; visual: string }[],
+  text: string,
+  signal?: AbortSignal
+): Promise<{ sceneIndex: number; text: string }[]> {
+  const res = await openai().chat.completions.create(
+    {
+      model: MOVIE_RECAP_SPLIT_MODEL,
+      // NOT low. Matching a sentence to the picture it describes is the entire
+      // reason this pass exists — at low effort it falls back to splitting by
+      // length, which is what the mechanical fallback already does for free.
+      reasoning_effort: "medium",
+      messages: [
+        { role: "system", content: recapV2SceneSplitSystemPrompt },
+        { role: "user", content: JSON.stringify({ scenes, passage: text }) },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "recap_v2_scene_split", schema: RECAP_V2_SCENE_SPLIT_SCHEMA, strict: true },
+      },
+    },
+    { signal }
+  );
+  const raw = res.choices[0]?.message?.content ?? "{}";
+  return (JSON.parse(raw) as { parts: { sceneIndex: number; text: string }[] }).parts ?? [];
+}
+
+
+// Returns one narration line per BEAT, each naming the scenes it plays over —
+// the model picks which scenes carry the plot and how they group, rather than
+// inventing timestamps, so every recap cut lands on a real one.
+export async function generateRecapV2Narration(
+  scenes: RecapScene[],
+  signal?: AbortSignal
+): Promise<{ sceneIndexes: number[]; text: string }[]> {
+  const res = await openai().chat.completions.create(
+    {
+      model: "gpt-6-luna",
+      messages: [
+        { role: "system", content: recapV2NarrationSystemPrompt },
+        { role: "user", content: JSON.stringify({ scenes }) },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "recap_v2_narration", schema: RECAP_V2_NARRATION_SCHEMA, strict: true },
+      },
+    },
+    { signal }
+  );
+  const raw = res.choices[0]?.message?.content ?? "{}";
+  return (JSON.parse(raw) as { segments: { sceneIndexes: number[]; text: string }[] }).segments ?? [];
+}
+
+
+// One passage of the source's dialogue, retold in Burmese as a story rather
+// than translated line by line. Chunking is the caller's job
+// (lib/recap-v2-transcript.ts).
+export async function retellRecapV2InBurmese(
+  text: string,
+  signal?: AbortSignal,
+  // Called with the characters written so far. Streamed for the progress bar,
+  // not for display: one passage takes minutes, and a bar that only moves when a
+  // whole passage lands sits at 0% for all of it.
+  onProgress?: (charactersSoFar: number) => void
+): Promise<string> {
+  if (!text.trim()) return "";
+  const stream = await openai().chat.completions.create(
+    {
+      model: STORY_MODEL,
+      messages: [
+        { role: "system", content: recapV2StorySystemPrompt },
         { role: "user", content: text },
       ],
       stream: true,

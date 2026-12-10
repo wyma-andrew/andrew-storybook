@@ -1,8 +1,10 @@
 import type { LocationLayout } from "@/lib/location-layout";
 import type { ExtractedAssets, GeneratedStoryboard } from "@/lib/openai";
 import type { PromptPart } from "@/lib/prompts/parts";
-import type { Region } from "@/lib/constants/regions";
-import type { StoryFormat } from "@/lib/constants/story-formats";
+import { isRegion, type Region } from "@/lib/constants/regions";
+import { isStoryFormat, type StoryFormat } from "@/lib/constants/story-formats";
+import { ASPECT_RATIOS } from "@/lib/constants/aspect-ratios";
+import { findVisualStyle } from "@/lib/constants/visual-styles";
 import { MOTION_STYLES, isMotionMode, type MotionMode } from "./constants/motion-styles";
 import { COVERAGE_MODE_LABELS, type CoverageMode } from "./constants/coverage-modes";
 import type { SceneRegenerationTarget } from "./prompts/storyboard";
@@ -73,6 +75,7 @@ export type PromptLabRunSummary = {
   latencyMs: number | null;
   outputSummary: string;
   sceneRegen: PromptLabSceneRegen | null;
+  layoutCount: number;
   createdAt: string;
 };
 
@@ -97,14 +100,43 @@ export type PromptLabVersion = {
   name: string;
   overrides: PromptLabOverride[];
   motionOverrides: PromptLabMotionOverrides;
+  settings: PromptLabSettings;
   updatedAt: string;
 };
+
+// A version's own story settings; a missing key reads the story's.
+export type PromptLabSettings = {
+  region?: Region;
+  visualStyleId?: string;
+  format?: StoryFormat;
+  motionStyleId?: string;
+  aspectRatio?: string;
+};
+
+export const PROMPT_LAB_SETTING_KEYS = ["region", "visualStyleId", "format", "motionStyleId", "aspectRatio"] as const;
+
+export function cleanPromptLabSettings(input: unknown): PromptLabSettings {
+  if (!input || typeof input !== "object") return {};
+  const i = input as Record<string, unknown>;
+  const result: PromptLabSettings = {};
+  if (isRegion(i.region)) result.region = i.region;
+  if (typeof i.visualStyleId === "string" && findVisualStyle(i.visualStyleId)) result.visualStyleId = i.visualStyleId;
+  if (isStoryFormat(i.format)) result.format = i.format;
+  if (typeof i.motionStyleId === "string" && MOTION_STYLES.some((m) => m.id === i.motionStyleId)) result.motionStyleId = i.motionStyleId;
+  if (typeof i.aspectRatio === "string" && ASPECT_RATIOS.some((a) => a.value === i.aspectRatio)) result.aspectRatio = i.aspectRatio;
+  return result;
+}
+
+export function sameSettings(a: PromptLabSettings, b: PromptLabSettings) {
+  return PROMPT_LAB_SETTING_KEYS.every((k) => (a[k] ?? null) === (b[k] ?? null));
+}
 
 export type PromptLabVersionBody = {
   pass: PromptLabPass;
   name: string;
   overrides: PromptLabOverride[];
   motionOverrides: PromptLabMotionOverrides;
+  settings: PromptLabSettings;
 };
 
 export function mapPromptLabVersion(row: Record<string, unknown>): PromptLabVersion {
@@ -114,6 +146,7 @@ export function mapPromptLabVersion(row: Record<string, unknown>): PromptLabVers
     name: row.name as string,
     overrides: (row.overrides as PromptLabOverride[]) ?? [],
     motionOverrides: cleanMotionOverrides(row.motion_overrides),
+    settings: cleanPromptLabSettings(row.settings),
     updatedAt: row.updated_at as string,
   };
 }
@@ -166,10 +199,13 @@ export type PromptLabRunBody = {
   assetRunId?: string | null;
   versionId?: string | null;
   label?: string;
+  // Regenerate: overwrite this run in place (same id, so asset links and URLs hold).
+  replaceRunId?: string | null;
   model: PromptLabModel;
   reasoningEffort: PromptLabEffort;
   systemParts: PromptPart[];
   userParts: PromptPart[];
+  settings?: PromptLabSettings;
 };
 
 export type PromptLabSceneRunBody = Omit<PromptLabRunBody, "chapterId" | "pass"> & {
@@ -244,6 +280,7 @@ export function mapPromptLabRunSummary(row: RunRow): PromptLabRunSummary {
     latencyMs: (row.latency_ms as number | null) ?? null,
     outputSummary: summarize(pass, row.output),
     sceneRegen: ((row.scene_regen ?? (row.context as PromptLabContext | null)?.sceneRegen) as PromptLabSceneRegen | null) ?? null,
+    layoutCount: (((row.layouts ?? (row.context as PromptLabContext | null)?.layouts) as unknown[] | null) ?? []).length,
     createdAt: row.created_at as string,
   };
 }

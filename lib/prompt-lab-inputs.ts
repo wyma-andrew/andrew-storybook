@@ -3,6 +3,7 @@ import { loadStoryboardInputs } from "@/lib/storyboard-inputs";
 import { buildAssetContext } from "@/lib/storyboard-assets";
 import { stationViewsText, type LocationLayout } from "@/lib/location-layout";
 import { promptPart } from "@/lib/prompts/parts";
+import { resolveStyleContext } from "@/lib/constants/visual-styles";
 import {
   EXTRACT_ASSETS_EFFORT,
   EXTRACT_ASSETS_MODEL,
@@ -12,6 +13,7 @@ import {
   storyboardMessages,
 } from "@/lib/openai";
 import type OpenAI from "openai";
+import { cleanPromptLabSettings } from "@/lib/prompt-lab";
 import type { PromptPart } from "@/lib/prompts/parts";
 import type {
   ExtractedAssetsOutput,
@@ -19,6 +21,7 @@ import type {
   PromptLabModel,
   PromptLabPass,
   PromptLabPreview,
+  PromptLabSettings,
   PromptLabUsage,
 } from "@/lib/prompt-lab";
 
@@ -40,11 +43,18 @@ export async function loadPromptLabPreview(
   db: Db,
   chapterId: string,
   pass: PromptLabPass,
-  assetRunId: string | null = null
+  assetRunId: string | null = null,
+  settings: PromptLabSettings = {}
 ): Promise<PromptLabPreview | LabError> {
   const loaded = await loadStoryboardInputs(db, chapterId);
   if (loaded.error) return { error: loaded.error };
-  const i = loaded.inputs;
+  const i = { ...loaded.inputs };
+  i.region = settings.region ?? i.region;
+  i.visualStyleId = settings.visualStyleId ?? i.visualStyleId;
+  i.styleContext = resolveStyleContext(i.region, i.visualStyleId);
+  i.format = settings.format ?? i.format;
+  i.motionStyleId = settings.motionStyleId ?? i.motionStyleId;
+  i.aspectRatio = settings.aspectRatio ?? i.aspectRatio;
   const context: PromptLabContext = {
     region: i.region,
     visualStyleId: i.visualStyleId,
@@ -117,4 +127,14 @@ export function labUsage(usage: OpenAI.CompletionUsage | null): PromptLabUsage |
       totalTokens: usage.total_tokens,
     }
   );
+}
+
+export function settingsFromQuery(params: URLSearchParams): PromptLabSettings {
+  return cleanPromptLabSettings({
+    region: params.get("region"),
+    visualStyleId: params.get("visualStyleId"),
+    format: params.get("format"),
+    motionStyleId: params.get("motionStyleId"),
+    aspectRatio: params.get("aspectRatio"),
+  });
 }

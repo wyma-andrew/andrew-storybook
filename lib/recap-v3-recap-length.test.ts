@@ -1,19 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { recommendedRecapShare } from "./recap-v3-recap-length";
+import { recapV3ScriptCeiling } from "./recap-v3-recap-length";
 
-describe("recommendedRecapShare", () => {
-  it("shrinks as the source gets longer", () => {
-    expect(recommendedRecapShare(15 * 60)).toBe(0.28);
-    expect(recommendedRecapShare(25 * 60)).toBe(0.22);
-    expect(recommendedRecapShare(60 * 60)).toBe(0.14);
-    expect(recommendedRecapShare(120 * 60)).toBe(0.1);
+describe("recapV3ScriptCeiling", () => {
+  it("caps long films at 60 minutes of narration", () => {
+    expect(recapV3ScriptCeiling(150 * 60)).toEqual({ maxLines: 600, maxS: 3600 });
+    expect(recapV3ScriptCeiling(120 * 60)).toEqual({ maxLines: 600, maxS: 3600 });
+    expect(recapV3ScriptCeiling(90 * 60)).toEqual({ maxLines: 540, maxS: 3240 });
   });
 
-  it("caps short sources at 30%", () => {
-    expect(recommendedRecapShare(4 * 60)).toBe(0.3);
+  it("caps short sources at one line per picture gap", () => {
+    expect(recapV3ScriptCeiling(10 * 60)).toEqual({ maxLines: 60, maxS: 360 });
   });
 
-  it("falls back when the length is unknown", () => {
-    expect(recommendedRecapShare(0)).toBe(0.25);
+  it("keeps a floor for missing durations", () => {
+    expect(recapV3ScriptCeiling(0)).toEqual({ maxLines: 3, maxS: 18 });
   });
 });

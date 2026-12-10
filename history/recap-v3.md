@@ -5,6 +5,52 @@ Covers: `app/(app)/(recap-v3)/**`, `app/api/(recap-v3)/**`,
 `scripts/recap-v3-job.ts`, `.github/workflows/recap-v3-job.yml`, and
 `supabase/migrations/20261205120100_recap_v3.sql`.
 
+## 2026-12-06 — Raw film script length: the story decides, 60 min ceiling
+
+**Decision, by the user** (approved over the square-root budget below): the
+raw film script prompt has no target length and no minimum. It is told to
+tell the whole story — every important scene and the scenes that connect them,
+how events happen and not only that they happen — and to skip only small talk,
+filler, repeats and side details. The final review checks for gaps between
+lines instead of cutting toward a target. The only limit is a ceiling
+(`recapV3ScriptCeiling`, `lib/recap-v3-recap-length.ts`): 60 minutes of
+narration (600 lines at 6 s), or fewer lines when the source cannot give each
+line its own picture 10 s apart (~60% of a short source).
+
+**2026-12-07, by the user: the ceiling is a UI warning only, never in the
+prompt.** The prompt carries no length number at all — not the ceiling, not
+the film's runtime. Models drift toward a number they are given (output
+length scales with the number asked for) and cannot track their own length
+over hundreds of lines, so a "never more than N" line would pull scripts
+longer without holding them under N. The transcript card shows
+`~estimate · lines · max` and turns the estimate to the warn colour past the
+ceiling; nothing is blocked. *Rejected:* keeping the number in the prompt
+with "a safety limit, not a target" wording — the number is still there to
+anchor on.
+
+**Why:** the `1.1 × √minutes` budget gave a 90-minute film ~10 minutes, which
+read as a squeezed summary with important scenes missing. The user wants the
+recap as long as the story needs — a 120-minute film at ~40 minutes is fine.
+
+**Why a fixed ceiling, not a % or no limit:** with no limit at all, "keep what
+matters" ran long in Movie Recap (entry below). A % ceiling (35% was
+considered) would cut short sources whose every scene matters; a fixed number
+of minutes never touches them. 60 minutes (raised from 30 on 2026-12-07, by
+the user): the ceiling should almost never bind, so the story alone decides.
+Whether one answer can write several hundred lines whole is not checked —
+films under 100 minutes hit the 10 s picture limit before 60 minutes anyway.
+
+**Supersedes:** the recommended-budget part of "Raw film mode" below
+(`recapV3ScriptBudget`, ±10% of the √ curve). Movie Recap keeps its own length
+menu unchanged.
+
+**Accepted consequences:** recap length now varies a lot between films and
+between runs of the same film; a short script is not a fault. Nothing in the
+prompt stops a script running past the ceiling — the warning tells the user to
+regenerate or ask for a shorter one. Not run yet against a real film: whether
+the model runs long (as "keep what matters" did in Movie Recap) or still
+compresses a long film is not checked.
+
 ## 2026-12-06 — Narration endings: ပါတယ် base, verb varies, flowing lines
 
 **Decision, by the user** (their own wording, adopted into the shared WORDING
@@ -39,7 +85,8 @@ dialog and stored in `transcript_dialogue_only` (`false` = raw film).
   one list by start, renumbered from `#1`; a scene sorts first on a tie, empty
   descriptions are dropped (`mergeSceneUnits`).
 - **Two prompts, story first,** as Movie Recap settled: the script prompt writes
-  an untimed Burmese recap to the recommended recap-length budget (from the
+  an untimed Burmese recap to the recommended recap-length budget (*superseded
+  2026-12-06: the story sets the length, 60 min ceiling*) (from the
   source length; no length menu — the user dropped it, the prompt's story
   priorities choose what to keep and the budget only stops it running long,
   which "keep what matters" alone did in Movie Recap); the clip

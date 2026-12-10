@@ -6,7 +6,7 @@ import { ConfirmDialog, Dialog, Radio, Textarea, toast } from "@geckoui/geckoui"
 import type { RecapV3Project, RecapV3SpeechLanguage } from "@/lib/api/types";
 import { Button as AppButton } from "@/components/ui/Button";
 import { describeStoryProblem, describeStoryWarning, parseStory, recapV3RawMode } from "@/lib/recap-v3-manual-script";
-import { recapV3ScriptBudget } from "@/lib/recap-v3-recap-length";
+import { recapV3ScriptCeiling } from "@/lib/recap-v3-recap-length";
 import { formatDuration } from "@/lib/recap-v3";
 import { estimateSpokenSeconds } from "@/lib/recap-v3-speech";
 import { RECAP_V3_MAX_NARRATION_LINE_CHARS, RECAP_V3_RAW } from "@/lib/constants/recap-v3";
@@ -78,19 +78,13 @@ SOURCE TEXT:
 ${sourceText.trim()}`;
 }
 
-function clock(seconds: number) {
-  const total = Math.round(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-
 // Raw film mode: Movie Recap's two prompts, story first (history/movie-recap.md,
 // 2026-10-01 — one prompt that also picked and timed moments was rejected), with
 // the clip step choosing #IDs instead of timestamps (history/recap-v3.md).
-function buildRecapV3ScriptPrompt(sourceText: string, sourceDurationS: number) {
-  const { minShare, maxShare, minS, maxS } = recapV3ScriptBudget(sourceDurationS);
-  const minLines = Math.max(3, Math.round(minS / RECAP_V3_RAW.readSecondsPerLine));
-  const maxLines = Math.max(minLines, Math.round(maxS / RECAP_V3_RAW.readSecondsPerLine));
-  return `You are a Burmese movie-recap narrator. Read the transcript of a film below and write a SHORT spoken Burmese recap script of its story.
+// No length number reaches this prompt, not even the ceiling: models drift
+// toward a number they are given (history/recap-v3.md, 2026-12-07).
+function buildRecapV3ScriptPrompt(sourceText: string) {
+  return `You are a Burmese movie-recap narrator. Read the transcript of a film below and write a spoken Burmese recap script that tells its story.
 
 ABOUT THE TRANSCRIPT
 - Each line is #ID START-END text. Lines tagged [Scene] describe what is on screen; all other lines are what the characters say.
@@ -98,14 +92,13 @@ ABOUT THE TRANSCRIPT
 - The transcript is machine-made: some dialogue may be misheard, and it does not say who is speaking. If the transcript does not make clear who a person is or who said a line, describe them by what is certain (e.g. "the man in the pinstriped suit") instead of guessing a name or a relationship.
 - Ignore the IDs and times for now. A later step matches each line of your script to the footage.
 
-LENGTH BUDGET — this is the main constraint
-- The film runs ${clock(sourceDurationS)}. The recap should run about ${clock(minS)}–${clock(maxS)} read aloud (${Math.round(minShare * 100)}–${Math.round(maxShare * 100)}% of the film).
-- Write ${minLines}–${maxLines} lines. This count is already calibrated to the narrator's real reading speed, so meet it — do not cut lines to fit your own estimate of reading time. Never more than ${maxLines}, never fewer than ${minLines}. Aim for the middle.
-- Keep each line to one sentence of about ${RECAP_V3_RAW.secondsPerLine} seconds (see rule 4). A line much longer than that eats into the budget.
+LENGTH — the story decides it
+- There is no target length and no minimum. Write as many lines as the story needs to be told whole: a simple story gives a short recap, a story full of events gives a long one. Never add filler to make it longer, and never compress the story into a summary to make it shorter.
+- Keep each line to one sentence of about ${RECAP_V3_RAW.secondsPerLine} seconds (see rule 4).
 
 STORY
 1. First work out the story: who the main characters are, what they want, the event that starts the story, the turning points, and the climax.
-2. Spend the lines on what the story needs most: the event that starts it, major turning points, reveals and twists, and the climax. Add only what is needed so it flows with no gap a viewer would notice. Skip small talk, filler, repeated scenes, and side details.
+2. Tell the story, not a summary of it. Include every important scene — the event that starts it, each turning point, reveals and twists, the climax — and the scenes that connect them, so every line follows from the one before and a viewer never wonders how the story got there. Show how each important event happens, not only that it happened. Skip only small talk, filler, repeated scenes, and side details that change nothing in the story.
 3. Tell the story in the order it happens in the film, so each line can be matched to a later part of the footage than the line before it.
 4. ONE LINE = ONE ON-SCREEN MOMENT. Each line plays over a single clip, so it must describe one thing the viewer can see in one place at one time — one sentence of about ${RECAP_V3_RAW.secondsPerLine} seconds. Never join two scenes in one line (e.g. "she recovers, and later they leave for the city"). "Same moment" means the same continuous action within about ${RECAP_V3_RAW.secondsPerLine} seconds of film time — not just the same room or the same conversation. If both moments matter, give each its own line; otherwise keep the more important one.
 5. The transcript may be a complete film or only one part of a longer story. Narrate only what is shown. Do not invent an ending or resolve anything the source does not resolve.
@@ -118,10 +111,10 @@ ${NARRATION_STYLE}
 ${NARRATION_WORDING}
 
 FINAL REVIEW (do this before you output)
-1. Read your draft as one recap. Remove any line that repeats an earlier beat or covers a side detail. Remove other lines, weakest first, only while the count stays at or above ${minLines} lines. Never remove the line that sets up the main character's goal or what they stand to lose. If the count falls under ${minLines}, add back a story moment you skipped — never filler.
-2. Shorten any line that runs over about ${RECAP_V3_RAW.secondsPerLine} seconds by cutting words, not moments.
-3. Never fix length by merging two lines into one — a merged line describes two moments but plays over one clip. Drop the weaker line instead, unless both are the same continuous action within about ${RECAP_V3_RAW.secondsPerLine} seconds.
-4. Check the line count against the length budget (${minLines}–${maxLines}) once more.
+1. Read your draft as one recap. Remove any line that repeats an earlier beat or covers a side detail that changes nothing.
+2. Check the flow: between any two neighbouring lines, if a viewer would ask "how did we get here?" or "why did they do that?", add the story moment that answers it. Never remove the line that sets up the main character's goal or what they stand to lose.
+3. Shorten any line that runs over about ${RECAP_V3_RAW.secondsPerLine} seconds by cutting words, not moments.
+4. Never fix length by merging two lines into one — a merged line describes two moments but plays over one clip. Drop the weaker line instead, unless both are the same continuous action within about ${RECAP_V3_RAW.secondsPerLine} seconds.
 
 OUTPUT FORMAT
 - One Burmese narration line per row, in story order.
@@ -190,8 +183,8 @@ export function RecapV3Transcript({
   const script = project.transcriptScript ?? "";
   const scriptLines = script.split("\n").map((line) => line.trim()).filter(Boolean);
   const scriptS = scriptLines.reduce((total, line) => total + estimateSpokenSeconds(line), 0);
-  const budget = recapV3ScriptBudget(project.sourceDurationSeconds);
-  const scriptFits = scriptS >= budget.minS && scriptS <= budget.maxS;
+  const ceiling = recapV3ScriptCeiling(project.sourceDurationSeconds);
+  const scriptFits = scriptS <= ceiling.maxS;
   const { problems, warnings } = parseStory(story, units, project.sourceDurationSeconds, { raw });
   const longLines = story.split("\n").flatMap((line) => {
     const match = line.match(STORY_LINE);
@@ -289,7 +282,7 @@ export function RecapV3Transcript({
                   variant="secondary"
                   className="inline-flex items-center gap-2"
                   onClick={() => void copy(
-                    buildRecapV3ScriptPrompt(text, project.sourceDurationSeconds),
+                    buildRecapV3ScriptPrompt(text),
                     "Script prompt"
                   )}
                 >
@@ -334,7 +327,7 @@ export function RecapV3Transcript({
                   >
                     <span className={`font-medium tabular-nums ${scriptFits ? "text-fg-2" : "text-warn"}`}>~{formatDuration(scriptS)}</span>
                     {" · "}
-                    {scriptLines.length} lines · target {formatDuration(budget.minS)}–{formatDuration(budget.maxS)}
+                    {scriptLines.length} lines · max {formatDuration(ceiling.maxS)}
                   </span>
                 )}
                 <AppButton

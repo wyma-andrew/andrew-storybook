@@ -58,9 +58,6 @@ export default function StoriesPage() {
                   <h3 className="mb-1.5 text-[15px] font-semibold">{s.title}</h3>
                   <div className="mb-3.5 line-clamp-2 text-[12.5px] text-fg-2">{s.description || "No description yet."}</div>
                   <div className="flex gap-3.5 border-t border-line pt-3 text-[11.5px] text-fg-3">
-                    <span>
-                      <b className="font-semibold text-fg-2">{s.chapterCount}</b> episodes
-                    </span>
                     <span>Updated {new Date(s.updatedAt).toLocaleDateString()}</span>
                   </div>
                 </div>
