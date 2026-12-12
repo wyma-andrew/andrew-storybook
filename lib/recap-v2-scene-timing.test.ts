@@ -31,10 +31,30 @@ describe("buildRecapV2SceneTimingPlan speed", () => {
     expect(group.trimS).toBeCloseTo(3 / RECAP_V2_MAX_PLAYBACK_SPEED - 2, 1);
   });
 
-  it("slows short footage only as much as needed and does not freeze", () => {
-    const group = planFor(3, 6);
-    expect(group.videoSpeed).toBeLessThan(0.6);
-    expect(group.footageS).toBeGreaterThanOrEqual(group.targetS);
-    expect(group.freezeS).toBe(0);
+  it("holds the final frame when footage runs out at the minimum speed", () => {
+    const group = planFor(3, 10);
+    expect(group.videoSpeed).toBe(0.5);
+    expect(group.freezeS).toBeCloseTo(4, 2);
+    expect(group.warning).toBe("warning");
+  });
+
+  it("uses cuts in the real timing plan and retains their transition flags", () => {
+    const [group] = buildRecapV2SceneTimingPlan({
+      narration: [{ text: "beat", shots: [{ sourceStartS: 0, sourceEndS: 10 }], audioS: 8 }],
+      cuts: [2.8, 4.3],
+    }).groups;
+    expect(group.clips.map(({ sourceStartS, sourceEndS, afterSkip }) => [sourceStartS, sourceEndS, afterSkip]))
+      .toEqual([[0, 2.8, false], [4.3, 7.3, false], [8.3, 10, true]]);
+  });
+
+  it("keeps the blind fallback when cuts are missing or empty", () => {
+    const narration = [{ text: "beat", shots: [{ sourceStartS: 0, sourceEndS: 20 }], audioS: 3 }];
+    expect(buildRecapV2SceneTimingPlan({ narration, cuts: [] })).toEqual(buildRecapV2SceneTimingPlan({ narration }));
+  });
+
+  it("shows a hint for a small hold and a warning only above 20 percent", () => {
+    expect(planFor(3, 6.5).warning).toBe("hint");
+    expect(planFor(3, 7.5).warning).toBe("hint");
+    expect(planFor(3, 8).warning).toBe("warning");
   });
 });

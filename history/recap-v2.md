@@ -11,6 +11,69 @@ Covers (current, from 2026-12-11): `app/(app)/(recap-v2)/**`,
 `scripts/recap-v2-job.ts`, `.github/workflows/recap-v2-job.yml`, and
 `supabase/migrations/20261211120000_recap_v2.sql`.
 
+## 2026-12-11 — Scene-aware rendering and bounded slowdown
+
+The render, timing preview and mock now share the clip planner. When saved cuts
+exist, retain groups end on nearby film cuts and split at every intervening cut;
+only a skip within the same shot dissolves. Missing cuts retain the blind 3/1
+cadence. Each beat stays inside its assigned timestamp window.
+
+Short footage slows to at most 0.5x, then holds the last frame with motion;
+previously it could slow indefinitely to avoid holds. Non-blocking hints mark
+speeds below 0.6x or small holds, and a warning marks holds over 20% of narration.
+These V2 decisions supersede the inherited Movie Recap decisions against
+cut-aware edits, slow-down floors and overrun warnings; the original reasoning
+remains in `history/movie-recap.md`. The soft-skip alternative was rejected to
+keep the 3/1 cadence. The 2.5s, 0.5s and 0.3s cut-selection thresholds and
+warning thresholds remain provisional pending measurements on a real render.
+
+The 14:44 scene description covers an interval, while the timestamp remains
+its starting second. The selector preserves that boundary except for a leading
+piece under 0.3s; it cannot identify which shot semantically matches narration.
+No change was made to timestamp matching.
+
+## 2026-12-11 — Center video in fullscreen
+
+The Sutro player removes the inline preview's size limits in fullscreen and
+fits the video within the screen. The preview limits remain outside fullscreen;
+otherwise a portrait render can appear off-center when expanded.
+
+## 2026-12-11 — Scene cuts are kept for a scene-aware clip planner (step 1 of 8)
+
+**Decision, by the user:** the fixed 3 s retain / 1 s skip cadence will become
+cut-aware (retain groups of ~3 s ending on a natural cut in 2.5-3 s, 1 s skip,
+resume snapped to a cut within 0.5 s, dissolve only when the skip stays inside
+one shot, 0.5x speed floor with a held last frame for the rest, Hint / Warning
+when a beat is slowed or held). The full plan was agreed in chat; it supersedes
+parts of history/movie-recap.md 2026-09-21, 2026-10-01 and 2026-11-12 for V2,
+and each will be recorded when its step lands.
+
+**This step only stores data; nothing reads it yet.** After the Auto read's
+`detectScenes`, every raw cut is written to
+`recap-v2/<id>/analysis/scene-cuts.json` with the source object key and
+duration it came from. `loadRecapV2Cuts` returns null when the file is missing
+or belongs to another source (replaced video). A failed write only logs.
+
+**Step 2, same day: the selector was built, initially unwired.**
+`selectSceneAwareClips` (`lib/recap-v2-clip-plan.ts`) is pure; its numbers are
+`RECAP_V2_SCENE_EDIT` beside `RECAP_V2_EDIT`. With no cuts it returns exactly
+the blind cadence (a test holds it to `retainedRecapV2Timeline`), which is what
+makes the fallback safe. `afterSkip` compares the shot before and after a skip:
+same shot = visible jump = dissolve; a block's first clip is always false
+because the block boundary is judged in the render. The 2.5 / 0.5 / 0.3
+constants are guesses until a real film is measured.
+The later entry above records its connection to rendering.
+
+**Viewing them, by the user's request:** a "Scene cuts" button on the Source
+transcript header opens a read-only modal listing every shot (start, end,
+length) from `GET recap-v2-projects/:id/scene-cuts`. It says so plainly when
+there are none, since a project without cuts silently keeps the blind cadence.
+
+**Consequence a later reader might "fix":** manual transcripts and
+dialogue-only reads never produce cuts, so those projects keep the blind
+cadence. That is the planned fallback, not a bug. No column: the key is fixed
+per project, so nothing in the database points at it.
+
 ## 2026-12-11 — V2 videos use the player.style Sutro theme (on media-chrome) through `components/ui/VideoPlayer.tsx`
 
 **Decision, requested by the user:** V2's videos get one real player instead of
@@ -29,6 +92,31 @@ and have no native controls to replace.
 **Consequence:** only V2 uses it; V1 and V3 still use bare `<video controls>`.
 Not checked in a browser yet: the bar's theme tokens, the 9:16 Facebook preview,
 and autohide over the burned-in captions.
+
+## 2026-12-11 — Script prompt covers the whole film, still without a line count
+
+**Decision, by the user:** the Auto script prompt was replaced with a
+coverage-first ChatGPT draft. Its opening sentence is the user's own: "covers
+the whole story from beginning to end. Be selective about individual moments,
+but never skip an entire stretch of the film or an entire storyline." Added:
+storylines for multi-episode films, "when in doubt keep it" for moments that
+move a storyline, a LINE DURATION rule (8-10 s of speech, lengthen short
+lines), and a COVERAGE step in the final review.
+
+**Rejected:** the draft's "one line per 45-60 s (60-80 an hour)" and "every
+ten-minute stretch must have several lines". The user found "never skip any
+part of the film" tedious, and a number in the prompt anchors the model, so the
+no-line-count decision below stands; only "never skip a whole stretch or
+storyline" guards coverage.
+
+**Why:** the "shortest recap" wording risked compressing late parts of a film.
+Not run against a real film: whether this over-writes (too many lines) is not
+checked.
+
+**Follow-up, same day:** the pasted output ran to well over a hundred lines for one film, so "when in doubt keep it" was dropped, SUPPORTING became "retain only what the viewer needs", and similar storylines get problem / turning point / outcome only. "Never skip a whole stretch or storyline" stays.
+
+**Supersedes** the "Length — decided by the story" wording and the "prefer
+fewer lines" / COMPRESSION step of the entry below; its other decisions hold.
 
 ## 2026-12-11 — Script prompt is Auto only; the % length mode is removed
 
@@ -476,3 +564,10 @@ editor-only.
   fill", parts of the source outside the frame cannot be reached.
 - **Known gap:** the preview plays at source timing and shows the line under
   the source playhead; only the render retimes picture to narration.
+
+## 2026-12-12 — Auto read can describe scenes with Qwen3-VL
+
+The read dialog offers OpenAI (default) or the Qwen3-VL Modal worker for the
+scene-description pass only. The reasoning, validation numbers and known misses
+are in `history/qwen3-vl.md`. Scene cuts, dialogue reading, the transcript
+format and everything after it are unchanged.

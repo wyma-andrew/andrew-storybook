@@ -9,7 +9,7 @@ const MAX_PX_PER_FRAME = 14;
 
 type Drag = { index: number; edge: "start" | "end"; value: number; saving?: boolean };
 
-export function TranslateTimeline({ duration, currentTime, fps, cues, activeIndex, editable, toolbar, onSeek, onRetime, onEdit }: {
+export function TranslateTimeline({ duration, currentTime, fps, cues, activeIndex, editable, toolbar, rangeEdit = false, onSeek, onRetime, onEdit }: {
   duration: number;
   currentTime: number;
   fps: number;
@@ -17,6 +17,7 @@ export function TranslateTimeline({ duration, currentTime, fps, cues, activeInde
   activeIndex: number;
   editable: boolean;
   toolbar?: ReactNode;
+  rangeEdit?: boolean;
   onSeek: (seconds: number) => void;
   onRetime: (index: number, start: number, end: number) => Promise<boolean>;
   onEdit: (index: number) => void;
@@ -157,17 +158,17 @@ export function TranslateTimeline({ duration, currentTime, fps, cues, activeInde
       </div>
     </div>
     <div ref={scrollRef} className="overflow-x-auto overflow-y-hidden rounded-lg border border-line bg-panel-2 [scrollbar-color:var(--gecko-ui-scrollbar-thumb)_transparent] [scrollbar-width:thin]" onScroll={(event) => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })}>
-      <div ref={innerRef} className="relative h-[68px] max-md:h-[54px] cursor-pointer touch-pan-x select-none" style={{ width: `${Math.max(view.width, duration * scale)}px` }}
+      <div ref={innerRef} className={`relative cursor-pointer touch-pan-x select-none ${rangeEdit ? "h-[90px] max-md:h-[74px]" : "h-[68px] max-md:h-[54px]"}`} style={{ width: `${Math.max(view.width, duration * scale)}px` }}
         onPointerDown={startScrub}
         onPointerMove={(event) => { if (!scrubbing.current) return; if (event.buttons === 0) { scrubbing.current = false; return; } onSeek(timeAt(event.clientX)); }}
         onLostPointerCapture={() => { scrubbing.current = false; }}
         onPointerUp={endScrub}
         onPointerCancel={() => { scrubbing.current = false; touchTap.current = null; }}>
-        <div className="absolute inset-x-0 top-0 h-5 border-b border-line">
+        <div className={`absolute inset-x-0 top-0 h-5 border-b border-line ${rangeEdit ? "overflow-hidden" : ""}`}>
           {frameTicks.map((tick) => <div key={`f${tick}`} className="absolute bottom-0 h-1 w-px bg-line-2" style={{ left: `${tick * scale}px` }} />)}
           {ticks.map((tick) => <div key={tick} className="absolute top-0 bottom-0 border-l border-line-2 pl-1 font-mono text-[10px] leading-5 text-fg-3 tabular-nums" style={{ left: `${tick * scale}px` }}>{formatCueTime(tick)}</div>)}
         </div>
-        <div className="absolute inset-x-0 top-[26px] h-9 max-md:top-[23px] max-md:h-7">
+        {!rangeEdit && <div className="absolute inset-x-0 top-[26px] h-9 max-md:top-[23px] max-md:h-7">
           {cues.map((cue, index) => {
             if (cue.end < from || cue.start > to) return null;
             const start = drag?.index === index && drag.edge === "start" ? drag.value : cue.start;
@@ -190,7 +191,31 @@ export function TranslateTimeline({ duration, currentTime, fps, cues, activeInde
               </>}
             </div>;
           })}
-        </div>
+        </div>}
+        {rangeEdit && cues[0] && (() => {
+          const cue = cues[0];
+          const start = drag?.edge === "start" ? drag.value : cue.start;
+          const end = drag?.edge === "end" ? drag.value : cue.end;
+          const width = Math.max(2, (end - start) * scale);
+          const handle = (edge: Drag["edge"]) => <div
+            className={`group pointer-events-auto absolute inset-y-0 z-30 w-3 touch-none ${editable ? "cursor-ew-resize" : ""} ${edge === "start" ? "-left-1.5" : "-right-1.5"}`}
+            onPointerDown={editable ? (event) => startEdge(event, 0, edge) : undefined} onPointerMove={moveEdge} onPointerUp={() => void endEdge()}>
+            <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-accent" />
+            <div className="absolute top-1/2 left-1/2 h-7 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded bg-accent shadow group-hover:h-9" />
+          </div>;
+          return <div className="pointer-events-none absolute inset-x-0 top-5 bottom-0">
+            <div className="absolute inset-y-0 left-0 bg-sunken/80" style={{ width: `${start * scale}px` }} />
+            <div className="absolute inset-y-0 right-0 bg-sunken/80" style={{ left: `${end * scale}px` }} />
+            <div className="absolute inset-y-0 border-y-2 border-accent bg-accent/30" style={{ left: `${start * scale}px`, width: `${width}px` }}>
+              {handle("start")}
+              {handle("end")}
+              {width >= 170 && <>
+                <span className="absolute top-1 left-3 rounded bg-panel/80 px-1 font-mono text-[10px] tabular-nums text-fg-2">{formatCueTime(start)}</span>
+                <span className="absolute top-1 right-3 rounded bg-panel/80 px-1 font-mono text-[10px] tabular-nums text-fg-2">{formatCueTime(end)}</span>
+              </>}
+            </div>
+          </div>;
+        })()}
         <div className="absolute top-0 bottom-0 z-20 w-3 -translate-x-1/2 cursor-ew-resize touch-none" style={{ left: `${Math.min(currentTime, duration) * scale}px` }}
           onPointerDown={(event) => {
             event.stopPropagation();

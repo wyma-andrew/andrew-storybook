@@ -134,6 +134,22 @@ export function splitterObjectKey(projectId: string, fileName: string) {
   return `${splitterPartsPrefix(projectId)}${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
 }
 
+export function cutterProjectPrefix(projectId: string) {
+  return `video-cutter/${projectId}/`;
+}
+
+export function cutterSourceKey(projectId: string, fileName: string) {
+  return `${cutterProjectPrefix(projectId)}source/${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
+}
+
+export function cutterOutputPrefix(projectId: string) {
+  return `${cutterProjectPrefix(projectId)}output/`;
+}
+
+export function cutterOutputKey(projectId: string, fileName: string) {
+  return `${cutterOutputPrefix(projectId)}${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
+}
+
 export function movieRecapAssetPrefix(projectId: string, kind: "source" | "narration" | "render" | "subtitle" | "analysis") {
   return `${movieRecapProjectPrefix(projectId)}${kind}/`;
 }
@@ -176,6 +192,12 @@ export function recapV2NarrationKey(projectId: string, hash: string) {
 
 export function recapV2NarrationTimingKey(projectId: string, hash: string) {
   return `${recapV2AssetPrefix(projectId, "narration")}${hash}.beats.json`;
+}
+
+// Fixed rather than random like the keys below: each Auto read overwrites the
+// last, and the planner reads it back without a column pointing at it.
+export function recapV2SceneCutsKey(projectId: string) {
+  return `${recapV2AssetPrefix(projectId, "analysis")}scene-cuts.json`;
 }
 
 export function recapV2ObjectKey(projectId: string, kind: "source" | "logo" | "render" | "subtitle" | "analysis", fileName: string) {
@@ -388,7 +410,7 @@ const DOWNLOAD_ATTEMPTS = 3;
 export async function downloadObjectToFile(
   objectKey: string,
   destPath: string,
-  { signal, onProgress }: { signal?: AbortSignal; onProgress?: (doneBytes: number, totalBytes: number) => void } = {}
+  { signal, onProgress, workers = DOWNLOAD_WORKERS }: { signal?: AbortSignal; onProgress?: (doneBytes: number, totalBytes: number) => void; workers?: number } = {}
 ) {
   const head = await r2().send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: objectKey }), { abortSignal: signal });
   const total = head.ContentLength ?? 0;
@@ -426,7 +448,7 @@ export async function downloadObjectToFile(
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(DOWNLOAD_WORKERS, starts.length || 1) }, worker));
+    await Promise.all(Array.from({ length: Math.min(workers, starts.length || 1) }, worker));
     report();
   } finally {
     await file.close();

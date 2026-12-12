@@ -11,7 +11,7 @@ import { Button, LoadingButton } from "@/components/ui/Button";
 import { LogoTemplateDialogContent } from "@/components/recap-v2/LogoTemplateDialog";
 import { Field } from "@/components/ui/Field";
 import { Body, Crumb, TopBar, Wrap } from "@/components/ui/Layout";
-import type { RecapV2Episode, RecapV2Project, RecapV2ProjectPatch, RecapV2SpeechLanguage } from "@/lib/api/types";
+import type { RecapV2Episode, RecapV2Project, RecapV2ProjectPatch, RecapV2SpeechLanguage, RecapV2VisionProvider } from "@/lib/api/types";
 import {
   RECAP_V2_ASPECT_RATIOS,
   RECAP_V2_ZOOM,
@@ -443,10 +443,10 @@ function RecapV2Editor({ initialProject }: { initialProject: RecapV2Project | nu
     setProject(result.data);
   }
 
-  async function readSourceTranscript(dialogueOnly: boolean, language: RecapV2SpeechLanguage) {
+  async function readSourceTranscript(dialogueOnly: boolean, language: RecapV2SpeechLanguage, visionProvider: RecapV2VisionProvider) {
     if (!project) return;
     merge({ transcriptStatus: "running", transcriptStoryOnly: false, transcriptDialogueOnly: dialogueOnly, transcriptError: null, transcriptStage: null, transcriptProgressCurrent: null, transcriptProgressTotal: null });
-    const result = await readTranscript({ params: { id: project.id }, body: { dialogueOnly, language } });
+    const result = await readTranscript({ params: { id: project.id }, body: { dialogueOnly, language, visionProvider } });
     if (result.error || !result.data) {
       toast.error(result.error?.error ?? "Could not read the source.");
       const refreshed = await pollProject({ params: { id: project.id }, force: true });
@@ -540,6 +540,26 @@ function RecapV2Editor({ initialProject }: { initialProject: RecapV2Project | nu
           }
           await reloadEpisodes();
           void setEpisodeParam(result.data.id);
+          return true;
+        }}
+      />,
+    });
+  }
+
+  function openRenameProject() {
+    if (!project) return;
+    Dialog.show({
+      className: "max-w-lg",
+      content: ({ dismiss }) => <RenameProjectDialogContent
+        initialName={project.name}
+        dismiss={dismiss}
+        onSubmit={async (name) => {
+          const result = await updateProject({ params: { id: project.id }, body: { name } });
+          if (result.error || !result.data) {
+            toast.error(result.error?.error ?? "Could not rename the project.");
+            return false;
+          }
+          merge({ name: result.data.name });
           return true;
         }}
       />,
@@ -1087,7 +1107,7 @@ function RecapV2Editor({ initialProject }: { initialProject: RecapV2Project | nu
 
   return (
     <>
-      <TopBar><Crumb><Link href="/recap-v2" className="shrink-0 whitespace-nowrap">Recap V1</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span></Crumb></TopBar>
+      <TopBar><Crumb><Link href="/recap-v2" className="shrink-0 whitespace-nowrap">Recap V1</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span>{project && <button type="button" aria-label="Rename project" title="Rename project" className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-fg-3 hover:bg-chip hover:text-fg" onClick={openRenameProject}><Pencil size={13} /></button>}</Crumb></TopBar>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-line py-4">
           <Wrap wide>
@@ -1116,7 +1136,7 @@ function RecapV2Editor({ initialProject }: { initialProject: RecapV2Project | nu
               <RecapV2Transcript
                 project={project}
                 onChange={merge}
-                onReadSource={(dialogueOnly, language) => void readSourceTranscript(dialogueOnly, language)}
+                onReadSource={(dialogueOnly, language, visionProvider) => void readSourceTranscript(dialogueOnly, language, visionProvider)}
                 onCancelRead={() => void cancelTranscriptRead()}
                 cancellingRead={cancellingTranscript}
                 saved={transcriptSaved}
@@ -1584,4 +1604,34 @@ function Review({
     <RecapV2RenderHistory projectId={project.id} />
 
   </div>;
+}
+
+function RenameProjectDialogContent({ initialName, dismiss, onSubmit }: {
+  initialName: string;
+  dismiss: () => void;
+  onSubmit: (name: string) => Promise<boolean>;
+}) {
+  const [name, setName] = useState(initialName);
+  const [submitting, setSubmitting] = useState(false);
+  const trimmed = name.trim();
+
+  async function submit() {
+    setSubmitting(true);
+    try {
+      if (await onSubmit(trimmed)) dismiss();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-base font-semibold">Rename project</h3>
+      <Input autoFocus value={name} maxLength={200} placeholder="Project name" onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && trimmed) void submit(); }} />
+      <div className="flex justify-end gap-2">
+        <Button onClick={dismiss}>Cancel</Button>
+        <LoadingButton variant="primary" loading={submitting} disabled={!trimmed || trimmed === initialName} onClick={() => void submit()}>Save</LoadingButton>
+      </div>
+    </div>
+  );
 }

@@ -1,5 +1,6 @@
 import {
   RECAP_V2_MAX_PLAYBACK_SPEED,
+  RECAP_V2_MIN_PLAYBACK_SPEED,
   RECAP_V2_PLAYBACK_SPEED,
   RECAP_V2_TINY_FREEZE_S,
   RECAP_V2_RIBBON_DRIFT_CAP_S,
@@ -315,6 +316,7 @@ export function layoutBlockRibbon({
 import type { RecapV2NarrationSegment } from "./api/types";
 import { RECAP_V2_TARGET_FPS } from "./constants/recap-v2";
 import { retainedRecapV2Timeline, type RecapV2TimelineClip } from "./recap-v2-shots";
+import { selectSceneAwareClips } from "./recap-v2-clip-plan";
 import { estimateSpokenSeconds } from "./recap-v2-speech";
 
 export type RecapV2ScenePlanGroup = {
@@ -330,6 +332,12 @@ export type RecapV2ScenePlanGroup = {
   freezeS: number;
   videoSpeed: number;
   clips: RecapV2TimelineClip[];
+  text: string;
+  selectedSourceS: number;
+  baselineFootageS: number;
+  coverageRatio: number;
+  remainingMismatchS: number;
+  warning: "hint" | "warning" | null;
 };
 
 export type RecapV2SceneTimingPlan = {
@@ -339,16 +347,18 @@ export type RecapV2SceneTimingPlan = {
   groups: RecapV2ScenePlanGroup[];
 };
 
-type SceneGroup = Omit<RecapV2ScenePlanGroup, "index" | "footageS" | "trimS" | "freezeS" | "videoSpeed">;
+type SceneGroup = Omit<RecapV2ScenePlanGroup, "index" | "footageS" | "trimS" | "freezeS" | "videoSpeed" | "selectedSourceS" | "baselineFootageS" | "coverageRatio" | "remainingMismatchS" | "warning">;
 
 export function buildRecapV2SceneTimingPlan({
   narration,
   videoSpeed = RECAP_V2_PLAYBACK_SPEED,
   targetFps = RECAP_V2_TARGET_FPS,
+  cuts = null,
 }: {
   narration: RecapV2NarrationSegment[];
   videoSpeed?: number;
   targetFps?: number;
+  cuts?: number[] | null;
 }): RecapV2SceneTimingPlan {
   const groups: SceneGroup[] = narration.map((segment, beatIndex) => {
     const sourceStartS = segment.blockStartS ?? segment.shots[0]?.sourceStartS ?? 0;
@@ -359,11 +369,17 @@ export function buildRecapV2SceneTimingPlan({
       sourceStartS,
       sourceEndS,
       narrationS: segment.audioS ?? estimateSpokenSeconds(segment.text),
+      text: segment.text,
       targetS: 0,
-      clips: retainedRecapV2Timeline(
+      clips: !cuts?.length ? retainedRecapV2Timeline(
         [{ sourceStartS, sourceEndS }],
         videoSpeed
-      ),
+      ) : selectSceneAwareClips({
+        blockStartS: sourceStartS,
+        blockEndS: sourceEndS,
+        cuts,
+        neededSourceS: ((segment.audioS ?? estimateSpokenSeconds(segment.text)) + 1 / targetFps) * videoSpeed,
+      }).map((clip) => ({ ...clip, slotS: (clip.sourceEndS - clip.sourceStartS) / videoSpeed, padS: 0, additional: false })),
     };
   });
 
@@ -378,24 +394,28 @@ export function buildRecapV2SceneTimingPlan({
     const requiredSpeed = sourceS > 0 ? sourceS / group.targetS : 0;
     const selectedSpeed =
       gapS > 1e-9 && sourceS > 0
-        ? sourceS / (group.targetS + 1 / targetFps)
+        ? Math.max(RECAP_V2_MIN_PLAYBACK_SPEED, sourceS / (group.targetS + 1 / targetFps))
         : -gapS > RECAP_V2_TINY_FREEZE_S
           ? Math.min(requiredSpeed, RECAP_V2_MAX_PLAYBACK_SPEED)
           : videoSpeed;
     if (selectedSpeed !== videoSpeed) {
-      group.clips = retainedRecapV2Timeline(
-        [{ sourceStartS: group.sourceStartS, sourceEndS: group.sourceEndS }],
-        selectedSpeed
-      );
+      group.clips = group.clips.map((clip) => ({ ...clip, slotS: (clip.sourceEndS - clip.sourceStartS) / selectedSpeed }));
     }
     const footageS = group.clips.reduce((total, clip) => total + clip.slotS, 0);
+    const freezeS = Math.max(0, group.targetS - footageS);
+    const warning = freezeS > group.narrationS * 0.2 ? "warning" : selectedSpeed < 0.6 || freezeS > 1e-9 ? "hint" : null;
     return {
       ...group,
       index,
       footageS,
       trimS: Math.max(0, footageS - group.targetS),
-      freezeS: Math.max(0, group.targetS - footageS),
+      freezeS,
       videoSpeed: selectedSpeed,
+      selectedSourceS: sourceS,
+      baselineFootageS: sourceS / videoSpeed,
+      coverageRatio: group.narrationS > 0 ? sourceS / videoSpeed / group.narrationS : 0,
+      remainingMismatchS: sourceS > 0 ? 0 : group.targetS,
+      warning,
     } satisfies RecapV2ScenePlanGroup;
   });
 

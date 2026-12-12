@@ -353,6 +353,7 @@ export type RecapV2TimelineClip = SourceWindow & {
   slotS: number;
   padS: number;
   additional: boolean;
+  afterSkip?: boolean;
 };
 
 export type RecapV2BeatTimeline = {

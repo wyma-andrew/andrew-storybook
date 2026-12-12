@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mapRecapV2Project } from "@/lib/api/map";
-import { runRecapV2Transcript } from "@/lib/recap-v2-transcript";
+import { resolveVisionProvider, runRecapV2Transcript } from "@/lib/recap-v2-transcript";
 import { supabaseRoute } from "@/lib/supabase/route";
 
 export const runtime = "nodejs";
@@ -14,6 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const storyOnly = body?.storyOnly === true;
   const dialogueOnly = !storyOnly && body?.dialogueOnly === true;
   const language = body?.language === "other" ? "other" : "chinese";
+  const visionProvider = resolveVisionProvider(body?.visionProvider);
   const db = await supabaseRoute();
   const { data: row, error } = await db.from("recap_v2_projects").select("*").eq("id", id).single();
   if (error) return NextResponse.json({ error: error.message }, { status: 404 });
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Synchronous, like the render: it writes its own status onto the row, which
   // is what the browser polls while the request stays open.
-  await runRecapV2Transcript(db, project, { storyOnly, dialogueOnly, language });
+  await runRecapV2Transcript(db, project, { storyOnly, dialogueOnly, language, visionProvider });
 
   const { data, error: refetchError } = await db.from("recap_v2_projects").select("*").eq("id", id).single();
   if (refetchError) return NextResponse.json({ error: refetchError.message }, { status: 500 });

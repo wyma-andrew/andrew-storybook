@@ -22,7 +22,16 @@ export function VideoPlayer({ ref, containerClassName = "block", className, ...v
     if (!root) return;
     if (!hiddenControls) {
       hiddenControls = new CSSStyleSheet();
-      hiddenControls.replaceSync("media-pip-button, media-airplay-button, media-cast-button, media-captions-button { display: none !important; }");
+      hiddenControls.replaceSync(`
+        media-pip-button, media-airplay-button, media-cast-button, media-captions-button { display: none !important; }
+        media-controller[mediaisfullscreen] slot[name="media"]::slotted(video) {
+          width: 100% !important;
+          height: 100% !important;
+          max-width: none !important;
+          max-height: none !important;
+          object-fit: contain;
+        }
+      `);
     }
     if (!root.adoptedStyleSheets.includes(hiddenControls)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, hiddenControls];
   }, []);

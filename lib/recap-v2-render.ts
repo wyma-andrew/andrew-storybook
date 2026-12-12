@@ -15,12 +15,13 @@ import { buildShotFilter, holdMotionFilter, shotFilterContext } from "./recap-v2
 import { detectContentCrop } from "./recap-v2-crop";
 import { downloadRecapV2Source } from "./recap-v2-source-download";
 import {
-  planRecapV2BeatTimeline,
   resolveRecapV2TimelineRates,
   type RecapV2TimelineClip,
   type SourceWindow,
 } from "./recap-v2-shots";
 import { buildRecapV2SceneTimingPlan } from "./recap-v2-scene-plan";
+import { loadRecapV2Cuts } from "./recap-v2-scene-cuts";
+import { sameRecapV2Shot } from "./recap-v2-clip-plan";
 import { renderSnapshot, writeRecapV2Script, type RecapColumnSnapshot } from "./recap-v2-episode";
 import { resolveMovieRecapVoice } from "./tts/voices";
 import {
@@ -790,6 +791,7 @@ export async function runRecapV2Render(
     let cursor = 0;
     let encodedFrameBudget = 0;
     let plannedVideoDurationS: number | null = null;
+    const cuts = await loadRecapV2Cuts(project);
 
     const sceneForBeat = new Map<number, {
       firstIndex: number;
@@ -807,9 +809,11 @@ export async function runRecapV2Render(
         })),
         videoSpeed,
         targetFps: RECAP_V2_TARGET_FPS,
+        cuts,
       });
       plannedVideoDurationS = scenePlan.finalS;
       for (const group of scenePlan.groups) {
+        if (group.warning) console.warn(`[RecapV2Render] project=${project.id} beat=${group.firstBeatIndex + 1} ${group.warning}: speed=${group.videoSpeed.toFixed(2)}x hold=${group.freezeS.toFixed(2)}s coverage=${(group.coverageRatio * 100).toFixed(0)}%`);
         const renderGroup = {
           firstIndex: group.firstBeatIndex,
           startS: group.sourceStartS,
@@ -834,33 +838,21 @@ export async function runRecapV2Render(
       const adjustedTargetS = mock
         ? targetS * (RECAP_V2_NARRATION_PLAYBACK_RATE / narrationRate)
         : targetS;
-      const shots = mock
-        ? planRecapV2BeatTimeline({
-            shots: segment.shots,
-            spares: [],
-            targetS: adjustedTargetS,
-            playbackSpeed: videoSpeed,
-          }).clips
-        : firstSceneBeat ? scene?.clips ?? [] : [];
+      const mockPlan = mock ? buildRecapV2SceneTimingPlan({
+        narration: [{ ...segment, audioS: adjustedTargetS }],
+        videoSpeed,
+        cuts,
+      }).groups[0] : null;
+      const shots = mock ? mockPlan!.clips : firstSceneBeat ? scene?.clips ?? [] : [];
       if (mock && !shots.length) throw new Error(`Narration beat ${i + 1} has no footage to render.`);
       let slots = shots.map((shot) => shot.slotS);
 
-      if (mock) {
-        let quantized = 0;
-        let elapsed = 0;
-        slots = slots.map((value) => {
-          elapsed += value;
-          const boundary = Math.round(elapsed * RECAP_V2_TARGET_FPS) / RECAP_V2_TARGET_FPS;
-          const slot = boundary - quantized;
-          quantized = boundary;
-          return slot;
-        });
-      }
-      if (!mock && scene && shots.length) {
+      const timingGroup = mockPlan ?? scene;
+      if (timingGroup && shots.length) {
         const naturalS = slots.reduce((total, value) => total + value, 0);
-        if (scene.targetS > naturalS) slots[slots.length - 1] += scene.targetS - naturalS;
+        if (timingGroup.targetS > naturalS) slots[slots.length - 1] += timingGroup.targetS - naturalS;
         else {
-          let remaining = scene.targetS;
+          let remaining = timingGroup.targetS;
           slots = slots.map((value) => {
             const slot = Math.max(0, Math.min(value, remaining));
             remaining -= slot;
@@ -868,7 +860,7 @@ export async function runRecapV2Render(
           });
         }
         // The last shot takes the rounding remainder so this scene cannot drift past its narration boundary.
-        const sceneFrames = Math.round(scene.targetS * RECAP_V2_TARGET_FPS);
+        const sceneFrames = Math.round(timingGroup.targetS * RECAP_V2_TARGET_FPS);
         let elapsedS = 0;
         let allocatedFrames = 0;
         slots = slots.map((value, index) => {
@@ -882,7 +874,7 @@ export async function runRecapV2Render(
         });
       }
       const shotCount = shots.length;
-      const beatVideoSpeed = mock ? videoSpeed : scene?.videoSpeed ?? videoSpeed;
+      const beatVideoSpeed = mockPlan?.videoSpeed ?? scene?.videoSpeed ?? videoSpeed;
       const beatS = mock ? slots.reduce((total, value) => total + value, 0) : (firstSceneBeat ? targetS : narrationTimings[i]?.durationS ?? estimatedS);
       const heldS = shots.reduce(
         (total, shot, index) => total + Math.max(0, slots[index] - sourceLengthOf(shot) / beatVideoSpeed),
@@ -901,7 +893,7 @@ export async function runRecapV2Render(
 
       for (const [shotIndex, shot] of shots.entries()) {
         const slotS = slots[shotIndex];
-        if (!(slotS > 1 / RECAP_V2_TARGET_FPS)) break;
+        if (!(slotS > 0)) continue;
         const sourceDurationS = sourceLengthOf(shot);
         const ratio = slotS / sourceDurationS;
 
@@ -948,12 +940,15 @@ export async function runRecapV2Render(
         // Input-side seeking makes `-t` a DURATION from the seek point, where
         // output-side `-to` was an absolute timestamp — so the branches above hand
         // over how much source to read, not where to stop.
-        const fade = crossfadeFromPreviousClip({
+        const fadeAllowed = !cuts?.length || (shotIndex === 0
+          ? lastSourceEndS !== null && sameRecapV2Shot(cuts, lastSourceEndS, shot.sourceStartS)
+          : shot.afterSkip === true);
+        const fade = fadeAllowed ? crossfadeFromPreviousClip({
           previousEndS: lastSourceEndS,
           previousSpeed: lastSpeed,
           nextStartS: shot.sourceStartS,
           slotFrames,
-        });
+        }) : null;
         const shotInput = ["-ss", shot.sourceStartS.toFixed(3), "-t", usedS.toFixed(3), "-i", sourceForClips];
         const graph = fade
           ? ["-ss", fade.tailStartS.toFixed(3), "-t", fade.tailSourceS.toFixed(3), "-i", sourceForClips, ...shotInput,

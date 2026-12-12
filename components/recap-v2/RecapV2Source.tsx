@@ -1,10 +1,10 @@
 "use client";
 
 import { VideoPlayer } from "@/components/ui/VideoPlayer";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Film, Loader2, MoreHorizontal, RefreshCw, Trash2, Upload } from "lucide-react";
-import { ConfirmDialog, Menu, MenuItem, MenuTrigger, toast, useFilePicker } from "@geckoui/geckoui";
+import { CheckCircle2, Download, Film, Loader2, Trash2, Upload } from "lucide-react";
+import { ConfirmDialog, toast, useFilePicker } from "@geckoui/geckoui";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import type { RecapV2Project } from "@/lib/api/types";
 import { formatBytes, formatDuration, recapV2PartCount, recapV2PartSize } from "@/lib/recap-v2";
@@ -23,10 +23,6 @@ class PartStallError extends Error {
     super(sentBytes >= partBytes ? "R2 received the part but never answered." : "Part upload stopped sending.");
   }
 }
-
-// Beyond this, a "same video" replacement is probably a different cut, and the
-// kept beat timestamps would point at the wrong footage.
-const SAME_VIDEO_DURATION_TOLERANCE_S = 2;
 
 function uploadLog(event: string, details?: Record<string, unknown>) {
   console.info(UPLOAD_LOG, event, details ?? {});
@@ -165,36 +161,6 @@ export function RecapV2Source({
   const [uploading, setUploading] = useState(false);
   const [percent, setPercent] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [settingCover, setSettingCover] = useState(false);
-  const sourceVideoRef = useRef<HTMLVideoElement>(null);
-
-  async function setCover() {
-    if (!project?.sourceUrl || project.sourceUploadStatus !== "ready") return;
-    setSettingCover(true);
-    try {
-      const remote = !previewUrl;
-      const sourceUrl = remote ? new URL(project.sourceUrl) : null;
-      sourceUrl?.searchParams.set("cover", crypto.randomUUID());
-      const imageBase64 = await captureVideoFrame(
-        sourceUrl?.toString() ?? previewUrl!,
-        sourceVideoRef.current?.currentTime ?? 0,
-        remote,
-      );
-      if (!imageBase64) throw new Error("Could not capture the video frame at the current playhead.");
-      const result = await saveCover({
-        params: { id: project.id },
-        body: { sourceObjectKey: project.sourceObjectKey, imageBase64 },
-        invalidate: ["recap-v2-projects", `recap-v2-projects/${project.id}`],
-      });
-      if (result.error || !result.data) throw new Error(result.error?.error ?? "Could not save cover image.");
-      onProject(result.data, previewUrl ?? undefined);
-      toast.success("Cover set.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not set cover.");
-    } finally {
-      setSettingCover(false);
-    }
-  }
 
   async function begin(file: File, replacing: "same" | null = null) {
     uploadLog("file-selected", {
@@ -421,41 +387,6 @@ export function RecapV2Source({
     });
   }
 
-  function confirmReplace() {
-    if (!project) return;
-    ConfirmDialog.show({
-      title: "Replace with a better-quality copy?",
-      content: "Use this for the same video in better quality. Your transcript, narrative script, narration, and Customize Video settings stay. Render outputs and render history are cleared, and the letterbox crop is measured again at the next render.",
-      confirmButtonLabel: "Choose replacement",
-      cancelButtonLabel: "Cancel",
-      onConfirm: ({ dismiss }) => {
-        dismiss();
-        void openReplacementPicker({ multiple: false });
-      },
-    });
-  }
-
-  async function replaceWith(file: File) {
-    if (!project) return;
-    const metadata = await readVideo(file).catch(() => null);
-    if (metadata) URL.revokeObjectURL(metadata.url);
-    const driftS = metadata ? Math.abs(metadata.duration - project.sourceDurationSeconds) : 0;
-    if (driftS <= SAME_VIDEO_DURATION_TOLERANCE_S) {
-      void begin(file, "same");
-      return;
-    }
-    ConfirmDialog.show({
-      title: "Durations do not match",
-      content: `The new file is ${formatDuration(metadata!.duration)} and the current one is ${formatDuration(project.sourceDurationSeconds)}. The existing narration timings will be kept, so continue only if this is the same cut.`,
-      confirmButtonLabel: "Keep script anyway",
-      cancelButtonLabel: "Cancel",
-      onConfirm: ({ dismiss }) => {
-        dismiss();
-        void begin(file, "same");
-      },
-    });
-  }
-
   const { dropzoneRef, dragging, openFilePicker } = useFilePicker<HTMLDivElement>({
     accept: "video/*",
     onChange: (_files, newFiles) => {
@@ -463,13 +394,22 @@ export function RecapV2Source({
       if (file) void begin(file);
     },
   });
-  const { openFilePicker: openReplacementPicker } = useFilePicker<HTMLDivElement>({
-    accept: "video/*",
-    onChange: (_files, newFiles) => {
-      const file = newFiles[0];
-      if (file) void replaceWith(file);
-    },
-  });
+  const [downloading, setDownloading] = useState(false);
+
+  async function downloadSource() {
+    if (!project) return;
+    setDownloading(true);
+    try {
+      const result = await apiClient("recap-v2-projects/:id/source/download").GET({ params: { id: project.id } });
+      if (result.data) window.location.assign(result.data.url);
+      else toast.error(result.error?.error ?? "Could not download the video.");
+    } catch {
+      toast.error("Could not download the video.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   const ready = project?.sourceUploadStatus === "ready";
   const source = ready ? previewUrl ?? project?.sourceUrl ?? null : null;
   const details = useMemo(() => project ? [
@@ -484,15 +424,20 @@ export function RecapV2Source({
         <div className="grid h-10 w-10 place-items-center rounded-lg border border-line bg-panel-2 text-fg-2"><Film size={19} /></div>
         <div className="min-w-0 flex-1"><h2 className="text-lg font-semibold">Add Source</h2><p className="text-sm text-fg-2">Upload the movie you want to recap.</p></div>
         {ready && (
-          <LoadingButton className="ml-auto shrink-0" loading={settingCover} loadingText="Setting cover..." disabled={uploading} onClick={() => void setCover()}>
-            Set cover
+          <LoadingButton className="ml-auto shrink-0" loading={downloading} loadingText="Preparing..." disabled={uploading || downloading} onClick={() => void downloadSource()}>
+            <Download size={15} /> Download
           </LoadingButton>
+        )}
+        {project && (
+          <Button variant="danger" className="shrink-0" disabled={uploading || deleting} onClick={confirmDelete}>
+            {deleting ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />} Delete
+          </Button>
         )}
       </div>
 
       {source ? (
         <div className="overflow-hidden rounded-xl border border-line bg-sunken">
-          <VideoPlayer ref={sourceVideoRef} className="max-h-[520px] w-full bg-sunken" src={source} />
+          <VideoPlayer className="max-h-[520px] w-full bg-sunken" src={source} />
         </div>
       ) : project ? (
         <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-line bg-sunken p-8 text-center">
@@ -515,27 +460,7 @@ export function RecapV2Source({
       {project && (
         <div className="rounded-xl border border-line bg-panel-2 p-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {details.map(([label, value], index) => <div key={label} className={`min-w-0 ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`} title={label === "Filename" ? value : undefined}><div className="text-[11px] uppercase tracking-wide text-fg-3">{label}</div><div className="mt-1 truncate text-sm text-fg">{value}</div></div>)}
-          </div>
-          <div className="mt-4 flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-fg-3">Replace the source and keep your settings, or delete the entire project.</p>
-            <div className="flex shrink-0 items-center justify-end gap-2">
-              <Button className="whitespace-nowrap" disabled={uploading || deleting} onClick={confirmReplace}>
-                <RefreshCw size={15} /> Replace video
-              </Button>
-              <Menu menuClassName="min-w-[180px] p-0" placement="bottom-end">
-                <MenuTrigger>
-                  {({ toggleMenu }) => (
-                    <Button className="!w-9 !px-0" aria-label="More actions" disabled={uploading || deleting} onClick={toggleMenu}>
-                      {deleting ? <Loader2 size={15} className="animate-spin" /> : <MoreHorizontal size={16} />}
-                    </Button>
-                  )}
-                </MenuTrigger>
-                <MenuItem onClick={confirmDelete}>
-                  <span className="flex items-center gap-2 text-danger"><Trash2 size={14} /> Delete project</span>
-                </MenuItem>
-              </Menu>
-            </div>
+            {details.map(([label, value], index) => <div key={label} className={`min-w-0 ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`} title={label === "Filename" ? value : undefined}><div className="text-[11px] uppercase tracking-wide text-fg-3">{label}</div><div className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-fg"><span className="truncate">{value}</span>{label === "Filename" && ready && !uploading && <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Video is ready" />}</div></div>)}
           </div>
         </div>
       )}
@@ -546,7 +471,6 @@ export function RecapV2Source({
           <div className="h-2 overflow-hidden rounded-full bg-chip"><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${percent}%` }} /></div>
         </div>
       )}
-      {ready && !uploading && <div className="flex items-center gap-2 text-sm font-medium text-ok"><CheckCircle2 size={17} /> Video is ready</div>}
       {project && !ready && !uploading && (
         <div className="flex items-center gap-3 rounded-lg border border-line bg-panel-2 p-3">
           <p className="flex-1 text-sm text-fg-2">Reselect the same local file to continue this upload.</p>

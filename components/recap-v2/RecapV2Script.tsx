@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, AudioLines, ChevronDown, ChevronRight, Copy, FileText, Loader2, MoreHorizontal, Pause, Play, RefreshCw, Square, Trash2, Undo2, X } from "lucide-react";
-import { ConfirmDialog, Menu, MenuItem, MenuTrigger, Textarea, toast } from "@geckoui/geckoui";
+import { AlertTriangle, AudioLines, Clock, Copy, FileText, Gauge, Loader2, MoreHorizontal, Pause, Play, RefreshCw, Square, Trash2, Undo2, X } from "lucide-react";
+import { ConfirmDialog, Dialog, Menu, MenuItem, MenuTrigger, Textarea, toast } from "@geckoui/geckoui";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import type { RecapV2Project } from "@/lib/api/types";
 import type { RecapV2SceneTimingPlan } from "@/lib/recap-v2-scene-plan";
@@ -11,6 +11,67 @@ import { formatDuration } from "@/lib/recap-v2";
 import { apiClient } from "@/lib/spoosh";
 import { audioUrlFromBase64 } from "@/lib/tts/audio-url";
 import { resolveMovieRecapVoice } from "@/lib/tts/voices";
+
+function showTimingDetails({
+  narrationS,
+  unmeasured,
+  ready,
+  plan,
+  measured,
+}: {
+  narrationS: number;
+  unmeasured: number;
+  ready: boolean;
+  plan: RecapV2SceneTimingPlan | null;
+  measured: boolean;
+}) {
+  Dialog.show({
+    className: "!max-w-2xl",
+    content: ({ dismiss }) => (
+      <div className="space-y-4 text-sm">
+        <div>
+          <h2 className="text-base font-semibold">Timing details</h2>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-2 tabular-nums">
+            <span>
+              <span className="font-medium text-fg">{formatHms(narrationS)}</span> of narration{unmeasured > 0 ? " so far" : ""}
+            </span>
+            {ready ? <span className="font-medium text-ok">Narration timeline ready</span> : <span className="text-fg-3">Some beats need Re Build</span>}
+          </div>
+        </div>
+        {plan ? (
+          <div className="rounded-lg border border-line bg-panel-2 p-3 text-xs">
+            <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-fg-2 tabular-nums">
+              <span className="font-medium text-fg">Scene timing plan</span>
+              <span>{plan.groups.length} scene groups</span>
+              <span>Narration {plan.narrationS.toFixed(2)}s</span>
+              <span>Final {plan.finalS.toFixed(2)}s</span>
+              <span>Video {plan.videoSpeed.toFixed(2)}x</span>
+              <span className={measured ? "text-ok" : "text-fg-3"}>{measured ? "Measured narration" : "Estimated narration"}</span>
+            </div>
+            <div className="max-h-96 space-y-1.5 overflow-y-auto">
+              {plan.groups.map((group) => (
+                <div key={group.index} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-fg-2">
+                  <span className="font-medium text-fg">Scene {group.index + 1}</span>
+                  <span>
+                    Beat {group.beatIndices.map((index) => index + 1).join(", ")} · source {formatDuration(group.sourceStartS)}–{formatDuration(group.sourceEndS)}
+                  </span>
+                  <span className="tabular-nums">
+                    {group.videoSpeed.toFixed(2)}x · {group.freezeS > 0.01 ? `freeze ${group.freezeS.toFixed(2)}s` : `trim ${group.trimS.toFixed(2)}s`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-fg-3">The scene timing plan is still loading.</p>
+        )}
+        <div className="flex justify-end">
+          <Button onClick={dismiss}>Close</Button>
+        </div>
+      </div>
+    ),
+  });
+}
 
 function formatHms(seconds: number) {
   const total = Math.round(seconds);
@@ -142,7 +203,6 @@ export function RecapV2Script({
   const [previewingBeat, setPreviewingBeat] = useState<number | null>(null);
   const [scenePlan, setScenePlan] = useState<RecapV2SceneTimingPlan | null>(null);
   const [scenePlanMeasured, setScenePlanMeasured] = useState(true);
-  const [scenePlanOpen, setScenePlanOpen] = useState(false);
   const autoPlanKey = useRef<string | null>(null);
   const scriptSignature = script.map((beat) => `${beat.text}:${beat.audioS ?? ""}:${beat.audioStale ? "stale" : ""}`).join("\u0001");
   const previousScriptSignature = useRef(scriptSignature);
@@ -282,7 +342,6 @@ export function RecapV2Script({
         if (!result.error && result.data) {
           setScenePlan(result.data.plan);
           setScenePlanMeasured(result.data.measured);
-          setScenePlanOpen(false);
         }
       });
   }, [project.id, episodeId, script.length, scriptSignature]);
@@ -295,7 +354,17 @@ export function RecapV2Script({
           <div className="flex items-center gap-2">
             <FileText size={16} className="text-fg-3" />
             <span className="text-sm font-medium">Narration script</span>
-            {script.length > 0 && <span className="text-xs text-fg-3">{script.length} beats{builtVoiceName ? ` · ${builtVoiceName}` : ""}</span>}
+            {script.length > 0 && <span className="text-xs text-fg-3">{script.length} beats</span>}
+            {unmeasured < script.length && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent-dim px-2 py-0.5 text-xs font-medium tabular-nums text-accent"
+                title={unmeasured > 0 ? "Narration length so far; some beats are not spoken yet" : "Total narration length"}
+              >
+                <Clock size={12} />
+                {formatHms(totalAudioS)}
+                {unmeasured > 0 && <span className="font-normal opacity-70">so far</span>}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             {rebuildingAll ? (
@@ -326,6 +395,19 @@ export function RecapV2Script({
                     </Button>
                   )}
                 </MenuTrigger>
+                <MenuItem
+                  onClick={() =>
+                    showTimingDetails({
+                      narrationS: totalAudioS,
+                      unmeasured,
+                      ready: unmeasured === 0 && failedBeats.length === 0,
+                      plan: scenePlan,
+                      measured: scenePlanMeasured,
+                    })
+                  }
+                >
+                  <span className="flex items-center gap-2"><Gauge size={14} /> Timing details</span>
+                </MenuItem>
                 <MenuItem disabled={busy || savingBeats.size > 0} onClick={() => confirmRevoice(onRevoice, resolveMovieRecapVoice(project.voiceProfileId).name)}>
                   <span className="flex items-center gap-2"><AudioLines size={14} /> Re-voice with {resolveMovieRecapVoice(project.voiceProfileId).name}</span>
                 </MenuItem>
@@ -393,67 +475,14 @@ export function RecapV2Script({
           <p className="mb-4 text-sm text-danger">{project.scriptError}</p>
         )}
 
-        {scenePlan && (
-          <div className="mb-4 rounded-lg border border-line bg-panel px-3 py-3 text-xs">
-            <Button
-              variant="ghost"
-              className="!h-auto !w-full !justify-between !px-0 !py-0 text-left"
-              aria-expanded={scenePlanOpen}
-              aria-label={scenePlanOpen ? "Collapse scene timing plan" : "Expand scene timing plan"}
-              title={scenePlanOpen ? "Collapse scene timing plan" : "Expand scene timing plan"}
-              onClick={() => setScenePlanOpen((open) => !open)}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                {scenePlanOpen ? <ChevronDown className="shrink-0" size={14} /> : <ChevronRight className="shrink-0" size={14} />}
-                <span className="font-medium text-fg">Scene timing plan</span>
-                <span className="text-fg-3">{scenePlan.groups.length} scene groups</span>
-              </span>
-              <span className={scenePlanMeasured ? "text-ok" : "text-fg-3"}>
-                {scenePlanMeasured ? "Measured narration" : "Some beats need Re Build"}
-              </span>
-            </Button>
-            {scenePlanOpen && (
-              <>
-                <div className="mb-3 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-fg-2 tabular-nums">
-                  <span>Narration {scenePlan.narrationS.toFixed(2)}s</span>
-                  <span>Final {scenePlan.finalS.toFixed(2)}s</span>
-                  <span>Video {scenePlan.videoSpeed.toFixed(2)}x</span>
-                </div>
-                <div className="space-y-1.5">
-                  {scenePlan.groups.map((group) => (
-                    <div key={group.index} className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-fg-2">
-                      <span className="font-medium text-fg">Scene {group.index + 1}</span>
-                      <span>
-                        Beat {group.beatIndices.map((index) => index + 1).join(", ")} · source {formatDuration(group.sourceStartS)}–{formatDuration(group.sourceEndS)}
-                      </span>
-                      <span className="tabular-nums">
-                        {group.videoSpeed.toFixed(2)}x · {group.freezeS > 0.01 ? `freeze ${group.freezeS.toFixed(2)}s` : `trim ${group.trimS.toFixed(2)}s`}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {script.length > 0 && (
+        {script.length > 0 && (unmeasured > 0 || failedBeats.length > 0 || stale > 0 || dirty) && (
           <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2.5 text-xs">
-            <span className="tabular-nums text-fg-2">
-              {unmeasured < script.length && (
-                <>
-                  <span className="font-medium text-fg">{formatHms(totalAudioS)}</span> of narration
-                  {unmeasured > 0 && " so far"}
-                </>
-              )}
-            </span>
             {unmeasured > 0 && (
               <span className="flex items-center gap-1 font-medium text-fg-2 tabular-nums">
                 <AlertTriangle size={12} /> {unmeasured} beat
                 {unmeasured === 1 ? "" : "s"} never spoken — rebuild {unmeasured === 1 ? "it" : "them"}
               </span>
             )}
-            {unmeasured === 0 && failedBeats.length === 0 && <span className="font-medium text-ok">Narration timeline ready</span>}
             {failedBeats.length > 0 && <span className="font-medium text-danger">{failedBeats.length} silent</span>}
             {stale > 0 && <span className="text-fg-3">{stale} need rebuilding</span>}
             {dirty && (
@@ -474,6 +503,7 @@ export function RecapV2Script({
               const restorable = Boolean(beat.originalText) && texts[index] !== beat.originalText;
               const length = (texts[index] ?? "").trim().length;
               const tooLong = length > RECAP_V2_MAX_NARRATION_LINE_CHARS;
+              const timing = scenePlan?.groups.find((group) => group.firstBeatIndex === index);
               return (
                 <div
                   key={index}
@@ -510,6 +540,12 @@ export function RecapV2Script({
                     </Button>
                     {beat.audioStale && !changed && !beat.voiceError && <span className="text-fg-2">· audio needs rebuilding</span>}
                     {changed && !savingBeats.has(index) && <span className="text-fg-2">· edited, unsaved</span>}
+                    {timing?.warning && !changed && !beat.audioStale && (
+                      <span className={`inline-flex items-center gap-1 ${timing.warning === "warning" ? "text-warn" : "text-fg-3"}`} title="Consider shortening the narration line or choosing a different timestamp.">
+                        {timing.warning === "warning" && <AlertTriangle size={12} />}
+                        {timing.warning === "warning" ? "Warning" : "Hint"}: {timing.videoSpeed.toFixed(2)}x{timing.freezeS > 0.01 ? ` · hold ${timing.freezeS.toFixed(1)}s` : ""}
+                      </span>
+                    )}
                   </div>
                   {beat.voiceError && !savingBeats.has(index) && (
                     <p className="mb-2 flex items-start gap-1.5 text-xs text-danger">

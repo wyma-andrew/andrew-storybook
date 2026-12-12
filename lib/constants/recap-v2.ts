@@ -141,12 +141,28 @@ export const RECAP_V2_EDIT = {
   minSourceS: 0.05,
 } as const;
 
+// The cadence made cut-aware, used when the Auto read stored the film's cuts
+// (history/recap-v2.md, 2026-12-11). Group length and skip still come from
+// RECAP_V2_EDIT; these only decide where on the film's edits they land. All
+// three are first guesses awaiting a measurement on a real film.
+export const RECAP_V2_SCENE_EDIT = {
+  // A retain group ends on the last natural cut at least this far into it.
+  groupMinS: 2.5,
+  // A resume point this close before a cut moves onto the cut: a clean shot
+  // start instead of a flash of the shot that is ending.
+  snapForwardS: 0.5,
+  // A piece this short at the very start or end of a block is dropped. Only
+  // edge pieces can be this short: PySceneDetect's own minimum scene is 0.8s.
+  edgePieceMinS: 0.3,
+} as const;
+
 // Dissolve over each cadence skip. It blends source frames from the start of the
 // skipped second into the next clip, so the segment keeps its frame count and
 // no timing calculation changes. See history/recap-v2.md 2026-11-12.
 export const RECAP_V2_CUT_CROSSFADE_S = 0.2;
 
 export const RECAP_V2_PLAYBACK_SPEED = RECAP_V2_EDIT.playbackSpeed;
+export const RECAP_V2_MIN_PLAYBACK_SPEED = 0.5;
 // The mirror case: a beat with footage to spare speeds up to at most this before
 // the rest is trimmed, so more of the scene is seen. 10% over real time does not
 // read as fast-forward; past ~1.15x it starts to.

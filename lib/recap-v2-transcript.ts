@@ -9,9 +9,12 @@ import { ASR_NOT_CONFIGURED, asrWorkerConfigured, transcribeWithAsrWorker } from
 import { transcribeWithWhisperWorker, WHISPER_MM_NOT_CONFIGURED, whisperWorkerConfigured } from "./transcript-worker";
 import { trimFailureMessage } from "./recap-v2";
 import { detectScenes, extractKeyframes } from "./recap-v2-scenes";
+import { describeScenesWithQwen } from "./recap-v2-qwen-scenes";
+import { QWEN_VISION_NOT_CONFIGURED, qwenVisionConfigured } from "./qwen-vision-worker";
+import { saveRecapV2Cuts } from "./recap-v2-scene-cuts";
 import { buildAutoSourceTranscript, dialogueDuring, dropUnreliableSegments } from "./recap-v2-source-transcript";
 import { RECAP_V2_KEYFRAMES_PER_SCENE } from "./constants/recap-v2";
-import type { RecapV2Project, RecapV2SpeechLanguage, RecapV2TranscriptStage } from "./api/types";
+import type { RecapV2Project, RecapV2SpeechLanguage, RecapV2TranscriptStage, RecapV2VisionProvider } from "./api/types";
 import type { supabaseRoute } from "./supabase/route";
 
 type Db = Awaited<ReturnType<typeof supabaseRoute>>;
@@ -34,6 +37,15 @@ const PROGRESS_WRITE_INTERVAL_MS = 9000;
 // Sequential, because each batch hands the cast and the last description to
 // the next one.
 const VISION_BATCH_SCENES = 8;
+
+// Qwen was validated with the long edge at 512px; the keyframes are 512 wide, so
+// a portrait frame is nearly twice that.
+const QWEN_FRAME_LONG_EDGE = 512;
+
+export function resolveVisionProvider(requested?: unknown): RecapV2VisionProvider {
+  if (requested === "openai" || requested === "qwen") return requested;
+  return process.env.RECAP_V2_VISION_PROVIDER === "qwen" ? "qwen" : "openai";
+}
 
 export type TranscriptProgress = (
   stage: RecapV2TranscriptStage,
@@ -174,10 +186,11 @@ async function readSourceScenes(
   workDir: string,
   dialogue: TranscriptSegment[],
   onProgress: TranscriptProgress,
-  signal: AbortSignal
+  signal: AbortSignal,
+  visionProvider: RecapV2VisionProvider
 ) {
   await onProgress("detecting_scenes");
-  const { scenes } = await detectScenes(localSource, workDir, signal);
+  const { scenes, cuts } = await detectScenes(localSource, workDir, signal);
   const keyframes = await extractKeyframes(
     FFMPEG,
     localSource,
@@ -189,6 +202,25 @@ async function readSourceScenes(
   );
 
   await onProgress("describing_scenes", 0, scenes.length);
+  if (visionProvider === "qwen") {
+    const described = await describeScenesWithQwen(
+      keyframes.map((keyframe) => ({ ...scenes[keyframe.index], files: keyframe.files, fractions: keyframe.fractions })),
+      {
+        signal,
+        onProgress: (done, total) => onProgress("describing_scenes", done, total),
+        loadFrame: async (file) => {
+          const small = `${file}.q.jpg`;
+          await run(
+            FFMPEG,
+            ["-y", "-i", file, "-vf", `scale='min(${QWEN_FRAME_LONG_EDGE},iw)':'min(${QWEN_FRAME_LONG_EDGE},ih)':force_original_aspect_ratio=decrease`, "-q:v", "4", small],
+            signal
+          );
+          return readFile(small);
+        },
+      }
+    );
+    return { scenes: described.flat(), cuts };
+  }
   const visuals = new Map<number, string>();
   let cast: TranscriptCastMember[] = [];
   let previousVisual = "";
@@ -215,7 +247,7 @@ async function readSourceScenes(
     }
     await onProgress("describing_scenes", Math.min(start + VISION_BATCH_SCENES, scenes.length), scenes.length);
   }
-  return scenes.map((scene, index) => ({ start: scene.start, visual: visuals.get(index) ?? "" }));
+  return { scenes: scenes.map((scene, index) => ({ start: scene.start, visual: visuals.get(index) ?? "" })), cuts };
 }
 
 /**
@@ -228,7 +260,12 @@ async function readSourceScenes(
 export async function runRecapV2Transcript(
   db: Db,
   project: RecapV2Project,
-  { storyOnly = false, dialogueOnly = false, language = "chinese" }: { storyOnly?: boolean; dialogueOnly?: boolean; language?: RecapV2SpeechLanguage } = {}
+  {
+    storyOnly = false,
+    dialogueOnly = false,
+    language = "chinese",
+    visionProvider = resolveVisionProvider(),
+  }: { storyOnly?: boolean; dialogueOnly?: boolean; language?: RecapV2SpeechLanguage; visionProvider?: RecapV2VisionProvider } = {}
 ) {
   const controller = new AbortController();
   activeRuns.set(project.id, controller);
@@ -269,12 +306,22 @@ export async function runRecapV2Transcript(
       return;
     }
 
+    if (!dialogueOnly && visionProvider === "qwen" && !qwenVisionConfigured()) throw new Error(QWEN_VISION_NOT_CONFIGURED);
+
     await setProgress("downloading_source");
     const localSource = path.join(workDir, "source.mp4");
     await downloadRecapV2Source(project, localSource, { signal });
 
     const read = await readSourceTranscript(localSource, workDir, project.sourceDurationSeconds, setProgress, signal, language);
-    const scenes = dialogueOnly ? [] : await readSourceScenes(localSource, workDir, read.segments, setProgress, signal);
+    const { scenes, cuts } = dialogueOnly
+      ? { scenes: [], cuts: null }
+      : await readSourceScenes(localSource, workDir, read.segments, setProgress, signal, visionProvider);
+    // Fails soft: without the file the planner falls back to the blind cadence.
+    if (cuts) {
+      await saveRecapV2Cuts(project, cuts).catch((error) =>
+        console.warn(`[RecapV2Transcript] project=${project.id} scene cuts not saved:`, error)
+      );
+    }
     const text = buildAutoSourceTranscript(read.segments, scenes);
     if (!text) throw new Error(dialogueOnly ? "No speech was found in the source." : "Nothing was read from the source: no speech and no scene descriptions.");
 

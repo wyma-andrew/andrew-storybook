@@ -6,7 +6,7 @@ import { invalidationPlugin } from "@spoosh/plugin-invalidation";
 import { cachePlugin } from "@spoosh/plugin-cache";
 import { optimisticPlugin } from "@spoosh/plugin-optimistic";
 import { pollingPlugin } from "@spoosh/plugin-polling";
-import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage, RecapV2Progress, RecapV2Project, RecapV2ProjectPatch, RecapV2RenderLog, RecapV2Episode, RecapV2SocialPost, RecapV2SpeechLanguage, RecapV3Progress, RecapV3Project, RecapV3ProjectPatch, RecapV3RenderLog, RecapV3Episode, RecapV3SocialPost, RecapV3SpeechLanguage } from "@/lib/api/types";
+import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage, RecapV2Progress, RecapV2Project, RecapV2ProjectPatch, RecapV2RenderLog, RecapV2Episode, RecapV2SocialPost, RecapV2SpeechLanguage, RecapV2VisionProvider, RecapV3Progress, RecapV3Project, RecapV3ProjectPatch, RecapV3RenderLog, RecapV3Episode, RecapV3SocialPost, RecapV3SpeechLanguage } from "@/lib/api/types";
 import type { CoverageMode } from "@/lib/constants/coverage-modes";
 import type { CharacterLook } from "@/lib/character-looks";
 import type { UserFeatures } from "@/lib/constants/features";
@@ -17,6 +17,7 @@ import type { RecapV3SceneTimingPlan } from "@/lib/recap-v3-scene-plan";
 import type { VoiceLabItem, VoiceLabProject } from "@/lib/voice-lab";
 import type { PromptLabPreview, PromptLabRun, PromptLabRunBody, PromptLabRunSummary, PromptLabSceneRunBody, PromptLabSettings, PromptLabVersion, PromptLabVersionBody } from "@/lib/prompt-lab";
 import type { TranslateProgress, TranslateProject, TranslateProjectListItem, TranslateProjectPatch } from "@/lib/translate";
+import type { CutterListItem, CutterPatch, CutterProgress, CutterProject } from "@/lib/video-cutter";
 import type { SplitterListItem, SplitterPatch, SplitterProgress, SplitterProject } from "@/lib/splitter";
 import type { TranscriptProgress, TranscriptProject, TranscriptProjectListItem } from "@/lib/transcript-project";
 
@@ -75,6 +76,32 @@ export type ApiSchema = {
   "splitter-projects/:id/plan": { POST: { data: SplitterProject } };
   "splitter-projects/:id/split": { POST: { data: SplitterProject } };
   "splitter-projects/:id/parts/:n/download": { GET: { data: { url: string } } };
+  "cutter-projects": {
+    GET: { data: CutterListItem[] };
+    POST: { data: CutterProject; body: {
+      fileName: string; contentType: string; sizeBytes: number; durationSeconds: number; lastModified: number;
+    } };
+  };
+  "cutter-projects/:id": {
+    GET: { data: CutterProject };
+    PATCH: { data: CutterProject; body: CutterPatch };
+    DELETE: { data: null };
+  };
+  "cutter-projects/:id/progress": { GET: { data: CutterProgress } };
+  "cutter-projects/:id/source/multipart": {
+    GET: { data: { parts: { partNumber: number; etag: string; size: number }[] } };
+    POST: { data: CutterProject };
+  };
+  "cutter-projects/:id/source/multipart/part": {
+    POST: { data: { uploadUrl: string }; body: { partNumber: number } };
+  };
+  "cutter-projects/:id/source/multipart/complete": {
+    POST: { data: CutterProject; body: { parts: { partNumber: number; etag: string }[] } };
+  };
+  "cutter-projects/:id/cut": { POST: { data: CutterProject } };
+  "cutter-projects/:id/output": { DELETE: { data: CutterProject } };
+  "cutter-projects/:id/cancel": { POST: { data: null } };
+  "cutter-projects/:id/download": { GET: { data: { url: string } } };
   "translate-projects": {
     GET: { data: TranslateProjectListItem[] };
     POST: { data: TranslateProject; body: {
@@ -460,7 +487,7 @@ export type ApiSchema = {
   // stays open for the whole run, and the browser polls the project row for its
   // stage meanwhile. storyOnly: redo the parked Burmese retelling instead.
   "recap-v2-projects/:id/transcript": {
-    POST: { data: RecapV2Project; body: { storyOnly?: boolean; dialogueOnly?: boolean; language?: RecapV2SpeechLanguage } };
+    POST: { data: RecapV2Project; body: { storyOnly?: boolean; dialogueOnly?: boolean; language?: RecapV2SpeechLanguage; visionProvider?: RecapV2VisionProvider } };
   };
   "recap-v2-projects/:id/transcript/cancel": {
     POST: { data: { cancelled: boolean } };
@@ -509,6 +536,10 @@ export type ApiSchema = {
       body: { edits: { index: number; text: string }[]; episodeId?: string };
     };
   };
+  "recap-v2-projects/:id/scene-cuts": {
+    // Null when the Auto read never stored any, or they belong to a replaced video.
+    GET: { data: { cuts: number[] | null; sourceDurationS: number } };
+  };
   "recap-v2-projects/:id/script/scene-plan": {
     POST: { data: { plan: RecapV2SceneTimingPlan; measured: boolean }; body?: { episodeId?: string } };
   };
@@ -540,6 +571,9 @@ export type ApiSchema = {
   };
   "recap-v2-projects/:id/episodes/:episodeId/social-posts": {
     GET: { data: RecapV2SocialPost[] };
+  };
+  "recap-v2-projects/:id/source/download": {
+    GET: { data: { url: string } };
   };
   "recap-v2-projects/:id/render/download": {
     GET: { data: { url: string } };

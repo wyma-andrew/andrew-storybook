@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { episodeProject } from "@/lib/recap-v2-episode";
 import { loadRecapV2Target } from "@/lib/recap-v2-episode-target";
 import { buildRecapV2SceneTimingPlan } from "@/lib/recap-v2-scene-plan";
+import { loadRecapV2Cuts } from "@/lib/recap-v2-scene-cuts";
 import { RECAP_V2_PLAYBACK_SPEED } from "@/lib/constants/recap-v2";
 import { supabaseRoute } from "@/lib/supabase/route";
 
@@ -19,6 +20,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const plan = buildRecapV2SceneTimingPlan({
     narration: project.renderScript,
     videoSpeed: RECAP_V2_PLAYBACK_SPEED,
+    cuts: await loadRecapV2Cuts(project),
   });
   return NextResponse.json({
     plan,

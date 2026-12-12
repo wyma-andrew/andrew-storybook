@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, AudioLines, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, ScrollText, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, AudioLines, Check, Clapperboard, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, ScrollText, Sparkles, Upload } from "lucide-react";
 import { Dialog, Radio, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast, useFilePicker } from "@geckoui/geckoui";
-import type { RecapV2Project, RecapV2SpeechLanguage } from "@/lib/api/types";
+import type { RecapV2Project, RecapV2SpeechLanguage, RecapV2VisionProvider } from "@/lib/api/types";
 import { Button as AppButton, LoadingButton } from "@/components/ui/Button";
 import { RECAP_V2_SCENE_TAG, formatRecapV2SourceTranscript } from "@/lib/recap-v2-source-transcript";
 import { parseTimestampedBlocks } from "@/lib/recap-v2-manual-script";
 import { RECAP_V2_MAX_NARRATION_LINE_CHARS } from "@/lib/constants/recap-v2";
 import { RecapV2TranscriptProgress } from "./RecapV2TranscriptProgress";
+import { showRecapV2SceneCuts } from "./RecapV2SceneCutsDialog";
 import { recapLineCeiling } from "@/lib/recap-v2-recap-length";
 
 type TranscriptMode = "manual" | "auto";
@@ -144,7 +145,7 @@ ${sourceText.trim()}`;
 const RECAP_SECONDS_PER_LINE = 10;
 
 function buildRecapScriptPrompt(sourceText: string) {
-  return `You are a Burmese movie-recap narrator. Read the transcript of a film below and write a SHORT, engaging spoken Burmese recap script of its story.
+  return `You are a Burmese movie-recap narrator. Read the transcript of a film below and write an engaging spoken Burmese recap script of its story.
 
 ABOUT THE TRANSCRIPT
 - Each line starts with a timestamp. Lines tagged [Scene] describe what is on screen; all other lines are what the characters say.
@@ -153,15 +154,13 @@ ABOUT THE TRANSCRIPT
 - Use the timestamps to understand chronological order, visual changes, and the temporal distance between events. Do not include timestamps in the output. A later step will match each narration line to the corresponding source footage.
 
 EDITORIAL OBJECTIVE
-Create a concise, engaging, and self-contained movie recap that preserves the complete essential narrative of the provided source.
-This is a story-driven selective recap, NOT a scene-by-scene summary.
-- Select only moments that meaningfully contribute to the main story or are necessary to understand later events.
+Create an engaging, self-contained movie recap that covers the whole story from beginning to end. Be selective about individual moments, but never skip an entire stretch of the film or an entire storyline.
+This is a story-driven recap, NOT a scene-by-scene transcript.
 - Preserve narrative continuity, character motivations, important relationships, stakes, and cause-and-effect relationships.
-- Preserve essential setups, turning points, revelations, plot twists, climax, and resolution.
-- Remove redundant dialogue, filler scenes, repetitive actions, unnecessary transitions, and non-essential subplots.
-- When intermediate scenes are omitted, ensure that the retained story moments still connect naturally and remain understandable.
-- Optimize for narrative information density. Every narration line must contribute new and meaningful story information.
-- Prefer fewer, more purposeful narration lines over comprehensive scene coverage.
+- Preserve setups, turning points, revelations, plot twists, climax, and resolution.
+- Remove only truly redundant dialogue, filler, and pure transitions.
+- When intermediate scenes are omitted, ensure that the retained story moments still connect naturally.
+- Every narration line must contribute new story information.
 
 STORY ANALYSIS
 Before writing the recap, internally identify:
@@ -172,104 +171,107 @@ Before writing the recap, internally identify:
 - Essential setups and their later consequences.
 - Major turning points, revelations, and plot twists.
 - The climax, resolution, or unresolved conflict.
-Use this understanding to select the necessary story moments before writing the narration. Do not output this analysis.
+- For a film made of several episodes or storylines, each separate storyline and its beginning, struggle, and outcome.
+Do not output this analysis.
 
 SCENE SELECTION
-Classify source moments internally into four categories:
-1. ESSENTIAL — Main plot events, critical decisions, turning points, major revelations, climax, and resolution. Retain these moments.
-2. SUPPORTING — Character motivations, relationships, setups, and causal connections. Retain only when necessary for understanding the story.
-3. COMPRESSIBLE — Travel, preparation, minor conversations, and intermediate events. Omit their separate visual moments when their essential information can be conveyed through a short narrative bridge.
-4. DISPOSABLE — Filler, redundant dialogue, repetitive actions, irrelevant subplots, and moments that contribute no meaningful story information. Omit these moments.
-Do not retain a moment merely because it is visually interesting, dramatic, emotional, or action-packed. Retain it because it serves the story.
+Classify source moments internally:
+1. ESSENTIAL — Main plot events, critical decisions, major character and relationship turning points, major revelations, climax, and resolution. Always retain.
+2. SUPPORTING — Character motivations, relationships, setups, causal connections, and the key beats of each storyline (the problem, how the character faces it, and the result). Retain only what the viewer needs to follow the story; fold the rest into a short narrative bridge.
+3. COMPRESSIBLE — Travel, preparation, and minor conversations. Convey their information through a short narrative bridge.
+4. DISPOSABLE — Only clear filler: pure repetition, small talk with no story value, and moments that change nothing. Omit these.
+Do not retain a moment merely because it is visually interesting. Retain it because it serves the story.
 
 NARRATIVE NECESSITY TEST
-Before retaining any story moment, ask: would removing this moment cause the viewer to misunderstand a later event, a character's motivation, an important relationship, a major revelation, or the outcome of the story?
-- If removing it damages narrative understanding, retain it.
+Before omitting any story moment, ask: would removing this moment cause the viewer to misunderstand a later event, a character's motivation, an important relationship, a major revelation, or the outcome?
+- If yes, retain it.
 - If its essential information can be conveyed naturally through a short narrative bridge, omit the separate visual moment.
-- If removing it has no meaningful impact on the story, omit it.
 - Never remove an essential setup simply because its importance becomes apparent only later.
-- Never sacrifice narrative clarity merely to reduce the recap length.
 Preserve narrative dependencies, not scene coverage.
 
 NARRATIVE CONTINUITY
 - Tell the story in the order it is presented in the source film, so each narration line can be matched to a later part of the footage than the preceding line.
 - Maintain clear cause-and-effect relationships between retained moments.
-- Avoid unexplained changes in character motivations, relationships, locations, or circumstances when those changes are important to the story.
-- When two retained moments would not connect naturally, include a short narrative bridge within the narration line to explain the necessary reason, context, or consequence.
+- Avoid unexplained changes in character motivations, relationships, locations, or circumstances.
+- Preserve meaningful developments in character behavior and relationships as the story progresses, when supported by the transcript.
+- When two retained moments would not connect naturally, include a short narrative bridge within the narration line.
 - A narrative bridge may briefly reference an omitted event supported by the transcript, but the line must remain visually anchored to one primary on-screen moment.
-- Do not turn a narrative bridge into a second visual moment requiring separate footage.
 - Never invent events, motivations, relationships, or information not supported by the transcript.
 
-LENGTH — DECIDED BY THE STORY
-- There is no target line count and no fixed percentage of the source film.
-- Determine the appropriate recap length based on the narrative complexity of the story.
-- Produce the shortest recap that still delivers a coherent, complete, and engaging account of the essential story.
-- Do not add unnecessary narration to reach a particular number of lines.
-- Do not remove essential story information merely to make the recap shorter.
-- Avoid unnecessary descriptions, excessive explanations, and repetitive wording.
-- Keep each narration line concise enough to be spoken in approximately ${RECAP_SECONDS_PER_LINE} seconds at a natural Burmese speaking pace.
+LENGTH AND COVERAGE
+- There is no target line count and no fixed percentage of the source film. The story decides the length.
+- Spread the lines across the whole film. Never skip an entire stretch of the film or an entire storyline, and do not spend many lines early and then rush or skip the later parts.
+- Do not stop the recap early. The final line must come from the last part of the transcript.
+- Do not pad with filler narration, and do not drop essential story information. If a stretch of the film truly has no story content, skip it.
 
 ONE LINE = ONE ON-SCREEN MOMENT
 This is a strict technical requirement.
 - Each narration line must correspond to one distinct, identifiable on-screen moment supported by the transcript and its [Scene] descriptions.
-- Each line must describe one primary action, event, or visual situation that can be represented by a single continuous source clip.
-- The visual moment must occur within approximately ${RECAP_SECONDS_PER_LINE} seconds of continuous source footage.
-- The spoken narration must also fit approximately ${RECAP_SECONDS_PER_LINE} seconds at a natural Burmese speaking pace.
-- Source footage duration and spoken narration duration are separate constraints.
+- Each line describes one primary action, event, or visual situation that can be represented by a single continuous source clip of about 10 seconds.
 - Never combine separate scenes, locations, or temporally separated actions into one narration line.
-- Being in the same room or conversation does not automatically make two actions the same visual moment.
 - If two distinct moments are essential, give each its own narration line.
-- If only one is necessary, retain the more meaningful moment.
-- Do not merge separate moments merely to reduce the number of narration lines.
+- Do not merge separate moments merely to reduce the number of lines.
 - A short contextual clause is allowed only when it supports the primary visual moment without requiring a second clip.
+
+LINE DURATION
+- Each narration line should fill about 8 to 10 seconds of natural Burmese speech, because it plays over about 10 seconds of footage.
+- Aim for a full, flowing spoken sentence or two connected clauses. Avoid very short lines. A line that would be read in under about 6 seconds should be enriched with the relevant motivation, reaction, or consequence of the same moment.
+- Never exceed about 10 seconds of speech. Shorten by removing unnecessary words, not essential information.
+- Never solve duration problems by merging separate visual moments.
 
 NO REPEATED BEATS
 - Avoid narrating the same story information more than once.
-- When similar events occur repeatedly, retain only the instances that establish essential information or introduce a meaningful change in the story.
-- Keep the first occurrence only when it provides a necessary setup.
-- Keep a later occurrence only when it introduces a new consequence, escalation, revelation, or turning point.
-- Omit repeated fights, threats, rescues, demonstrations of power, conversations, and reactions when they add no new narrative value.
-- Do not confuse repeated actions with meaningful story progression.
+- When similar events occur repeatedly, keep the first occurrence if it is a necessary setup, and later occurrences only if they add a new consequence, escalation, revelation, or turning point.
+- Different storylines that follow a similar pattern (for example, several conflicts at work or at home) are not repeats, but each needs only its problem, its turning point, and its outcome, not every step in between.
 
 STORY COMPLETENESS AND ENDING
 - The transcript may contain a complete film or only one part of a longer story.
 - Narrate only what is supported by the provided source.
 - If the story is resolved, end on its actual resolution.
-- If the story remains unresolved, end on the most meaningful unresolved conflict, unanswered question, pending decision, revelation, or threat.
-- When appropriate, use the unresolved situation as a natural hook for the next part.
+- If the story remains unresolved, end on the most meaningful unresolved conflict, unanswered question, pending decision, revelation, or threat, and use it as a natural hook for the next part.
 - The final narration line must remain anchored to an identifiable on-screen moment near the end of the provided source.
 - Never invent an ending, manufacture suspense, or resolve something the source does not resolve.
 
-${NARRATION_STYLE}
+STYLE
+- Write like a Burmese YouTube movie-recap narrator speaking continuously over the video, as if explaining the story to a friend.
+- Use everyday spoken Burmese — not formal written Burmese, news-report style, subtitle style, or textbook translation.
+- Casual, clear, fast-moving, and easy to listen to.
+- Link lines with natural connectors so the narration flows from one line into the next, e.g. "အဲ့ဒီနောက်", "ဒီလိုနဲ့", "အဲဒီအချိန်မှာ", "ဒါပေမယ့်", "တစ်ဖက်မှာတော့", "နောက်တစ်နေ့မှာ", "အဲ့လိုဖြစ်နေရင်း" — only where they sound natural, and without overusing the same one.
+- Describe what happens directly and confidently, as if the narrator is watching it.
+- Never say "Man A" or "Woman B". Use the character's name when known, or a natural, context-appropriate description or relationship term. Update character references as relationships evolve (e.g. a stranger becomes a husband after marriage). Avoid repeatedly using generic labels when a clearer reference is available.
 
-${NARRATION_WORDING}
+WORDING
+- Rewrite English sentence structure into natural Burmese word order. Never translate word-for-word.
+- Omit subjects and pronouns where Burmese speech naturally allows it, and avoid repeating the same name unnecessarily.
+- For English names, acronyms and terms that will be read aloud, use Burmese phonetic spelling when it helps TTS pronunciation (e.g. CIA → စီအိုင်အေ).
+- Write every number in the narration as Burmese words, never as digits, so TTS reads it exactly as written: 3 years → သုံးနှစ်; 50% → ငါးဆယ်ရာခိုင်နှုန်း.
+- Codes and names that are read digit by digit stay digit by digit, in words: 007 → သုညသုညခုနစ်.
+- Avoid formal fillers such as "ဖြစ်ကြောင်း", "ဟုဆိုသည်", "တွေ့ရှိရသည်", "လုပ်ဆောင်ခဲ့သည်".
+- Avoid hearsay endings such as "တဲ့", "လို့ဆိုပါတယ်", "လို့သိရပါတယ်" when describing what happens on screen; use them only for reported speech.
+- Avoid "လုပ်ရတယ်" unless the source actually means "must / has to".
 
 FINAL REVIEW
 Before producing the final output, internally review the entire recap.
-1. NARRATIVE COMPLETENESS: Check that all essential goals, stakes, setups, motivations, turning points, revelations, and outcomes are preserved.
-2. NARRATIVE CONTINUITY: Check that the retained moments connect naturally and that no important cause-and-effect relationship is missing.
-3. NECESSITY: Remove any line that contributes no meaningful new story information or repeats an earlier beat.
-4. COMPRESSION: Remove unnecessary wording, explanations, and visual descriptions without removing essential story information.
-5. VISUAL ALIGNMENT: Confirm that every narration line corresponds to one distinct, identifiable on-screen moment supported by the source.
-6. CHRONOLOGICAL ORDER: Confirm that each narration line can be matched to a later source moment than the preceding line.
-7. DURATION: Shorten any narration line that exceeds approximately ${RECAP_SECONDS_PER_LINE} seconds of natural Burmese speech by cutting unnecessary words, not essential information.
+1. COVERAGE: Check that no stretch of the film and no storyline is skipped, and that the last line comes from the end of the transcript. If one is skipped, add the missing story moments.
+2. NARRATIVE COMPLETENESS: Check that all essential goals, stakes, setups, motivations, turning points, revelations, storylines, and outcomes are preserved.
+3. NARRATIVE CONTINUITY: Check that retained moments connect naturally, no important cause-and-effect is missing, and character references reflect their current relationships in the story.
+4. NECESSITY: Remove any line that adds no new story information or repeats an earlier beat.
+5. VISUAL ALIGNMENT: Confirm that every line corresponds to one distinct, identifiable on-screen moment supported by the source.
+6. CHRONOLOGICAL ORDER: Confirm that each line can be matched to a later source moment than the preceding line.
+7. DURATION: Confirm that each line is about 8 to 10 seconds of speech: lengthen lines that are too short with relevant context from the same moment, shorten lines that are too long.
 8. NO MERGING: Never solve length problems by merging separate visual moments into one line.
 9. SOURCE ACCURACY: Confirm that no unsupported event, identity, motivation, relationship, or conclusion has been introduced.
 10. ENDING: Confirm that the final line reflects the actual resolution or unresolved state of the provided story.
-If an essential narrative dependency is missing, restore the necessary story moment or include a concise contextual bridge.
 The final recap must feel like one continuous, engaging story rather than a collection of disconnected scene descriptions.
 
 OUTPUT FORMAT
 - One Burmese narration sentence per row, in source story order.
 - One row must correspond to one identifiable on-screen moment.
-- No timestamps.
-- No numbering.
-- No headings.
-- No scene labels.
-- No notes, analysis, or explanations.
+- No timestamps, numbering, headings, scene labels, notes, analysis, or explanations.
 - Output only the final Burmese narration script.
 
-${NARRATION_STYLE_REFERENCE}
+STYLE REFERENCE (match its tone and rhythm only — do not copy its content):
+"မြောက်ကိုရီးယားစစ်တပ်ရဲ့ တပ်စခန်းတစ်ခုမှာ စစ်သားတစ်ယောက်က လူမသိအောင် တစ်ယောက်တည်း ခိုးထွက်လာပြီး လေဝင်ပေါက်ထဲဝင်ကာ သူသိမ်းထားတဲ့မြေပုံကို ထုတ်ကြည့်ပါတယ်။ ပြီးတော့ သံလိုက်အိမ်မြှောင်ပြတဲ့လမ်းအတိုင်း လျှပ်စစ်လွှတ်ထားတဲ့ ခြံစည်းရိုးကိုကျော်ပြီး ရှေ့ဆက်သွားပါတယ်။ လမ်းတစ်လျှောက်မှာလည်း မြေပုံပေါ်မပါသေးတဲ့ မြေမြှုပ်မိုင်းနေရာတွေကို တွေ့သမျှ ထပ်မှတ်ထားရင်း အဝေးမှာ မီးတွေထိန်ထိန်လင်းနေတဲ့ နယ်စပ်ဘက်ကို မျှော်လင့်တကြီးကြည့်နေပါတယ်။"
 
 TRANSCRIPT:
 ${sourceText.trim()}`;
@@ -387,7 +389,7 @@ export function RecapV2Transcript({
     transcriptStory?: string;
     recapShare?: number | null;
   }) => void;
-  onReadSource: (dialogueOnly: boolean, language: RecapV2SpeechLanguage) => void;
+  onReadSource: (dialogueOnly: boolean, language: RecapV2SpeechLanguage, visionProvider: RecapV2VisionProvider) => void;
   onCancelRead: () => void;
   cancellingRead: boolean;
   /** Per textarea: whether its text is what the server has. */
@@ -413,8 +415,9 @@ export function RecapV2Transcript({
       content: ({ dismiss }) => (
         <SpeechLanguageDialog
           replacing={Boolean(text.trim())}
+          withScenes={!dialogueOnly}
           dismiss={dismiss}
-          onGenerate={(language) => onReadSource(dialogueOnly, language)}
+          onGenerate={(language, visionProvider) => onReadSource(dialogueOnly, language, visionProvider)}
         />
       ),
     });
@@ -527,6 +530,10 @@ export function RecapV2Transcript({
             <FileText size={14} className="text-fg-3" />
             <span className="text-sm font-medium">Source transcript</span>
             <SavedMark saved={saved.transcriptText} />
+            <AppButton variant="ghost" className="ml-auto inline-flex items-center gap-1.5 !px-2 !py-1 text-xs" onClick={() => showRecapV2SceneCuts(project.id)}>
+              <Clapperboard size={13} />
+              Scene cuts
+            </AppButton>
           </div>
           <div className="p-4">
             <Textarea
@@ -654,17 +661,24 @@ export function RecapV2Transcript({
 
 function SpeechLanguageDialog({
   replacing,
+  withScenes,
   dismiss,
   onGenerate,
 }: {
   replacing: boolean;
+  withScenes: boolean;
   dismiss: () => void;
-  onGenerate: (language: RecapV2SpeechLanguage) => void;
+  onGenerate: (language: RecapV2SpeechLanguage, visionProvider: RecapV2VisionProvider) => void;
 }) {
   const [language, setLanguage] = useState<RecapV2SpeechLanguage>("chinese");
+  const [visionProvider, setVisionProvider] = useState<RecapV2VisionProvider>("openai");
+  const visionOptions: { value: RecapV2VisionProvider; label: string }[] = [
+    { value: "openai", label: "OpenAI" },
+    { value: "qwen", label: "Qwen3-VL (Modal)" },
+  ];
   const options: { value: RecapV2SpeechLanguage; label: string; hint: string }[] = [
     { value: "chinese", label: "Chinese", hint: "FunASR" },
-    { value: "other", label: "Other language", hint: "Whisper, language detected automatically" },
+    { value: "other", label: "Other language", hint: "Whisper" },
   ];
   return (
     <div className="space-y-4">
@@ -685,9 +699,20 @@ function SpeechLanguageDialog({
           </label>
         ))}
       </div>
+      {withScenes && (
+        <div className="space-y-2">
+          <h3 className="text-base font-semibold">Who describes the scenes?</h3>
+          {visionOptions.map((option) => (
+            <label key={option.value} className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2.5 hover:bg-panel-2">
+              <Radio name="vision-provider" value={option.value} checked={visionProvider === option.value} onChange={() => setVisionProvider(option.value)} />
+              <span className="text-sm font-medium">{option.label}</span>
+            </label>
+          ))}
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <AppButton variant="secondary" onClick={dismiss}>Cancel</AppButton>
-        <AppButton variant="primary" onClick={() => { dismiss(); onGenerate(language); }}>Generate</AppButton>
+        <AppButton variant="primary" onClick={() => { dismiss(); onGenerate(language, visionProvider); }}>Generate</AppButton>
       </div>
     </div>
   );

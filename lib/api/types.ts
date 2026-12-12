@@ -761,6 +761,9 @@ export type RecapV2Project = {
 // Chinese, self-hosted Whisper (language auto-detected) for anything else.
 export type RecapV2SpeechLanguage = "chinese" | "other";
 
+// Which model describes the film's scenes during Auto read.
+export type RecapV2VisionProvider = "openai" | "qwen";
+
 // One line of the source's dialogue, timed against the ORIGINAL source video.
 export type RecapV2TranscriptSegment = { start: number; end: number; text: string };
 

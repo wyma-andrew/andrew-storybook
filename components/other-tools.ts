@@ -7,6 +7,6 @@ export const OTHER_TOOLS = [
   { href: "/translate", label: "Translate", description: "Burn translated subtitles into a video and render an MP4.", icon: Languages, feature: "translate" },
   // A local helper for Movie Recap sources, so it shares that feature's access.
   { href: "/splitter", label: "Splitter", description: "Cut a long video into parts of N minutes, with a frame, text and part number.", icon: SplitSquareVertical, feature: "movie_recap" },
-  { href: "/video-cutter", label: "Video Cutter", description: "Trim and export clips locally before using them as recap sources.", icon: Scissors, feature: "movie_recap" },
+  { href: "/video-cutter", label: "Video Cutter", description: "Upload a video, trim one part of it losslessly and keep it as a project.", icon: Scissors, feature: "movie_recap" },
   { href: "/labs/voice", label: "Voices", description: "Generate Burmese speech from text with the shared voice profiles.", icon: AudioLines, feature: "voice_lab" },
 ] as const satisfies readonly { href: string; label: string; description: string; icon: typeof FileText; feature: FeatureKey }[];

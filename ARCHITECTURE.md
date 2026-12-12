@@ -112,6 +112,7 @@ supabase/migrations/           Ordered, authoritative database schema history
 workers/voice-lab/             Optional Python VoxCPM2 inference service for lab tests
 workers/funasr/                FunASR Paraformer-zh speech worker (Chinese, character stamps)
 workers/whisper-mm/            Whisper large-v3 speech worker (Burmese; auto language for Movie Recap "Other")
+workers/qwen3-vl/              Qwen3-VL 4B image-analysis worker on Modal; Recap V2 Auto read's optional scene-description provider
 history/                       Feature decisions and rejected alternatives
 demo/                          Static visual references; not part of the app
 proxy.ts                       Session refresh and page-route auth redirects
@@ -346,9 +347,11 @@ other action reads the stored beats, which is what makes an edit cost one beat.
 Project name, output language and voice moved into Customize Video as its first
 section; there is no separate settings step.
 
-Video Cutter (`/video-cutter`, `components/video-cutter/VideoCutter.tsx`) is a
-browser-only, lossless trim tool for preparing recap sources: it uses
-ffmpeg.wasm with stream copy, and nothing is uploaded or stored.
+Video Cutter (`/video-cutter`, `components/video-cutter/VideoCutterEditor.tsx`) keeps
+uploaded videos as projects (`cutter_projects`, `video-cutter/<id>/` in R2, API
+`app/api/(cutter)/cutter-projects/`). One range per project is cut losslessly
+(stream copy) on the server by `lib/video-cutter-render.ts`, and the cut is stored
+with the project. Optional text on the video re-encodes it instead. See `history/video-cutter.md`.
 
 The Transcript step's Burmese story is always typed or pasted by the user. The
 source transcript (`transcript_text`) has two modes: Recap Video (paste, import,
@@ -404,11 +407,23 @@ The editor follows a render through `GET translate-projects/:id/progress`.
 - API: `app/api/(recap-v2)/recap-v2-projects/`, `recap-v2-social-posts/`, `recap-v2-logo-templates/`
 - Storage: `recap_v2_projects`, `recap_v2_episodes`, `recap_v2_social_posts` (gated by `movie_recap`) and `recap-v2/<id>/` in R2
 
-An unchanged copy of Movie Recap on its own tables, routes, lib
+An independent copy of Movie Recap on its own tables, routes, lib
 (`lib/recap-v2*.ts`, `lib/constants/recap-v2.ts`, `lib/prompts/recap-v2-*.ts`,
 OpenAI passes `describeRecapV2*`) and GitHub job (`lib/recap-v2-job-dispatch.ts`
 → `.github/workflows/recap-v2-job.yml` → `scripts/recap-v2-job.ts`). Access flag,
 logo templates and voice profiles are shared with Movie Recap. See `history/recap-v2.md`.
+
+Auto read's scene descriptions come from OpenAI (default) or the Qwen3-VL Modal
+worker, chosen per run in the read dialog (`visionProvider`; server default
+`RECAP_V2_VISION_PROVIDER`). The Qwen path is `lib/recap-v2-qwen-scenes.ts`
+(prompt in `lib/prompts/recap-v2-qwen-vision.ts`, client `lib/qwen-vision-worker.ts`);
+see `history/qwen3-vl.md`.
+
+V2 stores detected source cuts during Auto read and uses them to select
+cut-aware 3s retain groups for real and mock rendering and timing previews.
+Missing cuts fall back to blind 3s/1s cadence. Per-beat footage slows no further
+than 0.5x before holding its last frame; the script shows non-blocking timing
+hints and warnings. Beat timestamps still define the source windows.
 
 ### Recap V3
 
