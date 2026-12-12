@@ -186,13 +186,13 @@ export function RecapV2Wizard({ projectId }: { projectId?: string }) {
     { enabled: Boolean(projectId) }
   );
 
-  if (loading && !data) return <><TopBar><div className="text-[19px] font-medium">Recap V1</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>;
-  if (error && !data) return <><TopBar><div className="text-[19px] font-medium">Recap V1</div></TopBar><Body><Wrap><p className="text-danger">Couldn&apos;t load project: {error.error}</p></Wrap></Body></>;
+  if (loading && !data) return <><TopBar><div className="text-[19px] font-medium">Recap V2</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>;
+  if (error && !data) return <><TopBar><div className="text-[19px] font-medium">Recap V2</div></TopBar><Body><Wrap><p className="text-danger">Couldn&apos;t load project: {error.error}</p></Wrap></Body></>;
   // The editor reads the step from the query string, which makes it a
   // useSearchParams consumer — Next needs a Suspense boundary above one, or
   // /recap-v2/new (a statically prerendered route) fails the build.
   return (
-    <Suspense fallback={<><TopBar><div className="text-[19px] font-medium">Recap V1</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>}>
+    <Suspense fallback={<><TopBar><div className="text-[19px] font-medium">Recap V2</div></TopBar><Body><Wrap><p className="text-fg-3">Loading project…</p></Wrap></Body></>}>
       <RecapV2Editor key={data?.id ?? "new"} initialProject={data ?? null} />
     </Suspense>
   );
@@ -1107,7 +1107,7 @@ function RecapV2Editor({ initialProject }: { initialProject: RecapV2Project | nu
 
   return (
     <>
-      <TopBar><Crumb><Link href="/recap-v2" className="shrink-0 whitespace-nowrap">Recap V1</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span>{project && <button type="button" aria-label="Rename project" title="Rename project" className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-fg-3 hover:bg-chip hover:text-fg" onClick={openRenameProject}><Pencil size={13} /></button>}</Crumb></TopBar>
+      <TopBar><Crumb><Link href="/recap-v2" className="shrink-0 whitespace-nowrap">Recap V2</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span>{project && <button type="button" aria-label="Rename project" title="Rename project" className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-fg-3 hover:bg-chip hover:text-fg" onClick={openRenameProject}><Pencil size={13} /></button>}</Crumb></TopBar>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-line py-4">
           <Wrap wide>
