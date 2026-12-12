@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, ScrollText, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, Pencil, ScrollText, Sparkles, Upload } from "lucide-react";
 import { Dialog, Radio, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast, useFilePicker } from "@geckoui/geckoui";
-import type { MovieRecapProject, MovieRecapSpeechLanguage } from "@/lib/api/types";
+import type { MovieRecapProject, MovieRecapSpeechLanguage, MovieRecapTranscriptMode } from "@/lib/api/types";
 import { Button as AppButton, LoadingButton } from "@/components/ui/Button";
 import { MOVIE_RECAP_SCENE_TAG, formatMovieRecapSourceTranscript } from "@/lib/movie-recap-source-transcript";
 import { parseTimestampedBlocks } from "@/lib/movie-recap-manual-script";
@@ -12,8 +12,6 @@ import { MOVIE_RECAP_MAX_NARRATION_LINE_CHARS } from "@/lib/constants/movie-reca
 import { MovieRecapTranscriptProgress } from "./MovieRecapTranscriptProgress";
 import { RecapLengthMenu } from "./RecapLengthMenu";
 import { recommendedRecapShare } from "@/lib/movie-recap-recap-length";
-
-type TranscriptMode = "manual" | "dialog" | "auto";
 
 function cleanImportedTranscript(raw: string) {
   return formatMovieRecapSourceTranscript(raw.replace(/&#x20;|&#32;|&nbsp;/gi, " "));
@@ -310,6 +308,7 @@ export function MovieRecapTranscript({
     transcriptScript?: string;
     transcriptStory?: string;
     recapShare?: number | null;
+    transcriptMode?: MovieRecapTranscriptMode;
   }) => void;
   onReadSource: (dialogueOnly: boolean, language: MovieRecapSpeechLanguage) => void;
   onCancelRead: () => void;
@@ -318,9 +317,11 @@ export function MovieRecapTranscript({
   const running = project.transcriptStatus === "running" && !project.transcriptStoryOnly;
   const reading = running && !project.transcriptDialogueOnly;
   const readingAudio = running && project.transcriptDialogueOnly;
-  const [mode, setMode] = useState<TranscriptMode>(
+  const [inferredMode] = useState<MovieRecapTranscriptMode>(
     project.transcriptDialogueOnly ? "manual" : reading || project.transcriptScript?.trim() || project.transcriptText?.includes(MOVIE_RECAP_SCENE_TAG) ? "auto" : "manual"
   );
+  const mode = project.transcriptMode ?? inferredMode;
+  const [editingSource, setEditingSource] = useState(false);
   const text = project.transcriptText ?? "";
   const script = project.transcriptScript ?? "";
   const story = project.transcriptStory ?? "";
@@ -354,9 +355,9 @@ export function MovieRecapTranscript({
       <div className="mb-6">
       <div className="flex flex-col rounded-xl border border-line md:flex-row">
         <div className="flex items-center rounded-t-xl border-b border-line bg-sunken p-3 md:w-56 md:rounded-l-xl md:rounded-tr-none md:shrink-0 md:border-r md:border-b-0">
-          <Select value={mode} onChange={(value) => setMode(value as TranscriptMode)} wrapperClassName="w-full !self-center" className="!min-h-[38px]" aria-label="Source type">
-            <SelectOption value="manual" label="Recap Video" />
+          <Select value={mode} onChange={(value) => onChange({ transcriptMode: value as MovieRecapTranscriptMode })} wrapperClassName="w-full !self-center" className="!min-h-[38px]" aria-label="Source type">
             <SelectOption value="dialog" label="Dialog Video" />
+            <SelectOption value="manual" label="Recap Video" />
             <SelectOption value="auto" label="Raw Video to Recap" />
           </Select>
         </div>
@@ -432,12 +433,22 @@ export function MovieRecapTranscript({
             <FileText size={14} className="text-fg-3" />
             <span className="text-sm font-medium">Source transcript</span>
             <span className="text-xs text-fg-3">optional{text.trim() ? "" : " · empty"}</span>
+            <AppButton
+              variant="ghost"
+              className="ml-auto inline-flex !h-6 items-center gap-1.5 !px-2 !py-0 text-xs"
+              onClick={() => setEditingSource((editing) => !editing)}
+            >
+              {editingSource ? <Check size={13} aria-hidden="true" /> : <Pencil size={13} aria-hidden="true" />}
+              {editingSource ? "Done" : "Edit"}
+            </AppButton>
           </div>
           <div className="p-4">
             <Textarea
               value={text}
+              readOnly={!editingSource}
               onChange={(event) => onChange({ transcriptText: event.target.value })}
               onPaste={(event) => {
+                if (!editingSource) return;
                 const pasted = event.clipboardData.getData("text/plain");
                 const formatted = formatMovieRecapSourceTranscript(pasted);
                 if (formatted === pasted) return;
@@ -447,7 +458,7 @@ export function MovieRecapTranscript({
                 onChange({ transcriptText: next });
               }}
               rows={14}
-              placeholder="Paste the source transcript here."
+              placeholder={editingSource ? "Paste the source transcript here." : "No source transcript yet. Press Edit to type or paste one."}
             />
             <div className="mt-3 flex justify-end">
               {mode === "auto" ? (

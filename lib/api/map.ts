@@ -98,6 +98,7 @@ export function mapMovieRecapProject(r: Row): MovieRecapProject {
     subtitlePreset: r.subtitle_preset as MovieRecapProject["subtitlePreset"],
     subtitleSize: r.subtitle_size == null ? null : Number(r.subtitle_size),
     recapShare: r.recap_share == null ? null : Number(r.recap_share),
+    transcriptMode: (r.transcript_mode as "manual" | "dialog" | "auto" | null) ?? null,
     subtitlesEnabled: r.subtitles_enabled === undefined ? true : Boolean(r.subtitles_enabled),
     subtitlePosition: r.subtitle_position as MovieRecapProject["subtitlePosition"],
     subtitleOffset: Number(r.subtitle_offset),

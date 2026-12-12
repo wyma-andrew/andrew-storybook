@@ -71,6 +71,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         transcript_story_only: source.transcript_story_only,
         transcript_dialogue_only: source.transcript_dialogue_only,
         recap_share: source.recap_share,
+        transcript_mode: source.transcript_mode,
         current_step: 2,
         max_step: 2,
       })

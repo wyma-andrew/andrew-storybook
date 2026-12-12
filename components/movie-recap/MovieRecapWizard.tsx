@@ -49,7 +49,7 @@ type PatchableField = keyof MovieRecapProjectPatch & keyof MovieRecapProject;
 
 const SETTINGS_FIELDS = ["name", "outputLanguage"] as const satisfies readonly PatchableField[];
 
-const TRANSCRIPT_FIELDS = ["transcriptText", "transcriptScript", "transcriptStory", "recapShare"] as const satisfies readonly PatchableField[];
+const TRANSCRIPT_FIELDS = ["transcriptText", "transcriptScript", "transcriptStory", "recapShare", "transcriptMode"] as const satisfies readonly PatchableField[];
 
 const CUSTOMIZE_FIELDS = [
   "aspectRatio",
@@ -80,6 +80,7 @@ function transcriptPatch(project: MovieRecapProject): MovieRecapProjectPatch {
     transcriptScript: project.transcriptScript ?? "",
     transcriptStory: project.transcriptStory ?? "",
     recapShare: project.recapShare,
+    transcriptMode: project.transcriptMode,
   };
 }
 
@@ -414,7 +415,7 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
       if (refreshed.data) adoptRow(refreshed.data);
       return;
     }
-    adoptRow(result.data, ["transcriptScript", "transcriptStory", "recapShare"]);
+    adoptRow(result.data, ["transcriptScript", "transcriptStory", "recapShare", "transcriptMode"]);
     if (result.data.transcriptStatus === "done") toast.success("Source transcript ready.");
     else if (result.data.transcriptStatus === "failed") toast.error(result.data.transcriptError ?? "Could not read the source.");
   }

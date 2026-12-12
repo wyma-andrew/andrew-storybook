@@ -109,6 +109,8 @@ export type MovieRecapSocialPost = {
   createdAt: string;
 };
 
+export type MovieRecapTranscriptMode = "manual" | "dialog" | "auto";
+
 export type MovieRecapProject = {
   id: string;
   name: string;
@@ -138,6 +140,7 @@ export type MovieRecapProject = {
   subtitleSize: number | null;
   // Auto mode's recap length as a share of the source; null = recommended.
   recapShare: number | null;
+  transcriptMode: MovieRecapTranscriptMode | null;
   subtitlesEnabled: boolean;
   subtitlePosition: MovieRecapSubtitlePosition;
   subtitleOffset: number;
@@ -371,6 +374,7 @@ export type MovieRecapProjectPatch = Partial<{
   subtitlePreset: MovieRecapProject["subtitlePreset"];
   subtitleSize: MovieRecapProject["subtitleSize"];
   recapShare: MovieRecapProject["recapShare"];
+  transcriptMode: MovieRecapProject["transcriptMode"];
   subtitlesEnabled: boolean;
   subtitlePosition: MovieRecapProject["subtitlePosition"];
   subtitleOffset: number;

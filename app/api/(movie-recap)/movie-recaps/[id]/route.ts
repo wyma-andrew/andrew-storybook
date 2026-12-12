@@ -82,6 +82,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     patch.subtitle_preset = body.subtitlePreset;
     changesConfiguration = true;
   }
+  if (body?.transcriptMode !== undefined) {
+    if (body.transcriptMode !== null && !["manual", "dialog", "auto"].includes(body.transcriptMode)) {
+      return NextResponse.json({ error: "Invalid transcript mode." }, { status: 400 });
+    }
+    patch.transcript_mode = body.transcriptMode;
+  }
   if (body?.recapShare !== undefined) {
     if (body.recapShare !== null && (typeof body.recapShare !== "number" || !Number.isFinite(body.recapShare) || body.recapShare < 0.03 || body.recapShare > 0.6)) {
       return NextResponse.json({ error: "recapShare must be 0.03–0.6 or null." }, { status: 400 });

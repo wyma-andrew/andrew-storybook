@@ -16,8 +16,17 @@ text "Copy translation prompt" puts on the clipboard: the user's own prompt,
 kept verbatim in `lib/prompts/movie-recap-dialog.ts`. Unlike Recap Video's, it
 selects and condenses moments instead of translating every line.
 
-**Consequence:** the choice is not stored, so reopening the step shows Recap
-Video again.
+**Stored (by the user, same day):** `movie_recap_projects.transcript_mode`
+keeps the choice; it is written with the other Transcript fields on Continue or
+Save, not on select. Null means never chosen, and the step infers the mode as
+before. Duplicate copies it.
+
+## 2026-12-12 — Source transcript is read-only until Edit; Dialog Video first
+
+**Decision, by the user:** the Source transcript box is read-only by default,
+with an Edit / Done button in its header for manual changes, in every mode.
+Import and the automatic read still write it. The source Select lists "Dialog
+Video" first; a project with no stored mode still infers it as before.
 
 ## 2026-12-12 — Recap Video drops "Auto-generate from video"
 

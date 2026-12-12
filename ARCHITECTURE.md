@@ -357,7 +357,7 @@ with the project. Optional text on the video re-encodes it instead. See `history
 The Transcript step's Burmese story is always typed or pasted by the user. The
 source transcript (`transcript_text`) has three modes: Recap Video and Dialog
 Video (paste or import; they differ only in the copied translation prompt),
-and Raw Video to Recap, which calls `POST movie-recaps/:id/transcript`
+and Raw Video to Recap (the choice is saved in `transcript_mode`), which calls `POST movie-recaps/:id/transcript`
 (`lib/movie-recap-transcript.ts`): subtitle track or Whisper for dialogue, plus
 PySceneDetect + a vision pass (`lib/movie-recap-scenes.ts`) for one `[Scene]`
 line per detected scene, merged into timestamped lines and written to
