@@ -210,7 +210,8 @@ its visual prompt to improve image-model recognition without changing that key.
 - API: `app/api/(movie-recap)/movie-recaps/`
 - Storage: Cloudflare R2 multipart source upload and presigned logo PUT
 
-Users create resumable recap projects, upload one browser-playable source, read
+A project can be duplicated (`POST movie-recaps/:id/duplicate`: source video and
+Transcript data only). Users create resumable recap projects, upload one browser-playable source, read
 paste its transcript and Burmese story at the Transcript step,
 choose a Burmese narration voice from the shared TTS catalog at Narrative Script
 (saved at once; each beat records the voice it was spoken with), and preview
@@ -354,8 +355,8 @@ uploaded videos as projects (`cutter_projects`, `video-cutter/<id>/` in R2, API
 with the project. Optional text on the video re-encodes it instead. See `history/video-cutter.md`.
 
 The Transcript step's Burmese story is always typed or pasted by the user. The
-source transcript (`transcript_text`) has two modes: Recap Video (paste, import,
-or Audio mode — the same read with `dialogueOnly`, speech only, no scenes)
+source transcript (`transcript_text`) has three modes: Recap Video and Dialog
+Video (paste or import; they differ only in the copied translation prompt),
 and Raw Video to Recap, which calls `POST movie-recaps/:id/transcript`
 (`lib/movie-recap-transcript.ts`): subtitle track or Whisper for dialogue, plus
 PySceneDetect + a vision pass (`lib/movie-recap-scenes.ts`) for one `[Scene]`

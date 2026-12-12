@@ -507,6 +507,26 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
     });
   }
 
+  function openRenameProject() {
+    if (!project) return;
+    Dialog.show({
+      className: "max-w-lg",
+      content: ({ dismiss }) => <RenameProjectDialogContent
+        initialName={project.name}
+        dismiss={dismiss}
+        onSubmit={async (name) => {
+          const result = await updateProject({ params: { id: project.id }, body: { name } });
+          if (result.error || !result.data) {
+            toast.error(result.error?.error ?? "Could not rename the project.");
+            return false;
+          }
+          merge({ name: result.data.name });
+          return true;
+        }}
+      />,
+    });
+  }
+
   function openRenameEpisode(episode: MovieRecapEpisode) {
     if (!project) return;
     Dialog.show({
@@ -1048,7 +1068,7 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
 
   return (
     <>
-      <TopBar><Crumb><Link href="/movie-recap" className="shrink-0 whitespace-nowrap">Recap V1</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span></Crumb></TopBar>
+      <TopBar><Crumb><Link href="/movie-recap" className="shrink-0 whitespace-nowrap">Recap V1</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span>{project && <Button variant="ghost" aria-label="Rename project" title="Rename project" className="!h-6 !w-6 shrink-0 !p-0" onClick={openRenameProject}><Pencil size={13} /></Button>}</Crumb></TopBar>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-line py-4">
           <Wrap wide>
@@ -1544,4 +1564,34 @@ function Review({
     <MovieRecapRenderHistory projectId={project.id} />
 
   </div>;
+}
+
+function RenameProjectDialogContent({ initialName, dismiss, onSubmit }: {
+  initialName: string;
+  dismiss: () => void;
+  onSubmit: (name: string) => Promise<boolean>;
+}) {
+  const [name, setName] = useState(initialName);
+  const [submitting, setSubmitting] = useState(false);
+  const trimmed = name.trim();
+
+  async function submit() {
+    setSubmitting(true);
+    try {
+      if (await onSubmit(trimmed)) dismiss();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-base font-semibold">Rename project</h3>
+      <Input autoFocus value={name} maxLength={200} placeholder="Project name" onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && trimmed) void submit(); }} />
+      <div className="flex justify-end gap-2">
+        <Button onClick={dismiss}>Cancel</Button>
+        <LoadingButton variant="primary" loading={submitting} disabled={!trimmed || trimmed === initialName} onClick={() => void submit()}>Save</LoadingButton>
+      </div>
+    </div>
+  );
 }

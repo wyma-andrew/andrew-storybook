@@ -8,6 +8,43 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
 `movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations.
 
+## 2026-12-12 — "Dialog Video" source type
+
+**Decision, by the user:** the source Select gains "Dialog Video" between
+"Recap Video" and "Raw Video to Recap". It matches Recap Video except for the
+text "Copy translation prompt" puts on the clipboard: the user's own prompt,
+kept verbatim in `lib/prompts/movie-recap-dialog.ts`. Unlike Recap Video's, it
+selects and condenses moments instead of translating every line.
+
+**Consequence:** the choice is not stored, so reopening the step shows Recap
+Video again.
+
+## 2026-12-12 — Recap Video drops "Auto-generate from video"
+
+**Decision, by the user:** the "or" divider and the "Auto-generate from video"
+button are removed from Recap Video; its transcript comes from Get Transcript /
+Import .txt or typing. Supersedes that button in the 2026-10-04 and 2026-11-11
+entries. The `dialogueOnly` run on the server and in the wizard stays, so
+projects that already used it still show their mode, progress and errors.
+
+## 2026-12-12 — WORDING: fewer speech-reporting phrases
+
+**Decision, by the user:** `NARRATION_WORDING` gains one rule: avoid repetitive
+speech-reporting phrases and, where natural, narrate the meaning of dialogue
+directly, keeping the speaker and meaning. It is in the shared constant, so the
+translation prompt and the recap script prompt both carry it.
+
+## 2026-12-12 — Duplicate copies the video and the Transcript step only
+
+**Decision, by the user:** a project card has Duplicate. The copy gets the source
+video (and its cover) plus the Transcript step's data. Narration script, renders,
+episodes, social posts and Customize settings are not carried over; it opens at
+the Transcript step.
+
+The video is copied inside R2 to the new project's prefix. **Rejected:** pointing
+both rows at one object — Delete and Replace video remove the object, which would
+break the other project. Recap V2 and V3 do not have Duplicate.
+
 ## 2026-11-22 — Re Build no longer touches the narration master
 
 **Decision, chosen by the user:** `Re Build this beat` and `Re Build N beats`

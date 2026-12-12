@@ -240,6 +240,9 @@ export type ApiSchema = {
     };
     DELETE: { data: null };
   };
+  "movie-recaps/:id/duplicate": {
+    POST: { data: MovieRecapProject };
+  };
   "movie-recaps/:id/progress": {
     GET: { data: MovieRecapProgress };
   };

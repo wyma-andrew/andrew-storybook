@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Clapperboard, Clock3, Film, Plus, Trash2 } from "lucide-react";
+import { Clapperboard, Clock3, Copy, Film, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog, toast } from "@geckoui/geckoui";
-import { Button, LinkButton } from "@/components/ui/Button";
+import { Button, LinkButton, LoadingButton } from "@/components/ui/Button";
 import { Body, TopBar, Wrap } from "@/components/ui/Layout";
 import { formatBytes, formatDuration } from "@/lib/movie-recap";
 import { useRead, useWrite } from "@/lib/spoosh";
@@ -12,6 +13,17 @@ import { useRead, useWrite } from "@/lib/spoosh";
 export default function MovieRecapPage() {
   const { data: projects, loading, error } = useRead((api) => api("movie-recaps").GET());
   const { trigger: deleteProject } = useWrite((api) => api("movie-recaps/:id").DELETE());
+
+  const { trigger: duplicateProject } = useWrite((api) => api("movie-recaps/:id/duplicate").POST());
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+
+  async function duplicate(id: string) {
+    setDuplicatingId(id);
+    const result = await duplicateProject({ params: { id } });
+    setDuplicatingId(null);
+    if (result.error) toast.error(result.error.error ?? "Could not duplicate the project.");
+    else toast.success("Project duplicated.");
+  }
 
   function confirmDelete(id: string, name: string) {
     ConfirmDialog.show({
@@ -52,7 +64,7 @@ export default function MovieRecapPage() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] text-fg-3"><span className="flex items-center gap-1"><Film size={12} /> {formatBytes(project.sourceSizeBytes)} · {formatDuration(project.sourceDurationSeconds)}</span><span className="flex items-center gap-1"><Clock3 size={12} /> {new Date(project.updatedAt).toLocaleDateString()}</span></div>
                 </div>
               </Link>
-              <div className="border-t border-line px-3 py-2"><Button variant="danger" className="!h-8 !px-2.5 text-xs" onClick={() => confirmDelete(project.id, project.name)}><Trash2 size={14} /> Delete</Button></div>
+              <div className="flex gap-2 border-t border-line px-3 py-2"><LoadingButton className="!h-8 !px-2.5 text-xs" loading={duplicatingId === project.id} disabled={duplicatingId !== null || project.sourceUploadStatus !== "ready"} onClick={() => duplicate(project.id)}><Copy size={14} /> Duplicate</LoadingButton><Button variant="danger" className="!h-8 !px-2.5 text-xs" onClick={() => confirmDelete(project.id, project.name)}><Trash2 size={14} /> Delete</Button></div>
             </article>)}
             <Link href="/movie-recap/new" className="flex min-h-[248px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 text-fg-3 no-underline hover:border-fg-3 hover:text-fg-2"><div className="grid h-10 w-10 place-items-center rounded-full border border-line-2"><Plus size={22} /></div>Create Recap Project</Link>
           </div>

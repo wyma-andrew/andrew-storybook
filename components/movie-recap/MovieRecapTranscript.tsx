@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, AudioLines, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, ScrollText, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, ScrollText, Sparkles, Upload } from "lucide-react";
 import { Dialog, Radio, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast, useFilePicker } from "@geckoui/geckoui";
 import type { MovieRecapProject, MovieRecapSpeechLanguage } from "@/lib/api/types";
 import { Button as AppButton, LoadingButton } from "@/components/ui/Button";
 import { MOVIE_RECAP_SCENE_TAG, formatMovieRecapSourceTranscript } from "@/lib/movie-recap-source-transcript";
 import { parseTimestampedBlocks } from "@/lib/movie-recap-manual-script";
+import { buildMovieRecapDialogPrompt } from "@/lib/prompts/movie-recap-dialog";
 import { MOVIE_RECAP_MAX_NARRATION_LINE_CHARS } from "@/lib/constants/movie-recap";
 import { MovieRecapTranscriptProgress } from "./MovieRecapTranscriptProgress";
 import { RecapLengthMenu } from "./RecapLengthMenu";
 import { recommendedRecapShare } from "@/lib/movie-recap-recap-length";
 
-type TranscriptMode = "manual" | "auto";
+type TranscriptMode = "manual" | "dialog" | "auto";
 
 function cleanImportedTranscript(raw: string) {
   return formatMovieRecapSourceTranscript(raw.replace(/&#x20;|&#32;|&nbsp;/gi, " "));
@@ -47,7 +48,8 @@ const NARRATION_WORDING = `WORDING
 - Timestamps stay exactly as they are.
 - Avoid formal fillers such as "ဖြစ်ကြောင်း", "ဟုဆိုသည်", "တွေ့ရှိရသည်", "လုပ်ဆောင်ခဲ့သည်".
 - Avoid hearsay endings such as "တဲ့", "လို့ဆိုပါတယ်", "လို့သိရပါတယ်" when describing what happens on screen; use them only for reported speech.
-- Avoid "လုပ်ရတယ်" unless the source actually means "must / has to".`;
+- Avoid "လုပ်ရတယ်" unless the source actually means "must / has to".
+- Avoid repetitive speech-reporting phrases. Where natural, convey the meaning of dialogue directly as flowing recap narration while preserving the speaker and original meaning.`;
 
 const NARRATION_STYLE_REFERENCE = `STYLE REFERENCE (match its tone and rhythm only — do not copy its content):
 "မြောက်ကိုရီးယားစစ်တပ်ရဲ့ တပ်စခန်းတစ်ခုမှာ စစ်သားတစ်ယောက်က လူမသိအောင် တစ်ယောက်တည်း ခိုးထွက်လာပြီး လေဝင်ပေါက်ထဲဝင်ကာ သူသိမ်းထားတဲ့မြေပုံကို ထုတ်ကြည့်ပါတယ်။ ပြီးတော့ သံလိုက်အိမ်မြှောင်ပြတဲ့လမ်းအတိုင်း လျှပ်စစ်လွှတ်ထားတဲ့ ခြံစည်းရိုးကိုကျော်ပြီး ရှေ့ဆက်သွားပါတယ်။ လမ်းတစ်လျှောက်မှာလည်း မြေပုံပေါ်မပါသေးတဲ့ မြေမြှုပ်မိုင်းနေရာတွေကို တွေ့သမျှ ထပ်မှတ်ထားရင်း အဝေးမှာ မီးတွေထိန်ထိန်လင်းနေတဲ့ နယ်စပ်ဘက်ကို မျှော်လင့်တကြီးကြည့်နေပါတယ်။"`;
@@ -79,13 +81,13 @@ Cleaned:
 02:48  Although the man was delighted, he suddenly remembered his confession the day before.
 02:51  The girl had heard every single word.
 
-STEP 2 — TRANSLATE INTO SPOKEN BURMESE NARRATION
+STEP 2 — ADAPT INTO SPOKEN BURMESE RECAP NARRATION
 
 ${NARRATION_STYLE}
 
 ACCURACY
 - Keep the original meaning and order of events. Do not add information that is not in the source.
-- Simplify complicated phrasing, not content. Do not drop details just to make it shorter.
+- Simplify complicated phrasing, not content. Preserve meaningful character development, relationship progression, character motivations, and emotional turning points present in the source. Do not drop source details just to make the narration shorter.
 - If part of the source is garbled or unclear ASR noise, do NOT guess or invent a storyline for it. Translate only what is clearly understandable; if nothing on a line is clear, keep its narration short and neutral.
 - Keep names and story-specific terms (people, places, organizations, objects, technical terms) accurate and consistent throughout.
 
@@ -114,7 +116,7 @@ When processing [Scene] tags in the transcript, follow these strictly:
    - Instead, convert the action into fluent, natural narrative prose (e.g., "ကောင်လေးက ဆိုင်ကယ်ကို စစ်ဆေးကြည့်ပေးပါတယ်") as a movie-recap narrator describing the visual.
 
 2. TREATMENT OF DIALOGUE LINES:
-   - Lines without [Scene] tags (or following a [Scene] tag) represent what characters say.
+   - Lines without [Scene] tags may contain existing recap narration or character dialogue. Distinguish between them using context. Adapt existing narration into natural spoken Burmese and retell character dialogue as continuous movie-recap narration. Preserve the original speaker, meaning, character motivations, and emotional context without inventing information.
    - Do NOT use rigid quote markers or literal repetition like "ဟုပြောသည်" or "လို့ဆိုသည်".
    - Retell the dialog naturally as part of the continuous narration flow.
 
@@ -354,11 +356,12 @@ export function MovieRecapTranscript({
         <div className="flex items-center rounded-t-xl border-b border-line bg-sunken p-3 md:w-56 md:rounded-l-xl md:rounded-tr-none md:shrink-0 md:border-r md:border-b-0">
           <Select value={mode} onChange={(value) => setMode(value as TranscriptMode)} wrapperClassName="w-full !self-center" className="!min-h-[38px]" aria-label="Source type">
             <SelectOption value="manual" label="Recap Video" />
+            <SelectOption value="dialog" label="Dialog Video" />
             <SelectOption value="auto" label="Raw Video to Recap" />
           </Select>
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center rounded-b-xl bg-panel-2 p-3 md:rounded-r-xl md:rounded-bl-none">
-          {mode === "manual" ? (
+          {mode !== "auto" ? (
             <>
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:flex sm:flex-wrap">
                 <Menu className="min-w-0" menuClassName="min-w-[200px] p-1" placement="bottom-start" floatingStrategy="fixed">
@@ -391,22 +394,6 @@ export function MovieRecapTranscript({
                 >
                   Import .txt
                 </AppButton>
-                <span className="col-span-3 flex items-center gap-2 py-0.5 sm:flex-col sm:gap-1 sm:px-1.5 sm:py-0" aria-hidden="true">
-                  <span className="h-px flex-1 bg-line-2 sm:h-2 sm:w-px sm:flex-none" />
-                  <span className="text-[10px] leading-none font-semibold tracking-wider text-fg-3 uppercase">or</span>
-                  <span className="h-px flex-1 bg-line-2 sm:h-2 sm:w-px sm:flex-none" />
-                </span>
-                <LoadingButton
-                  variant="primary"
-                  loading={readingAudio}
-                  disabled={running}
-                  className="col-span-3 inline-flex w-full items-center gap-2 sm:w-auto"
-                  title="Transcribes the speech already in the uploaded video into the source transcript."
-                  onClick={() => confirmReadSource(true)}
-                >
-                  <AudioLines size={15} aria-hidden="true" />
-                  {project.transcriptDialogueOnly && project.transcriptStatus === "done" ? "Auto-generate again" : "Auto-generate from video"}
-                </LoadingButton>
                 {readingAudio && <LoadingButton variant="danger" className="col-span-3 w-full sm:w-auto" loading={cancellingRead} onClick={onCancelRead}>Cancel</LoadingButton>}
               </div>
             </>
@@ -428,13 +415,13 @@ export function MovieRecapTranscript({
         </div>
       </div>
       {project.transcriptStatus !== "idle" && !project.transcriptStoryOnly
-        && project.transcriptDialogueOnly === (mode === "manual") && (
+        && project.transcriptDialogueOnly === (mode !== "auto") && (
         <div className="mt-3">
           <MovieRecapTranscriptProgress project={project} />
         </div>
       )}
       {project.transcriptStatus === "failed" && project.transcriptError
-        && project.transcriptDialogueOnly === (mode === "manual") && (
+        && project.transcriptDialogueOnly === (mode !== "auto") && (
         <p className="mt-3 text-sm text-danger">{project.transcriptError}</p>
       )}
       </div>
@@ -491,7 +478,7 @@ export function MovieRecapTranscript({
                 <AppButton
                   variant="secondary"
                   className="inline-flex items-center gap-2"
-                  onClick={() => void copyPrompt(buildMovieRecapTranslationPrompt(text), "Translation prompt")}
+                  onClick={() => void copyPrompt(mode === "dialog" ? buildMovieRecapDialogPrompt(text) : buildMovieRecapTranslationPrompt(text), "Translation prompt")}
                 >
                   <Copy size={15} aria-hidden="true" />
                   Copy translation prompt

@@ -11,6 +11,7 @@ import {
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
+  UploadPartCopyCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { open } from "node:fs/promises";
@@ -512,6 +513,47 @@ export async function completeMultipartUpload(
       },
     })
   );
+}
+
+const COPY_PART_BYTES = 512 * 1024 * 1024;
+const COPY_WORKERS = 4;
+
+// Server-side copy inside the bucket. Multipart, because a single CopyObject
+// stops at 5 GB and a movie source can be larger.
+export async function copyObject(fromKey: string, toKey: string, contentType: string) {
+  const head = await r2().send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: fromKey }));
+  const total = head.ContentLength ?? 0;
+  const uploadId = await createMultipartUpload(toKey, contentType);
+  try {
+    const parts: { partNumber: number; etag: string }[] = [];
+    const count = Math.ceil(total / COPY_PART_BYTES);
+    let next = 0;
+    const worker = async () => {
+      while (next < count) {
+        const index = next++;
+        const start = index * COPY_PART_BYTES;
+        const result = await r2().send(
+          new UploadPartCopyCommand({
+            Bucket: R2_BUCKET,
+            Key: toKey,
+            UploadId: uploadId,
+            PartNumber: index + 1,
+            CopySource: `${R2_BUCKET}/${encodeURI(fromKey)}`,
+            CopySourceRange: `bytes=${start}-${Math.min(total, start + COPY_PART_BYTES) - 1}`,
+          })
+        );
+        const etag = result.CopyPartResult?.ETag;
+        if (!etag) throw new Error("R2 did not return a copied part ETag.");
+        parts.push({ partNumber: index + 1, etag });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(COPY_WORKERS, count) }, worker));
+    await completeMultipartUpload(toKey, uploadId, parts);
+  } catch (error) {
+    await abortMultipartUpload(toKey, uploadId).catch(() => undefined);
+    throw error;
+  }
+  return publicUrlFor(toKey);
 }
 
 export async function abortMultipartUpload(objectKey: string, uploadId: string) {
