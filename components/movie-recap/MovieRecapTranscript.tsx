@@ -36,7 +36,7 @@ const NARRATION_STYLE = `STYLE
 - Casual, clear, fast-moving, and easy to listen to.
 - Link lines with natural connectors so the narration flows from one line into the next, e.g. "အဲ့ဒီနောက်", "ဒီလိုနဲ့", "အဲဒီအချိန်မှာ", "ဒါပေမယ့်", "တစ်ဖက်မှာတော့", "နောက်တစ်နေ့မှာ", "အဲ့လိုဖြစ်နေရင်း" — only where they sound natural, and without overusing the same one.
 - Describe what happens directly and confidently, as if the narrator is watching it.
-- Labels such as "Man A" or "Woman B" in [Scene] lines mark the same person every time they appear. Never say the label: use the character's name once the dialogue reveals it, otherwise a short natural description (e.g. the bearded man).`;
+- Labels such as "Man A" or "Woman B" in [Scene] lines mark the same person every time they appear. Never say the label: use the character's name when known, or a natural, context-appropriate description or relationship term (e.g. the bearded man). Update character references as relationships evolve (e.g. a stranger becomes a husband after marriage). Avoid repeatedly using generic labels when a clearer reference is available.`;
 
 const NARRATION_WORDING = `WORDING
 - Rewrite English sentence structure into natural Burmese word order. Never translate word-for-word.
@@ -157,7 +157,7 @@ function buildRecapScriptPrompt(sourceText: string, sourceDurationS: number, sha
 
 ABOUT THE TRANSCRIPT
 - Each line starts with a timestamp. Lines tagged [Scene] describe what is on screen; all other lines are what the characters say.
-- Labels such as "Man A" or "Woman B" in [Scene] lines mark the same person every time they appear. Never say the label: use the character's name once the dialogue reveals it, otherwise a short natural description (e.g. the bearded man).
+- Labels such as "Man A" or "Woman B" in [Scene] lines mark the same person every time they appear. Never say the label: use the character's name when known, or a natural, context-appropriate description or relationship term (e.g. the bearded man). Update the reference as relationships evolve.
 - The transcript is machine-made: some dialogue may be misheard, and it does not say who is speaking. If the transcript does not make clear who a person is or who said a line, describe them by what is certain (e.g. "the man in the pinstriped suit") instead of guessing a name or a relationship.
 - Ignore the timestamps for now. A later step matches each line of your script to the footage.
 
@@ -168,13 +168,14 @@ LENGTH BUDGET — this is the main constraint
 
 STORY
 1. First work out the story: who the main characters are, what they want, the event that starts the story, the turning points, and the climax.
-2. Spend the lines on what the story needs most: the event that starts it, major turning points, reveals and twists, and the climax. Add only what is needed so it flows with no gap a viewer would notice. Skip small talk, filler, repeated scenes, and side details.
+2. Spend the lines on what the story needs most: the event that starts it, major character and relationship turning points, reveals and twists, and the climax. Add only what is needed so it flows with no gap a viewer would notice. Skip small talk, filler, repeated scenes, and side details.
 3. Tell the story in the order it happens in the film, so each line can be matched to a later part of the footage than the line before it.
 4. ONE LINE = ONE ON-SCREEN MOMENT. Each line plays over a single clip, so it must describe one thing the viewer can see in one place at one time — one sentence of about ${RECAP_SECONDS_PER_LINE} seconds. Never join two scenes in one line (e.g. "she recovers, and later they leave for the city"). "Same moment" means the same continuous action within about ${RECAP_SECONDS_PER_LINE} seconds of film time — not just the same room or the same conversation. If both moments matter, give each its own line; otherwise keep the more important one.
 5. The transcript may be a complete film or only one part of a longer story. Narrate only what is shown. Do not invent an ending or resolve anything the source does not resolve.
 6. THE LAST LINE: if the story is resolved, end on that resolution. If it is not (the source is one part of a longer story), end on the open threat as a hook — remind the viewer who is still a danger, or what secret or rival is still waiting — so the viewer wants the next part. The hook must still describe something visible on screen near the end of the film (e.g. the rival watching, a threatening look), not only the narrator's comment.
 7. Do not add information that is not in the transcript.
 8. NO REPEATED BEATS. When the same kind of event happens more than once (a power is shown again, a threat is made again, a fight or a rescue happens again), keep the first time it happens and the strongest or most important later time (if different). Drop the other repeats — the viewer already understands.
+9. NARRATIVE CONTINUITY. Avoid unexplained changes in character motivations, relationships, locations, or circumstances. Preserve meaningful developments in character behavior and relationships as the story progresses, when supported by the transcript.
 
 ${NARRATION_STYLE}
 
@@ -185,6 +186,7 @@ FINAL REVIEW (do this before you output)
 2. Shorten any line that runs over about ${RECAP_SECONDS_PER_LINE} seconds by cutting words, not moments.
 3. Never fix length by merging two lines into one — a merged line describes two moments but plays over one clip. Drop the weaker line instead, unless both are the same continuous action within about ${RECAP_SECONDS_PER_LINE} seconds.
 4. Check the line count against the length budget (${minLines}–${maxLines}) once more.
+5. NARRATIVE CONTINUITY: Check that retained moments connect naturally, no important cause-and-effect is missing, and character references reflect their current relationships in the story.
 
 OUTPUT FORMAT
 - One Burmese narration line per row, in story order.
