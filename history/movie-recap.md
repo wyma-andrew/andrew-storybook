@@ -7723,3 +7723,11 @@ subject or connected phrase stranded, making the narration sound unnatural.
 **Supersedes:** the 2026-09-22 prompt requirement for exact source-line text
 alignment. Timestamp preservation, line count, and text beside every timestamp
 remain required.
+
+
+## 2026-12-13 — Optional final-export visual continuity analysis
+
+Approved Phase 1B attaches an independent analysis dispatch after a successful
+full or episode output save. It reads the final MP4 and never feeds a result
+back into planning or rendering. Automatic analysis defaults off and failures
+are stored in analysis runs. See `history/visual-continuity.md`.

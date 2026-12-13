@@ -1,5 +1,6 @@
 "use client";
 
+import { VisualContinuity } from "@/components/VisualContinuity";
 import { VideoPlayer } from "@/components/ui/VideoPlayer";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
@@ -1575,7 +1576,9 @@ function Review({
     <div ref={fullVideoSection} className={`mt-5 rounded-xl border border-line bg-panel-2 p-4 ${episode ? "hidden" : ""}`}>
       <div className="flex items-center gap-2"><Clapperboard size={16} className="text-accent" /><span className="text-sm font-medium">{project.renderIsMock ? "Mock preview" : "Full video"}</span>{project.renderOutputUrl && <RecapV2RenderActions project={project} />}</div>
       {project.renderOutputUrl && project.renderWarning && <Alert variant="warning" condensed title="Timeline warning" description={project.renderWarning} className="mt-4" />}
+      <VisualContinuity variant="v2" projectId={project.id} videoUrl={project.renderOutputUrl}>
       {project.renderOutputUrl ? <RecapV2RenderPlayer project={project} /> : <p className="mt-4 rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No full video yet.</p>}
+      </VisualContinuity>
       <RecapV2SocialPosts project={project} />
     </div>
 
@@ -1594,9 +1597,11 @@ function Review({
         </div>
         {episode.renderStatus === "failed" && episode.renderError && <p className="mt-3 text-sm text-danger">{episode.renderError}</p>}
         {episode.outputUrl && episode.renderWarning && <Alert variant="warning" condensed title="Timeline warning" description={episode.renderWarning} className="mt-4" />}
+        <VisualContinuity key={episode.id} variant="v2" projectId={project.id} episodeId={episode.id} videoUrl={episode.outputUrl}>
         {episode.outputUrl
           ? <VideoPlayer key={episode.outputUrl} src={episode.outputUrl} containerClassName="mt-4 block" className="max-h-[70vh] w-full rounded-md bg-panel" />
           : <p className="mt-4 rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No video for this episode yet.</p>}
+        </VisualContinuity>
         <RecapV2SocialPosts key={episode.id} project={project} episode={episode} />
       </>}
     </div>

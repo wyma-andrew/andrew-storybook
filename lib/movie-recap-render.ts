@@ -1,3 +1,4 @@
+import { autoContinuity } from "./visual-continuity-job";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -1151,6 +1152,7 @@ export async function runMovieRecapRender(
       const { error: restoreError } = await db.from("movie_recap_projects")
         .update(previousRenderState).eq("id", project.id);
       if (restoreError) throw new Error(restoreError.message);
+      await autoContinuity("v1", project.id, savedKey).catch(console.error);
     } else {
       const [outputBuffer, footageBuffer] = await Promise.all([readFile(outputPath), readFile(footagePath)]);
       const outputKey = movieRecapObjectKey(project.id, "render", `recap-${project.id}.mp4`);
@@ -1181,6 +1183,7 @@ export async function runMovieRecapRender(
         })
         .eq("id", project.id);
       if (saveError) throw new Error(saveError.message);
+      await autoContinuity("v1", project.id, outputKey).catch(console.error);
       if (project.renderAudioObjectKey && project.renderAudioObjectKey !== narrationAudioKey) {
         await deleteObject(project.renderAudioObjectKey).catch(() => undefined);
       }

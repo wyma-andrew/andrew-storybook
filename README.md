@@ -157,6 +157,29 @@ Roughly 20x realtime on 1080p (a 2-hour film takes ~6 minutes to scan), so a
 full render is minutes of local CPU before any API call happens. The mock
 render skips this step entirely.
 
+## Local visual continuity analysis
+
+Run the CPU analyzer on a final Recap V1 or V2 MP4. With Python 3.12 and uv:
+
+```bash
+uv run --no-project --python 3.12 --with av==16.1.0 --with scenedetect==0.6.7.1 \
+  --with opencv-python-headless==5.0.0.93 scripts/visual_continuity.py \
+  "/path/to/final.mp4" --warning-duration 4.5 > continuity.json
+```
+
+The terminal summary shows runtime, segment and warning counts, the longest
+view, and a table of warnings. It goes to stderr, so redirecting stdout as
+shown saves the JSON report while leaving the summary visible. JSON timestamps
+are milliseconds on the video's playback timeline. Omit `--warning-duration`
+to get segments without warnings. The example threshold is for testing.
+
+Run the synthetic MP4 regression tests with the same dependencies:
+
+```bash
+uv run --no-project --python 3.12 --with av==16.1.0 --with scenedetect==0.6.7.1 \
+  --with opencv-python-headless==5.0.0.93 -m unittest discover -s scripts -p test_visual_continuity.py
+```
+
 ## Burmese Voice Lab
 
 The authenticated `/labs/voice` page generates short Burmese WAV samples
@@ -209,3 +232,20 @@ docker compose up -d ai-storybook-app-prod
 
 The container reads `.env.docker` (from `.env.example`) and listens on
 `127.0.0.1:3100`.
+
+
+## Visual continuity jobs
+
+Recap V1 and V2 Review expose Analyze Visual Continuity and a project-wide
+Auto Analysis after Rendering switch, initially off. Warning duration starts
+at 4.5 seconds. Each full/episode export has its own report. Failed analysis can
+be retried from Review.
+
+In `next dev`, continuity uses the local worker even if recap jobs use GitHub
+Actions. Install the analyzer dependencies locally and set `CONTINUITY_PYTHON`
+to that environment's Python. The worker inherits the app's server environment.
+Outside development, continuity inherits `RECAP_JOB_RUNNER`. Override either
+default with `CONTINUITY_JOB_RUNNER=local` or `github`. For GitHub dispatch, the
+continuity workflow must be registered on the default branch and present at
+`GITHUB_DISPATCH_REF`, with the existing dispatch and R2/Supabase secrets.
+Scanning progress is indeterminate. Download progress is measured in bytes.

@@ -22,6 +22,11 @@ import type { SplitterListItem, SplitterPatch, SplitterProgress, SplitterProject
 import type { TranscriptProgress, TranscriptProject, TranscriptProjectListItem } from "@/lib/transcript-project";
 
 export type ApiSchema = {
+  "visual-continuity/:variant/:id": {
+    GET: { data: import("./visual-continuity-types").ContinuityState; query: { episode: string; version: string } };
+    POST: { data: { id: string }; body: Record<string, never>; query: { episode: string; version: string } };
+    PATCH: { data: { ok: boolean }; body: { auto_analysis: boolean; warning_seconds: number }; query: { episode: string; version: string } };
+  };
   "transcript-projects": {
     GET: { data: TranscriptProjectListItem[] };
     POST: { data: TranscriptProject; body: {

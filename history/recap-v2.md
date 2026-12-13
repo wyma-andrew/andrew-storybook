@@ -571,3 +571,11 @@ The read dialog offers OpenAI (default) or the Qwen3-VL Modal worker for the
 scene-description pass only. The reasoning, validation numbers and known misses
 are in `history/qwen3-vl.md`. Scene cuts, dialogue reading, the transcript
 format and everything after it are unchanged.
+
+
+## 2026-12-13 — Optional final-export visual continuity analysis
+
+Approved Phase 1B attaches an independent analysis dispatch after a successful
+full or episode output save. It reads the final MP4 and never feeds a result
+back into planning or rendering. Automatic analysis defaults off and failures
+are stored in analysis runs. See `history/visual-continuity.md`.

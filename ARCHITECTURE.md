@@ -109,6 +109,9 @@ lib/
   supabase/                    Session-bound route/server/middleware clients
 
 supabase/migrations/           Ordered, authoritative database schema history
+scripts/visual_continuity.py   CPU detection core with local JSON and terminal reports
+scripts/continuity-job.ts      Independent final-MP4 worker, dispatched locally or by continuity-job.yml
+components/VisualContinuity.tsx V1/V2 full and episode reports and playback seeking
 workers/voice-lab/             Optional Python VoxCPM2 inference service for lab tests
 workers/funasr/                FunASR Paraformer-zh speech worker (Chinese, character stamps)
 workers/whisper-mm/            Whisper large-v3 speech worker (Burmese; auto language for Movie Recap "Other")
@@ -201,6 +204,21 @@ Extracted asset names stay verbatim from the script because synchronization and
 storyboard references are name-based. A recognized real, historical, or
 religious character may carry a separate English `KNOWN IDENTITY` line inside
 its visual prompt to improve image-model recognition without changing that key.
+
+## Visual continuity analysis
+
+V1 and V2 Review wrap full and episode players in `VisualContinuity`.
+`/api/visual-continuity/:variant/:id` uses session RLS to resolve the current
+MP4 and project settings. `continuity_settings` stores default-off automatic
+analysis and the 4.5-second initial warning duration. `continuity_runs` stores
+independent status and JSON reports keyed to the exact R2 output object.
+The worker runs locally in development and can dispatch to a dedicated GitHub
+workflow in production. It downloads the object, runs the Python analyzer,
+and writes only its analysis row. Successful renders dispatch analysis when the
+project setting is enabled. Analysis dispatch errors remain in analysis state.
+Retries create new runs. Reports poll only while active, and stale attempts can
+be retried. Review can download the complete report JSON for the displayed
+completed run. Project deletion cascades through settings and runs.
 
 ## Main feature flows
 
@@ -759,6 +777,7 @@ location/character reference-image rows remain URL-only and unrelated to it. The
 | Shot prompts holding the location reference | `history/shot-location-consistency.md` |
 | Chapter image gallery and R2 uploads | `history/chapter-images.md` |
 | Movie Recap phase-one projects and uploads | `history/movie-recap.md` |
+| Standalone post-render continuity analysis | `history/visual-continuity.md` |
 | Recap V2 (copy of Movie Recap), Recap V3 (copy of Movie Recap) and the old V2's removal | `history/recap-v3.md`, `history/recap-v2.md` |
 | Translated SRT projects and rendering | `history/translate.md` |
 | Per-user feature access and the admin user manager | `history/admin-users.md` |

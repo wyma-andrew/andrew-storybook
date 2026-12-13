@@ -1,0 +1,45 @@
+name: Visual continuity
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: continuity-${{ inputs.run_id }}
+  cancel-in-progress: false
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci --no-audit --no-fund --loglevel=error
+      - run: pip install av==16.1.0 scenedetect==0.6.7.1 opencv-python-headless==5.0.0.93
+      - run: npx tsx scripts/continuity-job.ts "$RUN_ID"
+      - if: failure() || cancelled()
+        run: |
+          node --input-type=module <<'JS'
+          import {createClient} from '@supabase/supabase-js';
+          const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY);
+          const {error}=await db.from('continuity_runs').update({status:'failed',stage:'Failed',error:'Analysis runner stopped. Retry analysis.'}).eq('id',process.env.RUN_ID).in('status',['queued','running']);
+          if(error) throw error;
+          JS
