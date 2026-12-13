@@ -12,6 +12,7 @@ import type {
   MovieRecapLogoPlacement,
   MovieRecapSubtitlePosition,
   MovieRecapSubtitlePreset,
+  MovieRecapTimingMode,
   MovieRecapVoiceId,
 } from "@/lib/constants/movie-recap";
 import type {
@@ -132,6 +133,7 @@ export type MovieRecapProject = {
   fitMode: MovieRecapFitMode;
   dynamicBackgroundBlurEnabled: boolean;
   mirrorEnabled: boolean;
+  timingMode: MovieRecapTimingMode;
   // Divisor on the source crop; 1 is no zoom. NULL means the user has not chosen
   // one and the recommendation for the fit mode applies — see
   // effectiveMovieRecapZoom().
@@ -370,6 +372,7 @@ export type MovieRecapProjectPatch = Partial<{
   fitMode: MovieRecapProject["fitMode"];
   dynamicBackgroundBlurEnabled: boolean;
   mirrorEnabled: boolean;
+  timingMode: MovieRecapTimingMode;
   copyrightZoom: number | null;
   subtitlePreset: MovieRecapProject["subtitlePreset"];
   subtitleSize: MovieRecapProject["subtitleSize"];

@@ -141,6 +141,14 @@ export const MOVIE_RECAP_EDIT = {
   minSourceS: 0.05,
 } as const;
 
+export type MovieRecapTimingMode = "default" | "customize";
+
+export const MOVIE_RECAP_CUSTOM_TIMING = {
+  retainSourceS: 3,
+  skipSourceS: 3,
+  minPlaybackSpeed: 0.5,
+} as const;
+
 // Dissolve over each cadence skip. It blends source frames from the start of the
 // skipped second into the next clip, so the segment keeps its frame count and
 // no timing calculation changes. See history/movie-recap.md 2026-11-12.

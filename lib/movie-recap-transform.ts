@@ -147,19 +147,22 @@ export function holdMotionFilter({
   aspectRatio,
   slotS,
   fps,
+  startFrame = 0,
 }: {
   aspectRatio: MovieRecapProject["aspectRatio"];
   slotS: number;
   fps: number;
+  startFrame?: number;
 }) {
   const [w, h] = MOVIE_RECAP_TARGET_DIMENSIONS[aspectRatio];
   const { zoom, prescale, supersample } = MOVIE_RECAP_HOLD_MOTION;
   // At least two frames, or the `frames - 1` denominator below divides by zero.
-  const frames = Math.max(2, Math.round(slotS * fps));
-  const step = ((zoom - 1) / (frames - 1)).toFixed(6);
+  const frames = Math.max(2, Math.round(slotS * fps) - startFrame);
+  const step = ((zoom - 1) / (frames - 1)).toFixed(startFrame ? 10 : 6);
   // Clamped, because `tpad` deliberately overshoots the slot before the output
   // `-t` cuts back: without the clamp those extra frames would keep zooming.
-  const z = `min(1+${step}*on\\,${zoom.toFixed(4)})`;
+  const progress = startFrame ? `max(0\\,on-${startFrame})` : "on";
+  const z = `min(1+${step}*${progress}\\,${zoom.toFixed(4)})`;
   // The room the zoom opens up, kept centred: a straight push-in, no pan.
   const centre = (dimension: string) => `(${dimension}-${dimension}/zoom)/2`;
   // THE TIMEBASE REBUILD IS NOT OPTIONAL. zoompan hands on frames whose

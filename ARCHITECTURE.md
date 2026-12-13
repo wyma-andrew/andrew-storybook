@@ -260,9 +260,8 @@ every beat through the selected provider in `lib/tts/`, caches each
 content-addressed beat, then stores a combined `narration.wav` and JSON beat
 boundaries in R2. Narration is the master audio timeline. Every beat uses the
 fixed 1.0x post-synthesis narration rate;
-source duration never changes it. Picture follows each resulting beat duration:
-it uses a 0.75x baseline, slows shortage beats to the configured minimum and
-speeds surplus beats up to 1.1x, then trims or freezes whatever is left. Editing and choosing **Re Build
+source duration never changes it. Picture follows each resulting beat duration.
+Editing and choosing **Re Build
 this beat** re-synthesizes only that beat (`POST movie-recaps/:id/script/beat`)
 and saves its length at the configured rate; **Re Build N beats** (`POST
 movie-recaps/:id/script/beats/rebuild`, batches of 4) does the same for many.
@@ -287,12 +286,13 @@ dispatch `.github/workflows/recap-job.yml` instead of running in-process
 (`GET movie-recaps/:id/progress`, then the full row when a status changes) follows
 the run either way.
 
-The render (`lib/movie-recap-render.ts`) is then ffmpeg. The shared timeline
-planner samples each narration beat in a configurable 3 source seconds retained
-/ 1 source second skipped cadence. It uses 0.75x as the picture baseline, may
-slow a shortage beat to the configured minimum or speed a surplus beat up to
-1.1x, then trims or freezes only that
-beat to its narration duration. Footage is never borrowed across beats.
+The ffmpeg render (`lib/movie-recap-render.ts`) uses the shared beat planner
+(`lib/movie-recap-scene-plan.ts`). In Default timing, each beat retains 3 source
+seconds and skips 1. It uses 0.75x as the baseline, slows as far as needed for
+shortages, and speeds surplus footage up to 1.1x before trimming. The saved
+Customize timing mode retains 3 source seconds and skips 3, trims surplus at
+0.75x, slows down to 0.5x for shortages, and fills a remaining gap with a gentle
+zoom on that beat's last frame. Footage stays inside each beat's source bounds.
 Captions follow the cached narration beat timings, and the final MP4 is built
 from the same beat-fitted footage-only frames plus the narration track.
 video stream ends, or selected footage may continue silently after narration

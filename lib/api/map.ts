@@ -94,6 +94,7 @@ export function mapMovieRecapProject(r: Row): MovieRecapProject {
     fitMode: r.fit_mode as MovieRecapProject["fitMode"],
     dynamicBackgroundBlurEnabled: r.dynamic_background_blur_enabled === undefined ? false : Boolean(r.dynamic_background_blur_enabled),
     mirrorEnabled: r.mirror_enabled === undefined ? true : Boolean(r.mirror_enabled),
+    timingMode: r.timing_mode === "customize" ? "customize" : "default",
     copyrightZoom: r.copyright_zoom === null || r.copyright_zoom === undefined ? null : Number(r.copyright_zoom),
     subtitlePreset: r.subtitle_preset as MovieRecapProject["subtitlePreset"],
     subtitleSize: r.subtitle_size == null ? null : Number(r.subtitle_size),

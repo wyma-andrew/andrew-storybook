@@ -8,6 +8,25 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
 `movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations.
 
+## 2026-12-13 — Opt-in 3-on/3-off video timing
+
+**Decision, approved by the user:** V1 stores Default or Customize on the
+project. Default keeps the existing 3-on/1-off cadence and unbounded shortage
+slowdown. Customize retains 3 source seconds, skips 3, trims surplus at the
+0.75x baseline, slows a short beat down to 0.5x as needed, and fills any remaining
+gap with a gentle zoom on its final retained frame. Full and episode renders
+share the saved mode, and the scene timing plan reads it as well.
+
+**Why:** the longer skip is intentional. A bounded slowdown keeps extreme motion
+out of this mode while the last-frame hold preserves the narration and subtitle
+timeline. This amends the 2026-10-01 no-floor/no-freeze decision for Customize.
+
+**Rejected:** reclaiming skipped footage, borrowing from a neighboring block,
+and using the Default dissolve over a Customize skip. Each would show source
+seconds outside the retained windows. Customize rounds picture boundaries from
+cumulative narration time and fails an unverifiable frame count because an
+end-of-export repair could hide a missing frame in an earlier block.
+
 ## 2026-12-12 — "Dialog Video" source type
 
 **Decision, by the user:** the source Select gains "Dialog Video" between

@@ -19,6 +19,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const plan = buildMovieRecapSceneTimingPlan({
     narration: project.renderScript,
     videoSpeed: MOVIE_RECAP_PLAYBACK_SPEED,
+    timingMode: project.timingMode,
   });
   return NextResponse.json({
     plan,

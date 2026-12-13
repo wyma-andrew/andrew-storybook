@@ -464,14 +464,23 @@ export function resolveMovieRecapTimelineRates(
   };
 }
 
-function retainedWindows(windows: SourceWindow[], additional: boolean) {
+type TimelineCadence = { retainSourceS: number; skipSourceS: number };
+
+function retainedWindows(windows: SourceWindow[], additional: boolean, cadence?: TimelineCadence) {
   const kept: MovieRecapTimelineClip[] = [];
-  const stride = MOVIE_RECAP_EDIT.retainSourceS + MOVIE_RECAP_EDIT.skipSourceS;
+  const { retainSourceS, skipSourceS } = cadence ?? MOVIE_RECAP_EDIT;
+  const stride = retainSourceS + skipSourceS;
   for (const window of windows) {
     for (let start = window.sourceStartS; start < window.sourceEndS - 1e-9; start += stride) {
-      const end = Math.min(window.sourceEndS, start + MOVIE_RECAP_EDIT.retainSourceS);
-      if (end - start < MOVIE_RECAP_EDIT.minSourceS) continue;
-      kept.push({ sourceStartS: round3(start), sourceEndS: round3(end), slotS: 0, padS: 0, additional });
+      const end = Math.min(window.sourceEndS, start + retainSourceS);
+      if (end - start < MOVIE_RECAP_EDIT.minSourceS && (!cadence || start > window.sourceStartS)) continue;
+      kept.push({
+        sourceStartS: cadence ? start : round3(start),
+        sourceEndS: cadence ? end : round3(end),
+        slotS: 0,
+        padS: 0,
+        additional,
+      });
     }
   }
   return kept;
@@ -480,16 +489,19 @@ function retainedWindows(windows: SourceWindow[], additional: boolean) {
 export function retainedMovieRecapTimeline(
   windows: SourceWindow[],
   playbackSpeed: number = MOVIE_RECAP_PLAYBACK_SPEED,
-  screenDurationS = Number.POSITIVE_INFINITY
+  screenDurationS = Number.POSITIVE_INFINITY,
+  cadence?: TimelineCadence
 ): MovieRecapTimelineClip[] {
   const clips: MovieRecapTimelineClip[] = [];
   let remaining = screenDurationS;
-  for (const clip of retainedWindows(windows, false)) {
+  for (const clip of retainedWindows(windows, false, cadence)) {
     if (remaining <= 1e-9) break;
     const slotS = Math.min(lengthOf(clip) / playbackSpeed, remaining);
     clips.push({
       ...clip,
-      sourceEndS: round3(clip.sourceStartS + slotS * playbackSpeed),
+      sourceEndS: cadence
+        ? Math.min(clip.sourceEndS, clip.sourceStartS + slotS * playbackSpeed)
+        : round3(clip.sourceStartS + slotS * playbackSpeed),
       slotS,
     });
     remaining -= slotS;

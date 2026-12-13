@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import Link from "next/link";
 import Image from "next/image";
-import { Captions, Check, ChevronLeft, ChevronRight, Clapperboard, Crop, Droplet, MoreHorizontal, Pencil, Plus, RectangleHorizontal, RectangleVertical, Square, Stamp, Trash2, Upload, X } from "lucide-react";
+import { Captions, Check, ChevronLeft, ChevronRight, Clapperboard, Crop, Droplet, MoreHorizontal, Pencil, Plus, RectangleHorizontal, RectangleVertical, Square, Stamp, Timer, Trash2, Upload, X } from "lucide-react";
 import { Alert, ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Select, SelectOption, Switch, toast, useFilePicker } from "@geckoui/geckoui";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import { LogoTemplateDialogContent } from "@/components/movie-recap/LogoTemplateDialog";
@@ -13,6 +13,8 @@ import { Body, Crumb, TopBar, Wrap } from "@/components/ui/Layout";
 import type { MovieRecapEpisode, MovieRecapProject, MovieRecapProjectPatch, MovieRecapSpeechLanguage } from "@/lib/api/types";
 import {
   MOVIE_RECAP_ASPECT_RATIOS,
+  MOVIE_RECAP_CUSTOM_TIMING,
+  MOVIE_RECAP_EDIT,
   MOVIE_RECAP_ZOOM,
   MOVIE_RECAP_FIT_MODES,
   MOVIE_RECAP_LOGO_PLACEMENTS,
@@ -56,6 +58,7 @@ const CUSTOMIZE_FIELDS = [
   "fitMode",
   "dynamicBackgroundBlurEnabled",
   "mirrorEnabled",
+  "timingMode",
   "copyrightZoom",
   "subtitlePreset",
   "subtitleSize",
@@ -126,7 +129,7 @@ const MAX_BLUR_REGIONS = 8;
 const BEAT_REBUILD_BATCH = 4;
 const SCRIPT_MODES = ["normal", "episode"] as const;
 
-type CustomizeTab = "aspect" | "subtitle" | "logo" | "blur";
+type CustomizeTab = "aspect" | "subtitle" | "logo" | "blur" | "timing";
 
 // Icon-only tabs — the label lives in `aria-label`/`title` so the row stays one
 // line at the panel's width.
@@ -135,6 +138,7 @@ const CUSTOMIZE_TABS = [
   { id: "subtitle", label: "Subtitle", Icon: Captions },
   { id: "logo", label: "Logo", Icon: Stamp },
   { id: "blur", label: "Blur", Icon: Droplet },
+  { id: "timing", label: "Video timing", Icon: Timer },
 ] as const satisfies readonly { id: CustomizeTab; label: string; Icon: typeof Crop }[];
 
 function ChoiceButton({ selected, children, onClick, showSelectedIndicator = true }: { selected: boolean; children: React.ReactNode; onClick: () => void; showSelectedIndicator?: boolean }) {
@@ -1183,9 +1187,28 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,.8fr)]">
                   <MovieRecapPreview project={project} videoUrl={videoUrl} previewZoom={effectiveMovieRecapZoom(project)} selectedBlur={selectedBlur} onBlurSelect={setSelectedBlur} onBlurChange={(index, rect) => updateBlur(index, rect)} />
                   <div className="rounded-xl border border-line bg-panel-2 p-4">
-                    <div className="mb-5 grid grid-cols-4 gap-2">
+                    <div className="mb-5 grid grid-cols-5 gap-2">
                       {CUSTOMIZE_TABS.map(({ id, label, Icon }) => <Button key={id} onClick={() => void setTab(id)} aria-label={label} title={label} className={tab === id ? "!border-accent !bg-accent-dim !text-fg" : ""}><Icon size={16} /></Button>)}
                     </div>
+                    {tab === "timing" && (
+                      <div>
+                        <h3 className="mb-2 text-sm font-semibold">Video timing</h3>
+                        <div className="grid grid-cols-2 gap-2">
+                          <ChoiceButton selected={project.timingMode === "default"} onClick={() => merge({ timingMode: "default" })}>Default</ChoiceButton>
+                          <ChoiceButton selected={project.timingMode === "customize"} onClick={() => merge({ timingMode: "customize" })}>Customize</ChoiceButton>
+                        </div>
+                        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-sm">
+                          <dt className="text-fg-2">Retain duration</dt>
+                          <dd>{project.timingMode === "customize" ? MOVIE_RECAP_CUSTOM_TIMING.retainSourceS : MOVIE_RECAP_EDIT.retainSourceS}s</dd>
+                          <dt className="text-fg-2">Skip duration</dt>
+                          <dd>{project.timingMode === "customize" ? MOVIE_RECAP_CUSTOM_TIMING.skipSourceS : MOVIE_RECAP_EDIT.skipSourceS}s</dd>
+                          <dt className="text-fg-2">Minimum playback speed</dt>
+                          <dd>{project.timingMode === "customize" ? `${MOVIE_RECAP_CUSTOM_TIMING.minPlaybackSpeed}x` : "No minimum"}</dd>
+                          <dt className="text-fg-2">Freeze frame fallback</dt>
+                          <dd>{project.timingMode === "customize" ? "On · Gentle zoom" : "Off"}</dd>
+                        </dl>
+                      </div>
+                    )}
                     {tab === "aspect" && <div>
                       <div className="grid grid-cols-3 gap-3">{MOVIE_RECAP_ASPECT_RATIOS.map((item) => {
                         const Icon = item.id === "9:16" ? RectangleVertical : item.id === "1:1" ? Square : RectangleHorizontal;

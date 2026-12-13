@@ -1,9 +1,11 @@
 import {
+  MOVIE_RECAP_CUSTOM_TIMING,
   MOVIE_RECAP_MAX_PLAYBACK_SPEED,
   MOVIE_RECAP_PLAYBACK_SPEED,
   MOVIE_RECAP_TINY_FREEZE_S,
   MOVIE_RECAP_RIBBON_DRIFT_CAP_S,
   type MovieRecapPacing,
+  type MovieRecapTimingMode,
 } from "./constants/movie-recap";
 import type { SourceWindow } from "./movie-recap-shots";
 
@@ -345,11 +347,14 @@ export function buildMovieRecapSceneTimingPlan({
   narration,
   videoSpeed = MOVIE_RECAP_PLAYBACK_SPEED,
   targetFps = MOVIE_RECAP_TARGET_FPS,
+  timingMode = "default",
 }: {
   narration: MovieRecapNarrationSegment[];
   videoSpeed?: number;
   targetFps?: number;
+  timingMode?: MovieRecapTimingMode;
 }): MovieRecapSceneTimingPlan {
+  const custom = timingMode === "customize" ? MOVIE_RECAP_CUSTOM_TIMING : undefined;
   const groups: SceneGroup[] = narration.map((segment, beatIndex) => {
     const sourceStartS = segment.blockStartS ?? segment.shots[0]?.sourceStartS ?? 0;
     const sourceEndS = segment.blockEndS ?? segment.shots[segment.shots.length - 1]?.sourceEndS ?? sourceStartS;
@@ -362,30 +367,36 @@ export function buildMovieRecapSceneTimingPlan({
       targetS: 0,
       clips: retainedMovieRecapTimeline(
         [{ sourceStartS, sourceEndS }],
-        videoSpeed
+        videoSpeed,
+        undefined,
+        custom
       ),
     };
   });
 
   let cursorS = 0;
+  let elapsedNarrationS = 0;
   const planned = groups.map((group, index) => {
-    const endS = Math.round((cursorS + group.narrationS) * targetFps) / targetFps;
-    group.targetS = Math.max(1 / targetFps, endS - cursorS);
+    elapsedNarrationS += group.narrationS;
+    const endS = Math.round((custom ? elapsedNarrationS : cursorS + group.narrationS) * targetFps) / targetFps;
+    group.targetS = Math.max(custom ? 0 : 1 / targetFps, endS - cursorS);
     cursorS = endS;
     const sourceS = group.clips.reduce((total, clip) => total + (clip.sourceEndS - clip.sourceStartS), 0);
     const baselineVideoS = sourceS / videoSpeed;
     const gapS = group.targetS - baselineVideoS;
     const requiredSpeed = sourceS > 0 ? sourceS / group.targetS : 0;
-    const selectedSpeed =
-      gapS > 1e-9 && sourceS > 0
-        ? sourceS / (group.targetS + 1 / targetFps)
-        : -gapS > MOVIE_RECAP_TINY_FREEZE_S
-          ? Math.min(requiredSpeed, MOVIE_RECAP_MAX_PLAYBACK_SPEED)
-          : videoSpeed;
+    let selectedSpeed = videoSpeed;
+    if (gapS > 1e-9 && sourceS > 0) {
+      selectedSpeed = Math.max(custom?.minPlaybackSpeed ?? 0, sourceS / (group.targetS + 1 / targetFps));
+    } else if (!custom && -gapS > MOVIE_RECAP_TINY_FREEZE_S) {
+      selectedSpeed = Math.min(requiredSpeed, MOVIE_RECAP_MAX_PLAYBACK_SPEED);
+    }
     if (selectedSpeed !== videoSpeed) {
       group.clips = retainedMovieRecapTimeline(
         [{ sourceStartS: group.sourceStartS, sourceEndS: group.sourceEndS }],
-        selectedSpeed
+        selectedSpeed,
+        undefined,
+        custom
       );
     }
     const footageS = group.clips.reduce((total, clip) => total + clip.slotS, 0);

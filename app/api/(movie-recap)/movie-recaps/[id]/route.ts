@@ -72,6 +72,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     patch.mirror_enabled = body.mirrorEnabled;
     changesConfiguration = true;
   }
+  if (body?.timingMode !== undefined) {
+    if (body.timingMode !== "default" && body.timingMode !== "customize") {
+      return NextResponse.json({ error: "Invalid video timing mode." }, { status: 400 });
+    }
+    if (body.timingMode !== (current.timing_mode ?? "default")) {
+      patch.timing_mode = body.timingMode;
+      changesConfiguration = true;
+    }
+  }
   if (body?.subtitlePosition !== undefined) {
     if (!isMovieRecapSubtitlePosition(body.subtitlePosition)) return NextResponse.json({ error: "Invalid subtitle position." }, { status: 400 });
     patch.subtitle_position = body.subtitlePosition;
