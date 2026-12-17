@@ -39,7 +39,8 @@ export function RecapSources() {
 }
 
 function SourceList({ onClose, projectId }: { onClose: () => void; projectId?: string }) {
-  const { data: project } = useRead((api) => api("movie-recaps/:id").GET({ params: { id: projectId! } }), { enabled: !!projectId });
+  // Spoosh builds the path even while disabled and throws on a missing id.
+  const { data: project } = useRead((api) => api("movie-recaps/:id").GET({ params: { id: projectId ?? "none" } }), { enabled: !!projectId });
   const { data, loading, error } = useRead((api) => api("recap-sources").GET());
   const { trigger: create, loading: saving } = useWrite((api) => api("recap-sources").POST());
   const [url, setUrl] = useState("");
