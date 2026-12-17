@@ -39,3 +39,5 @@ failed fetch, shows a link icon.
 - **Replaced, by the user:** requiring every title word. Now 70% of the shorter
   side's words is enough, a repeated-download "(1)" is ignored, differing "Part N"
   numbers never match, and the closest match is listed first.
+- **Replaced, by the user:** showing the matched source on top of both tabs. It is
+  now pinned only inside the tab it belongs to (Unused or Used).

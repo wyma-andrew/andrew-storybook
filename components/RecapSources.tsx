@@ -62,9 +62,8 @@ function SourceList({ onClose, projectId }: { onClose: () => void; projectId?: s
   const all = data ?? [];
   const names = projectId && project ? [project.name, project.sourceFileName].filter(Boolean) : [];
   const scores = new Map(all.map((item) => [item.id, matchScore(item, names)]));
-  const matched = all.filter((item) => scores.get(item.id)! > 0).sort((a, b) => scores.get(b.id)! - scores.get(a.id)!);
-  // The current project's source shows on top of both tabs.
-  const items = [...matched, ...all.filter((item) => item.used === used && !scores.get(item.id))];
+  // Array sort is stable, so unmatched sources keep their newest-first order.
+  const items = all.filter((item) => item.used === used).sort((a, b) => scores.get(b.id)! - scores.get(a.id)!);
 
   return (
     <>
