@@ -8,6 +8,20 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
 `movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations.
 
+## 2026-12-17 — Switch project from the header title
+
+**Decision, by the user:** the project title in the editor's header opens a
+modal of the user's projects as cards (cover, title, status) with a search box
+(`components/movie-recap/MovieRecapProjectSwitcher.tsx`). Switching keeps the
+query string except `episode`. A copy-title button sits beside the rename button.
+
+**Replaced, same day:** a searchable dropdown with a hover preview. Its covers
+were too small to pick by, and hover does nothing on touch.
+
+**Consequence:** switching leaves the editor like the "Movie Recap" breadcrumb
+link does, so unsaved edits are dropped without a prompt. The page is keyed by
+project id so no draft carries into the next project.
+
 ## 2026-12-17 — Recap V2 and V3 removed; V1 is "Movie Recap" again
 
 **Decision, requested by the user:** both copies are deleted (pages, API,

@@ -28,6 +28,6 @@ export function TopBar({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Crumb({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-2 text-[13px] text-fg-3 [&>a]:text-fg-2 [&>a]:no-underline hover:[&>a]:text-fg">{children}</div>;
+export function Crumb({ children, className = "text-[13px]" }: { children: React.ReactNode; className?: string }) {
+  return <div className={`flex min-w-0 items-center gap-2 text-fg-3 [&>a]:text-fg-2 [&>a]:no-underline hover:[&>a]:text-fg ${className}`}>{children}</div>;
 }

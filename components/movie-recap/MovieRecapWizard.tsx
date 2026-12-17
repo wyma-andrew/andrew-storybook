@@ -38,6 +38,7 @@ import { MovieRecapScript } from "./MovieRecapScript";
 import { MovieRecapRenderProgress } from "./MovieRecapRenderProgress";
 import MovieRecapRenderHistory from "./MovieRecapRenderHistory";
 import { MovieRecapSource } from "./MovieRecapSource";
+import { MovieRecapProjectSwitcher } from "./MovieRecapProjectSwitcher";
 import { MovieRecapTranscript } from "./MovieRecapTranscript";
 
 const STEP_NAMES = ["Add Source", "Transcript", "Narrative Script", "Customize Video", "Review"];
@@ -1074,7 +1075,7 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
 
   return (
     <>
-      <TopBar><Crumb><Link href="/movie-recap" className="shrink-0 whitespace-nowrap">Movie Recap</Link> <span className="shrink-0">/</span> <span className="min-w-0 truncate text-fg">{project?.name ?? "New project"}</span>{project && <Button variant="ghost" aria-label="Rename project" title="Rename project" className="!h-6 !w-6 shrink-0 !p-0" onClick={openRenameProject}><Pencil size={13} /></Button>}</Crumb></TopBar>
+      <TopBar><Crumb className="text-[15px]"><Link href="/movie-recap" className="shrink-0 whitespace-nowrap">Movie Recap</Link> <span className="shrink-0">/</span> {project ? <MovieRecapProjectSwitcher projectId={project.id} name={project.name} /> : <span className="min-w-0 truncate text-fg">New project</span>}{project && <Button variant="ghost" aria-label="Rename project" title="Rename project" className="!h-6 !w-6 shrink-0 !p-0" onClick={openRenameProject}><Pencil size={13} /></Button>}</Crumb></TopBar>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-line py-4">
           <Wrap wide>
