@@ -44,7 +44,8 @@ function SourceList({ onClose, projectId }: { onClose: () => void; projectId?: s
   const { data, loading, error } = useRead((api) => api("recap-sources").GET());
   const { trigger: create, loading: saving } = useWrite((api) => api("recap-sources").POST());
   const [url, setUrl] = useState("");
-  const [used, setUsed] = useState(false);
+  const [picked, setUsed] = useState<boolean | null>(null);
+  const used = picked ?? false;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -62,6 +63,11 @@ function SourceList({ onClose, projectId }: { onClose: () => void; projectId?: s
   const all = data ?? [];
   const names = projectId && project ? [project.name, project.sourceFileName].filter(Boolean) : [];
   const scores = new Map(all.map((item) => [item.id, matchScore(item, names)]));
+  // Opens on the tab holding this project's source. Set once, so marking it used does not move the tab.
+  if (picked === null && data && (!projectId || project)) {
+    const best = all.filter((item) => scores.get(item.id)! > 0).sort((a, b) => scores.get(b.id)! - scores.get(a.id)!)[0];
+    setUsed(best?.used ?? false);
+  }
   // Array sort is stable, so unmatched sources keep their newest-first order.
   const items = all.filter((item) => item.used === used).sort((a, b) => scores.get(b.id)! - scores.get(a.id)!);
 

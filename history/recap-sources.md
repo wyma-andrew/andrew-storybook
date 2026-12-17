@@ -41,3 +41,7 @@ failed fetch, shows a link icon.
   numbers never match, and the closest match is listed first.
 - **Replaced, by the user:** showing the matched source on top of both tabs. It is
   now pinned only inside the tab it belongs to (Unused or Used).
+- Inside a recap project the dialog opens on the tab holding the matched source,
+  decided once per opening. **Rejected, by the user:** marking a matched source
+  used automatically, since matching is approximate and a started project is not
+  a finished one.
