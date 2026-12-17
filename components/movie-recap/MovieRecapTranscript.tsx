@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, Pencil, ScrollText, Sparkles, Upload } from "lucide-react";
 import { Dialog, Radio, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast, useFilePicker } from "@geckoui/geckoui";
 import type { MovieRecapProject, MovieRecapSpeechLanguage, MovieRecapTranscriptMode } from "@/lib/api/types";
-import { TranscriptInfoBar } from "@/components/TranscriptInfoBar";
+import { TranscriptGapBadge, TranscriptUnreadWarning } from "@/components/TranscriptInfoBar";
 import { Button as AppButton, LoadingButton } from "@/components/ui/Button";
 import { MOVIE_RECAP_SCENE_TAG, formatMovieRecapSourceTranscript, unreadMovieRecapSourceLines } from "@/lib/movie-recap-source-transcript";
 import { parseTimestampedBlocks } from "@/lib/movie-recap-manual-script";
@@ -437,7 +437,8 @@ export function MovieRecapTranscript({
           <div className="flex items-center gap-2 border-b border-line px-4 py-3">
             <FileText size={14} className="text-fg-3" />
             <span className="text-sm font-medium">Source transcript</span>
-            <span className="text-xs text-fg-3">optional{text.trim() ? "" : " · empty"}</span>
+            {!text.trim() && <span className="text-xs text-fg-3">empty</span>}
+            <TranscriptGapBadge text={text} durationS={project.sourceDurationSeconds} />
             <AppButton
               variant="ghost"
               className="ml-auto inline-flex !h-6 items-center gap-1.5 !px-2 !py-0 text-xs"
@@ -448,7 +449,7 @@ export function MovieRecapTranscript({
             </AppButton>
           </div>
           <div className="p-4">
-            <TranscriptInfoBar text={text} durationS={project.sourceDurationSeconds} unreadLines={unread.text === text ? unread.lines : []} />
+            <TranscriptUnreadWarning unreadLines={unread.text === text ? unread.lines : []} />
             <Textarea
               value={text}
               readOnly={!editingSource}

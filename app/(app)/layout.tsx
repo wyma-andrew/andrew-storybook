@@ -1,5 +1,6 @@
 import { Sidebar } from "@/components/Sidebar";
 import { MobileNavProvider } from "@/components/MobileNav";
+import { RecapSources } from "@/components/RecapSources";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,6 +11,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </div>
+      <RecapSources />
     </MobileNavProvider>
   );
 }

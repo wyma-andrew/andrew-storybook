@@ -370,3 +370,8 @@ body{
   .tiptap-doc [data-type="voice-over"]{margin:14px 0;padding:8px 12px}
   .tiptap-doc [data-type="transition"]{font-size:12px;margin:16px 0}
 }
+
+/* The video sources dialog dims the page harder; GeckoUI has no backdrop prop. */
+.GeckoUIDialog__backdrop:has(> .recap-sources-dialog) {
+  background-color: color-mix(in srgb, black 60%, transparent);
+}

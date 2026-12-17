@@ -216,6 +216,13 @@ cascades through settings and runs.
 
 ## Main feature flows
 
+### Video sources
+
+A vertical tab on the right edge of every `(app)` page (accounts with `movie_recap`) opens a
+dialog of saved source video links: `components/RecapSources.tsx`,
+`app/api/(movie-recap)/recap-sources/`, `lib/recap-sources.ts`, table
+`recap_sources` (per user). See `history/recap-sources.md`.
+
 ### Movie Recap (phase one)
 
 - UI: `app/(app)/(movie-recap)/movie-recap/` and `components/movie-recap/`

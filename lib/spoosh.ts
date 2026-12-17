@@ -17,9 +17,18 @@ import type { PromptLabPreview, PromptLabRun, PromptLabRunBody, PromptLabRunSumm
 import type { TranslateProgress, TranslateProject, TranslateProjectListItem, TranslateProjectPatch } from "@/lib/translate";
 import type { CutterListItem, CutterPatch, CutterProgress, CutterProject } from "@/lib/video-cutter";
 import type { SplitterListItem, SplitterPatch, SplitterProgress, SplitterProject } from "@/lib/splitter";
+import type { RecapSource, RecapSourcePatch } from "@/lib/recap-sources";
 import type { TranscriptProgress, TranscriptProject, TranscriptProjectListItem } from "@/lib/transcript-project";
 
 export type ApiSchema = {
+  "recap-sources": {
+    GET: { data: RecapSource[] };
+    POST: { data: RecapSource; body: { url: string } };
+  };
+  "recap-sources/:id": {
+    PATCH: { data: RecapSource; body: RecapSourcePatch };
+    DELETE: { data: null };
+  };
   "visual-continuity/:variant/:id": {
     GET: { data: import("./visual-continuity-types").ContinuityState; query: { episode: string; version: string } };
     POST: { data: { id: string }; body: Record<string, never>; query: { episode: string; version: string } };

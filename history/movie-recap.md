@@ -35,21 +35,23 @@ Visual continuity is Movie Recap only; `continuity_settings.v2_id` is gone. The
 
 ## 2026-12-17 — Info bar above the source transcript
 
-**Decision, by the user:** when the source transcript has text, a bar above it
-shows the line count, the last line's time, the video length, the time left
-after the last line as its own badge, and a track of how far the transcript
-reaches (`components/TranscriptInfoBar.tsx`, shared by Movie Recap and Recap V2).
-The badge is there because the user could not see the difference from the two
-times alone. A separate warning appears when the last import or paste left out
-lines with words, with their count and the first three.
+**Decision, by the user:** a badge beside the "Source transcript" title shows how
+much video is left after the last line (`components/TranscriptInfoBar.tsx`). A
+separate warning above the text appears when the last import or paste left out
+lines with words, with their count and the first three. The word "optional" is
+gone from the title.
+
+**Removed, by the user:** the info box above the text (line count, last line
+time, video length, progress track).
 
 **Why:** an import that drops lines must say so; the 99:58 cut below was silent.
 Any dropped line with a letter counts, so a stamp format nobody has seen yet is
 caught too. Stamps on their own do not count.
 
-**Rejected, by the user:** warning when the transcript ends before the video.
-The two rarely end together (credits, music), so it would fire all the time.
-The times and the badge stay plain information at any size of gap.
+**Changed, by the user:** the badge has three levels by video left after the last
+line: up to 15s plain, over 15s warning, over 60s danger, the last two with a
+warning icon. It replaces the earlier rejection of any such warning (credits and
+music make the two rarely end together). It stays a badge: no alert or message.
 
 **Consequence:** the dropped lines are not stored. The warning goes away on
 reload or when the text is edited.
