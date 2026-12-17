@@ -82,9 +82,9 @@ export function MovieRecapProjectSwitcher({ projectId, name }: { projectId: stri
 
   return (
     <>
-      <Button variant="ghost" title="Switch project" aria-haspopup="dialog" className="!h-auto max-w-[360px] min-w-0 !border-0 !bg-transparent !p-0 text-[15px] font-medium !text-fg underline-offset-4 hover:underline" onClick={openPicker}>
+      <Button variant="ghost" title="Switch project" aria-haspopup="dialog" className="!h-auto max-w-[360px] min-w-0 !gap-0 !border-0 !bg-transparent !p-0 text-[15px] font-medium !text-fg underline-offset-4 hover:underline" onClick={openPicker}>
         <span className="min-w-0 truncate">{name}</span>
-        <ChevronDown size={20} strokeWidth={2.5} className="ml-1.5 shrink-0 text-fg" aria-hidden="true" />
+        <ChevronDown size={20} strokeWidth={2.5} className="shrink-0 text-fg" aria-hidden="true" />
       </Button>
       <Button variant="ghost" aria-label="Copy title" title="Copy title" className="!h-6 !w-6 shrink-0 !p-0" onClick={() => void copyName()}><Copy size={13} /></Button>
     </>
