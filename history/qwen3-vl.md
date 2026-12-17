@@ -2,6 +2,12 @@
 
 Covers: `workers/qwen3-vl/**`.
 
+## 2026-12-17 — Removed
+
+**Decision, by the user:** `workers/qwen3-vl/` and `lib/qwen-vision-worker.ts`
+are deleted. Recap V2, their only caller, was removed the same day. The Modal
+deployment is stopped separately. The entries below describe removed code.
+
 ## 2026-12-11 — Separate Modal vision worker
 
 The user requested a deployment of `Qwen/Qwen3-VL-4B-Instruct` on the existing

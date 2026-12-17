@@ -45,7 +45,7 @@ it("keeps automatic analysis off until enabled", async () => {
   const maybeSingle = vi.fn().mockResolvedValue({ data: { auto_analysis: false } });
   const eq = vi.fn().mockReturnValue({ maybeSingle });
   mocks.from.mockReset().mockReturnValue({ select: () => ({ eq }) });
-  await autoContinuity("v2", "project", "output");
+  await autoContinuity("v1", "project", "output");
   expect(mocks.from).toHaveBeenCalledTimes(1);
   expect(mocks.from).toHaveBeenCalledWith("continuity_settings");
 });

@@ -11,6 +11,47 @@ Covers (current, from 2026-12-11): `app/(app)/(recap-v2)/**`,
 `scripts/recap-v2-job.ts`, `.github/workflows/recap-v2-job.yml`, and
 `supabase/migrations/20261211120000_recap_v2.sql`.
 
+## 2026-12-17 — Removed
+
+Recap V2 and V3 are deleted, code and tables (see `history/movie-recap.md`). The
+entries below describe code that no longer exists.
+
+## 2026-12-17 — Info bar above the source transcript
+
+**Decision, by the user:** when the source transcript has text, a bar above it
+shows the line count, the last line's time, the video length, the time left
+after the last line as its own badge, and a track of how far the transcript
+reaches (`components/TranscriptInfoBar.tsx`, shared by Movie Recap and Recap V2).
+The badge is there because the user could not see the difference from the two
+times alone. A separate warning appears when the last import or paste left out
+lines with words, with their count and the first three.
+
+**Why:** an import that drops lines must say so; the 99:58 cut below was silent.
+Any dropped line with a letter counts, so a stamp format nobody has seen yet is
+caught too. Stamps on their own do not count.
+
+**Rejected, by the user:** warning when the transcript ends before the video.
+The two rarely end together (credits, music), so it would fire all the time.
+The times and the badge stay plain information at any size of gap.
+
+**Consequence:** the dropped lines are not stored. The warning goes away on
+reload or when the text is edited.
+
+## 2026-12-17 — Timestamps past 99:59 are read
+
+**Bug:** caption downloads keep counting minutes (`100:16`), but import, paste
+and `parseTimestampedBlocks` read at most two minute digits. A 108-minute
+transcript stopped at 99:58 with no error, losing 193 lines. In the Burmese
+story such a line joined the block before it.
+
+**Decision, approved by the user:** all three accept three minute digits. The
+source transcript rewrites `100:16` as `1:40:16`, the form auto-generated
+transcripts already use. `75:10` stays as the file has it. The story text is not
+rewritten; its parser reads both forms.
+
+**Consequence:** a transcript imported before this fix is still cut short and
+must be imported again. Movie Recap has the same fix.
+
 ## 2026-12-11 — Scene-aware rendering and bounded slowdown
 
 The render, timing preview and mock now share the clip planner. When saved cuts

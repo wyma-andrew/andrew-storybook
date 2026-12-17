@@ -5,6 +5,12 @@ palettes), `lib/theme.ts`, `components/ThemeProvider.tsx`, the theme item in
 `components/AccountMenu.tsx`, `app/layout.tsx`, the `--scene-*` variables read by
 `lib/constants/scene-colors.ts`.
 
+## 2026-12-13 — Visual Continuity severity colors
+
+High uses the existing danger red. Medium and Low use dedicated orange and
+yellow foreground tokens with colors set for each theme so the severity
+labels stay readable against the warning cards.
+
 ## 2026-09-26 — Video subtitles stay white in both themes
 
 **Decision:** the Translate subtitle preview uses a dedicated `video-subtitle`

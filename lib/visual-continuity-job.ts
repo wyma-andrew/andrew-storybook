@@ -28,9 +28,9 @@ export async function dispatchContinuity(id: string) {
   }
 }
 
-export async function autoContinuity(variant: "v1" | "v2", projectId: string, objectKey: string) {
+export async function autoContinuity(variant: "v1", projectId: string, objectKey: string) {
   const db = supabaseAdmin();
-  const { data: settings } = await db.from("continuity_settings").select("*").eq(variant === "v1" ? "v1_id" : "v2_id", projectId).maybeSingle();
+  const { data: settings } = await db.from("continuity_settings").select("*").eq("v1_id", projectId).maybeSingle();
   if (!settings?.auto_analysis) return;
   const { data, error } = await db.from("continuity_runs").insert({
     settings_id: settings.id, object_key: objectKey, warning_seconds: settings.warning_seconds,

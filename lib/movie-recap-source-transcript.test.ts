@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAutoSourceTranscript, dialogueDuring, dropUnreliableSegments, formatMovieRecapSourceTranscript, formatTranscriptStamp } from "./movie-recap-source-transcript";
+import { buildAutoSourceTranscript, dialogueDuring, dropUnreliableSegments, formatMovieRecapSourceTranscript, formatTranscriptStamp, unreadMovieRecapSourceLines } from "./movie-recap-source-transcript";
 
 describe("formatMovieRecapSourceTranscript", () => {
   it("keeps timestamped source lines and removes translation lines", () => {
@@ -15,6 +15,19 @@ describe("formatMovieRecapSourceTranscript", () => {
 
   it("splits timestamped lines pasted on one line", () => {
     expect(formatMovieRecapSourceTranscript("00:00 first 00:03 second")).toBe("00:00 first\n00:03 second");
+  });
+});
+
+describe("unreadMovieRecapSourceLines", () => {
+  it("reports lines with words but no readable stamp, not bare stamps", () => {
+    expect(unreadMovieRecapSourceLines("00:02 read\n00:04 \n\n[00:06] bracketed\nno stamp")).toEqual(["[00:06] bracketed", "no stamp"]);
+  });
+});
+
+describe("stamps past 99:59", () => {
+  it("keeps lines with three minute digits, as H:MM:SS", () => {
+    expect(formatMovieRecapSourceTranscript("99:58 bersalah.\n100:16 \n\n100:16 Ada yang ambil 108:35 ayo pulang."))
+      .toBe("99:58 bersalah.\n1:40:16 Ada yang ambil\n1:48:35 ayo pulang.");
   });
 });
 

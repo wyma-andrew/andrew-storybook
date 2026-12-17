@@ -162,3 +162,12 @@ describe("manualScriptOverruns", () => {
     ).toEqual([]);
   });
 });
+
+describe("parseTimestampedBlocks past 99:59", () => {
+  it("reads 100:16 and 1:40:16 as the same second", () => {
+    for (const stamp of ["100:16", "1:40:16"]) {
+      const blocks = parseTimestampedBlocks(`99:58 one\n${stamp} two`, 7000);
+      expect(blocks.map((block) => block.startS)).toEqual([5998, 6016]);
+    }
+  });
+});

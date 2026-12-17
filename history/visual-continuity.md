@@ -5,6 +5,11 @@ Covers: `scripts/visual_continuity.py`, `scripts/test_visual_continuity.py`,
 `components/VisualContinuity.tsx`, `app/api/visual-continuity/**`,
 `.github/workflows/continuity-job.yml`, and the continuity schema migration.
 
+## 2026-12-17 — Movie Recap only
+
+Recap V2 was removed, so settings and runs belong to Movie Recap projects alone.
+Entries below that mention V2 are superseded on that point.
+
 ## 2026-12-13 — Phase 1A runs locally on the finished MP4
 
 **Decision:** Decode the final video once with PyAV and use presentation timestamps
@@ -86,3 +91,19 @@ render run on GitHub. The two jobs can be deployed independently. Inheriting the
 recap setting in development made localhost analysis fail with 404 while only
 the recap workflow was registered. Production keeps the recap runner as its
 default, and an explicit continuity runner can override either default.
+
+## 2026-12-13 — Sort and filter warnings by severity
+
+Review displays High at 8 seconds and above, Medium from 6 to under 8 seconds,
+and Low from 4.5 to under 6 seconds. Runs with a lower custom warning threshold
+can contain shorter entries in JSON, but Review omits them from its cards and
+warning count. A higher run threshold can exclude some severity bands.
+
+Warnings default to longest first, with earliest timestamp breaking ties.
+Review can switch to chronological order or filter to one severity. A card
+still seeks the exact start timestamp of its warning. The filter and sort
+operate on the report already loaded for the displayed export.
+
+The warning sort and severity choices live in one Sort & filter menu. A single
+trigger keeps the warning cards close to the heading on narrow screens. The
+active severity also appears on the trigger while a filter is applied.

@@ -5,6 +5,11 @@ Covers: `app/(app)/(recap-v3)/**`, `app/api/(recap-v3)/**`,
 `scripts/recap-v3-job.ts`, `.github/workflows/recap-v3-job.yml`, and
 `supabase/migrations/20261205120100_recap_v3.sql`.
 
+## 2026-12-17 — Removed
+
+Recap V2 and V3 are deleted, code and tables (see `history/movie-recap.md`). The
+entries below describe code that no longer exists.
+
 ## 2026-12-06 — Raw film script length: the story decides, 60 min ceiling
 
 **Decision, by the user** (approved over the square-root budget below): the

@@ -8,6 +8,53 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
 `movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations.
 
+## 2026-12-17 — Recap V2 and V3 removed; V1 is "Movie Recap" again
+
+**Decision, requested by the user:** both copies are deleted (pages, API,
+components, lib, prompts, workflows, jobs) and the V1 labels read "Movie
+Recap". The user chose permanent data removal:
+`20261217000000_drop_recap_v2_v3.sql` drops their six tables. They held no rows
+and R2 had no objects under `recap-v2/` or `recap-v3/`.
+
+Visual continuity is Movie Recap only; `continuity_settings.v2_id` is gone. The
+`/api/visual-continuity/v1/` path keeps its name so open pages keep working.
+
+## 2026-12-17 — Info bar above the source transcript
+
+**Decision, by the user:** when the source transcript has text, a bar above it
+shows the line count, the last line's time, the video length, the time left
+after the last line as its own badge, and a track of how far the transcript
+reaches (`components/TranscriptInfoBar.tsx`, shared by Movie Recap and Recap V2).
+The badge is there because the user could not see the difference from the two
+times alone. A separate warning appears when the last import or paste left out
+lines with words, with their count and the first three.
+
+**Why:** an import that drops lines must say so; the 99:58 cut below was silent.
+Any dropped line with a letter counts, so a stamp format nobody has seen yet is
+caught too. Stamps on their own do not count.
+
+**Rejected, by the user:** warning when the transcript ends before the video.
+The two rarely end together (credits, music), so it would fire all the time.
+The times and the badge stay plain information at any size of gap.
+
+**Consequence:** the dropped lines are not stored. The warning goes away on
+reload or when the text is edited.
+
+## 2026-12-17 — Timestamps past 99:59 are read
+
+**Bug:** caption downloads keep counting minutes (`100:16`), but import, paste
+and `parseTimestampedBlocks` read at most two minute digits. A 108-minute
+transcript stopped at 99:58 with no error, losing 193 lines. In the Burmese
+story such a line joined the block before it.
+
+**Decision, approved by the user:** all three accept three minute digits. The
+source transcript rewrites `100:16` as `1:40:16`, the form auto-generated
+transcripts already use. `75:10` stays as the file has it. The story text is not
+rewritten; its parser reads both forms.
+
+**Consequence:** a transcript imported before this fix is still cut short and
+must be imported again.
+
 ## 2026-12-13 — Opt-in 3-on/3-off video timing
 
 **Decision, approved by the user:** V1 stores Default or Customize on the

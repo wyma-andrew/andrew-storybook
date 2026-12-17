@@ -1,10 +1,34 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
-import { Input, Switch } from "@geckoui/geckoui";
-import { Activity, ArrowRight, CheckCircle2, Clock3, Download, TriangleAlert } from "lucide-react";
+import { Input, Menu, MenuItem, MenuTrigger, Switch } from "@geckoui/geckoui";
+import { Activity, ArrowRight, Check, CheckCircle2, ChevronDown, Clock3, Download, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
 import type { ContinuityReport } from "@/lib/visual-continuity-types";
+
+const WARNING_SEVERITY = {
+  high: { label: "High", color: "text-danger" },
+  medium: { label: "Medium", color: "text-continuity-medium" },
+  low: { label: "Low", color: "text-continuity-low" },
+} as const;
+
+const WARNING_SORT_OPTIONS = [
+  { value: "duration", label: "Duration — Longest First" },
+  { value: "timestamp", label: "Timestamp — Earliest First" },
+] as const;
+
+const WARNING_FILTER_OPTIONS = ["all", "high", "medium", "low"] as const;
+
+type WarningSeverity = keyof typeof WARNING_SEVERITY;
+type WarningSort = (typeof WARNING_SORT_OPTIONS)[number]["value"];
+type WarningFilter = (typeof WARNING_FILTER_OPTIONS)[number];
+
+function warningSeverity(durationMs: number): WarningSeverity | null {
+  if (durationMs >= 8_000) return "high";
+  if (durationMs >= 6_000) return "medium";
+  if (durationMs >= 4_500) return "low";
+  return null;
+}
 
 function timestamp(ms: number) {
   return new Date(ms).toISOString().slice(11, 23);
@@ -23,10 +47,12 @@ function downloadReport(report: ContinuityReport, runId: string) {
 }
 
 export function VisualContinuity({ variant, projectId, episodeId, videoUrl, children }: {
-  variant: "v1" | "v2"; projectId: string; episodeId?: string; videoUrl: string | null; children: ReactNode;
+  variant: "v1"; projectId: string; episodeId?: string; videoUrl: string | null; children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [duration, setDuration] = useState("");
+  const [warningSort, setWarningSort] = useState<WarningSort>("duration");
+  const [severityFilter, setSeverityFilter] = useState<WarningFilter>("all");
   const params = { variant, id: projectId };
   const query = { episode: episodeId ?? "", version: videoUrl ?? "" };
   const { data, error } = useRead(api => api("visual-continuity/:variant/:id").GET({ params, query }), { pollingInterval: ({ data }) => data?.run && ["queued", "running"].includes(data.run.status) ? 10000 : false });
@@ -35,6 +61,15 @@ export function VisualContinuity({ variant, projectId, episodeId, videoUrl, chil
   const run = data?.run;
   const busy = run?.status === "queued" || run?.status === "running";
   const report = run?.report;
+  const warnings = (report?.warnings ?? []).flatMap(warning => {
+    const severity = warningSeverity(warning.duration_ms);
+    return severity ? [{ ...warning, severity }] : [];
+  });
+  const visibleWarnings = warnings
+    .filter(warning => severityFilter === "all" || warning.severity === severityFilter)
+    .sort((a, b) => (
+      (warningSort === "duration" ? b.duration_ms - a.duration_ms : 0) || a.start_ms - b.start_ms
+    ));
   async function settings(auto: boolean) {
     await save.trigger({ params, query, body: { auto_analysis: auto, warning_seconds: Number(duration || data?.warning_seconds || 4.5) } });
   }
@@ -91,7 +126,7 @@ export function VisualContinuity({ variant, projectId, episodeId, videoUrl, chil
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
-            ["Warnings", String(report.summary.warning_count)],
+            ["Warnings", String(warnings.length)],
             ["Longest view", `${(report.summary.longest_continuity_ms / 1000).toFixed(3)} s`],
             ["Segments", String(report.summary.continuity_segment_count)],
             ["Video duration", timestamp(report.summary.video_duration_ms)],
@@ -100,22 +135,70 @@ export function VisualContinuity({ variant, projectId, episodeId, videoUrl, chil
             <p className="mt-1 truncate text-sm font-semibold tabular-nums text-fg">{value}</p>
           </div>)}
         </div>
-        {report.warnings.length > 0 && <div className="mt-5 min-w-0">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h4 className="flex items-center gap-2 text-sm font-medium text-fg"><TriangleAlert size={15} className="text-accent" /> Warnings</h4>
-            <span className="text-xs text-fg-3">Select a time to jump to the video</span>
+        {warnings.length > 0 && <div className="mt-5 min-w-0">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="flex items-center gap-2 text-sm font-medium text-fg"><TriangleAlert size={15} className="text-accent" /> Warnings</h4>
+              <p className="mt-1 text-xs text-fg-3">Select a time to jump to the video</p>
+            </div>
+            <Menu placement="bottom-end" floatingStrategy="fixed" menuClassName="min-w-56 p-1">
+              <MenuTrigger>
+                {({ open, toggleMenu }) => (
+                  <Button type="button" size="sm" aria-haspopup="menu" aria-expanded={open} onClick={toggleMenu}>
+                    Sort &amp; filter
+                    {severityFilter !== "all" && (
+                      <span className={WARNING_SEVERITY[severityFilter].color}>{WARNING_SEVERITY[severityFilter].label}</span>
+                    )}
+                    <ChevronDown size={14} aria-hidden />
+                  </Button>
+                )}
+              </MenuTrigger>
+              <div role="group" aria-label="Sort by">
+                <div className="px-3 py-1 text-xs font-medium text-fg-2" aria-hidden>Sort by</div>
+                {WARNING_SORT_OPTIONS.map(({ value, label }) => (
+                  <MenuItem key={value} onClick={() => setWarningSort(value)}>
+                    <span className="flex w-full items-center gap-2">
+                      {label}
+                      {warningSort === value && <Check size={14} className="ml-auto text-accent" aria-label="Selected" />}
+                    </span>
+                  </MenuItem>
+                ))}
+              </div>
+              <div role="group" aria-label="Severity" className="mt-1 border-t border-line pt-1">
+                <div className="px-3 py-1 text-xs font-medium text-fg-2" aria-hidden>Severity</div>
+                {WARNING_FILTER_OPTIONS.map(value => (
+                  <MenuItem key={value} onClick={() => setSeverityFilter(value)}>
+                    <span className="flex w-full items-center gap-2">
+                      {value === "all" ? "All severities" : WARNING_SEVERITY[value].label}
+                      {severityFilter === value && <Check size={14} className="ml-auto text-accent" aria-label="Selected" />}
+                    </span>
+                  </MenuItem>
+                ))}
+              </div>
+            </Menu>
           </div>
-          <div className="flex max-w-full gap-2 overflow-x-auto pb-2 [scrollbar-color:var(--gecko-ui-scrollbar-thumb)_transparent] [scrollbar-width:thin]" aria-label="Visual continuity warnings">
-          {report.warnings.map(warning => <Button
-            key={warning.start_ms}
-            variant="secondary"
-            className="!h-auto shrink-0 !flex-col !items-start !gap-2 !px-3 !py-3 text-left"
-            onClick={() => seek(warning.start_ms)}
-          >
-            <span className="flex items-center gap-2 whitespace-nowrap font-medium tabular-nums">{timestamp(warning.start_ms)} <ArrowRight size={13} className="text-fg-3" /> {timestamp(warning.end_ms)}</span>
-            <span className="whitespace-nowrap text-xs text-fg-3">{(warning.duration_ms / 1000).toFixed(3)} s · Extended visual continuity</span>
-          </Button>)}
-          </div>
+          {visibleWarnings.length ? (
+            <div key={`${warningSort}:${severityFilter}`} className="flex max-w-full gap-2 overflow-x-auto pb-2 [scrollbar-color:var(--gecko-ui-scrollbar-thumb)_transparent] [scrollbar-width:thin]" aria-label="Visual continuity warnings">
+              {visibleWarnings.map(warning => {
+                const { label, color } = WARNING_SEVERITY[warning.severity];
+                return (
+                  <Button
+                    key={warning.start_ms}
+                    type="button"
+                    variant="secondary"
+                    className="!h-auto shrink-0 !flex-col !items-start !gap-2 !px-3 !py-3 text-left"
+                    onClick={() => seek(warning.start_ms)}
+                  >
+                    <span className="flex items-center gap-2 whitespace-nowrap font-medium tabular-nums">{timestamp(warning.start_ms)} <ArrowRight size={13} className="text-fg-3" /> {timestamp(warning.end_ms)}</span>
+                    <span className="flex items-center gap-2 whitespace-nowrap text-xs tabular-nums text-fg-2">
+                      <span className={`font-semibold ${color}`}>{label}</span>
+                      {(warning.duration_ms / 1000).toFixed(3)} s
+                    </span>
+                  </Button>
+                );
+              })}
+            </div>
+          ) : <p className="text-xs text-fg-2" role="status">No warnings match this severity.</p>}
         </div>}
       </div>}
     </section>

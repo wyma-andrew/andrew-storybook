@@ -1,4 +1,4 @@
-const TIMESTAMPED_LINE = /^\s*((?:(?:\d{1,3}:)?\d{1,2}:\d{2}))\s+(\S.*)\s*$/;
+const TIMESTAMPED_LINE = /^\s*((?:\d{1,3}:)?\d{1,3}:\d{2})\s+(\S.*)\s*$/;
 
 export const MOVIE_RECAP_SCENE_TAG = "[Scene]";
 
@@ -6,22 +6,34 @@ export const MOVIE_RECAP_SCENE_TAG = "[Scene]";
 // characters or punctuation marks is joined to the next with no space.
 const CJK_END = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]$/;
 
-/** Keep only source lines that carry both a timestamp and source text. */
-export function formatMovieRecapSourceTranscript(raw: string) {
+function normalizeStamp(stamp: string) {
+  const longMinutes = stamp.match(/^(\d{3}):(\d{2})$/);
+  return longMinutes ? formatTranscriptStamp(Number(longMinutes[1]) * 60 + Number(longMinutes[2])) : stamp;
+}
+
+function splitSourceLines(raw: string) {
   return raw
     .replace(/\r\n?/g, "\n")
-    .replace(/([^\n])[\t ]+(?=(?:(?:\d{1,3}:)?\d{1,2}:\d{2})\b)/g, "$1\n")
+    .replace(/([^\n])[\t ]+(?=(?:\d{1,3}:)?\d{1,3}:\d{2}\b)/g, "$1\n")
     .split("\n")
-    .map((line) => line.replace(/\s+/g, " ").trim())
+    .map((line) => line.replace(/\s+/g, " ").trim());
+}
+
+/** Lines with words that `formatMovieRecapSourceTranscript` leaves out. A stamp on its own is not one. */
+export function unreadMovieRecapSourceLines(raw: string) {
+  return splitSourceLines(raw).filter((line) => /\p{L}/u.test(line) && !TIMESTAMPED_LINE.test(line));
+}
+
+/** Keep only source lines that carry both a timestamp and source text. */
+export function formatMovieRecapSourceTranscript(raw: string) {
+  return splitSourceLines(raw)
     .flatMap((line) => {
       const match = line.match(TIMESTAMPED_LINE);
-      return match ? [`${match[1]} ${match[2]}`] : [];
+      return match ? [`${normalizeStamp(match[1])} ${match[2]}`] : [];
     })
     .join("\n");
 }
 
-// The script parser reads at most two minute digits, so a film past the hour
-// needs the H:MM:SS form rather than "75:10".
 export function formatTranscriptStamp(seconds: number) {
   const total = Math.max(0, Math.floor(seconds));
   const hours = Math.floor(total / 3600);

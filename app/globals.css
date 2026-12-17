@@ -66,6 +66,8 @@
   --color-danger-bg: var(--c-danger-bg);
   --color-danger-border: var(--c-danger-border);
   --color-danger-hover: var(--c-danger-hover);
+  --color-continuity-medium: var(--c-continuity-medium);
+  --color-continuity-low: var(--c-continuity-low);
 
   --color-kind-character: var(--c-kind-character);
   --color-kind-character-bg: var(--c-kind-character-bg);
@@ -131,6 +133,8 @@ html.dark {
   --c-danger-bg: #160f0f;
   --c-danger-border: #3a1e1e;
   --c-danger-hover: #1e1010;
+  --c-continuity-medium: #f0a365;
+  --c-continuity-low: #e2c257;
 
   --c-kind-character: #7fb3ab;
   --c-kind-character-bg: #0d1614;
@@ -250,6 +254,8 @@ html.light {
   --c-danger-bg: #fbeaea;
   --c-danger-border: #e3bcbc;
   --c-danger-hover: #f7dede;
+  --c-continuity-medium: #98481b;
+  --c-continuity-low: #715600;
 
   --c-kind-character: #256b62;
   --c-kind-character-bg: #e3f0ee;

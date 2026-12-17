@@ -8,22 +8,20 @@ async function target(req: NextRequest, params: Promise<{ variant: string; id: s
   const { unauthorized } = await requireFeature("movie_recap");
   if (unauthorized) return { response: unauthorized };
   const { variant, id } = await params;
-  if (!["v1", "v2"].includes(variant)) return { response: NextResponse.json({ error: "Unknown variant" }, { status: 400 }) };
+  if (variant !== "v1") return { response: NextResponse.json({ error: "Unknown variant" }, { status: 400 }) };
   const db = await supabaseRoute();
-  const table = variant === "v1" ? "movie_recap" : "recap_v2";
-  const { data: project } = await db.from(`${table}_projects`).select("id,render_output_object_key").eq("id", id).single();
+  const { data: project } = await db.from("movie_recap_projects").select("id,render_output_object_key").eq("id", id).single();
   if (!project) return { response: NextResponse.json({ error: "Project unavailable" }, { status: 404 }) };
   const episode = req.nextUrl.searchParams.get("episode");
   let key = project.render_output_object_key as string | null;
   if (episode) {
-    const { data } = await db.from(`${table}_episodes`).select("output_object_key").eq("project_id", id).eq("id", episode).single();
+    const { data } = await db.from("movie_recap_episodes").select("output_object_key").eq("project_id", id).eq("id", episode).single();
     key = data?.output_object_key ?? null;
   }
-  const column = variant === "v1" ? "v1_id" : "v2_id";
-  const { data: settings, error } = await db.from("continuity_settings").upsert(variant === "v1" ? { v1_id: id } : { v2_id: id }, { onConflict: column, ignoreDuplicates: true });
+  const { data: settings, error } = await db.from("continuity_settings").upsert({ v1_id: id }, { onConflict: "v1_id", ignoreDuplicates: true });
   void settings;
   if (error) return { response: NextResponse.json({ error: error.message }, { status: 500 }) };
-  const { data: saved } = await db.from("continuity_settings").select("*").eq(column, id).single();
+  const { data: saved } = await db.from("continuity_settings").select("*").eq("v1_id", id).single();
   const expected = req.nextUrl.searchParams.get("version");
   if (key && expected && new URL(expected).pathname !== new URL(publicUrlFor(key)).pathname) key = null;
   return { db, saved, key };

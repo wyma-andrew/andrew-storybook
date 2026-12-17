@@ -4,8 +4,9 @@ import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, Pencil, ScrollText, Sparkles, Upload } from "lucide-react";
 import { Dialog, Radio, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast, useFilePicker } from "@geckoui/geckoui";
 import type { MovieRecapProject, MovieRecapSpeechLanguage, MovieRecapTranscriptMode } from "@/lib/api/types";
+import { TranscriptInfoBar } from "@/components/TranscriptInfoBar";
 import { Button as AppButton, LoadingButton } from "@/components/ui/Button";
-import { MOVIE_RECAP_SCENE_TAG, formatMovieRecapSourceTranscript } from "@/lib/movie-recap-source-transcript";
+import { MOVIE_RECAP_SCENE_TAG, formatMovieRecapSourceTranscript, unreadMovieRecapSourceLines } from "@/lib/movie-recap-source-transcript";
 import { parseTimestampedBlocks } from "@/lib/movie-recap-manual-script";
 import { buildMovieRecapDialogPrompt } from "@/lib/prompts/movie-recap-dialog";
 import { MOVIE_RECAP_MAX_NARRATION_LINE_CHARS } from "@/lib/constants/movie-recap";
@@ -14,7 +15,8 @@ import { RecapLengthMenu } from "./RecapLengthMenu";
 import { recommendedRecapShare } from "@/lib/movie-recap-recap-length";
 
 function cleanImportedTranscript(raw: string) {
-  return formatMovieRecapSourceTranscript(raw.replace(/&#x20;|&#32;|&nbsp;/gi, " "));
+  const decoded = raw.replace(/&#x20;|&#32;|&nbsp;/gi, " ");
+  return { text: formatMovieRecapSourceTranscript(decoded), unreadLines: unreadMovieRecapSourceLines(decoded) };
 }
 
 
@@ -25,7 +27,7 @@ function formatStamp(seconds: number) {
 function formatTimestampedStoryPaste(raw: string) {
   return raw
     .replace(/\r\n?/g, "\n")
-    .replace(/([^\n])[\t ]+(?=\d{1,2}:\d{2}\b)/g, "$1\n");
+    .replace(/([^\n])[\t ]+(?=\d{1,3}:\d{2}\b)/g, "$1\n");
 }
 
 // Shared by every prompt below so the three never drift apart in voice.
@@ -230,7 +232,7 @@ const TRANSCRIPT_SOURCES = [
   { label: "RedNote Transcript", href: "https://captioner.io/en/rednote" },
 ];
 
-function showTranscriptImport(onImport: (text: string) => void) {
+function showTranscriptImport(onImport: (text: string, unreadLines: string[]) => void) {
   Dialog.show({
     className: "!max-w-lg",
     content: ({ dismiss }) => (
@@ -244,7 +246,7 @@ function TranscriptImportDialog({
   onImport,
 }: {
   dismiss: () => void;
-  onImport: (text: string) => void;
+  onImport: (text: string, unreadLines: string[]) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const { dropzoneRef, dragging, openFilePicker, loading } = useFilePicker<HTMLDivElement>({
@@ -254,12 +256,12 @@ function TranscriptImportDialog({
 
   async function importFile() {
     if (!file) return;
-    const cleaned = cleanImportedTranscript(await file.text());
-    if (!cleaned) {
+    const { text, unreadLines } = cleanImportedTranscript(await file.text());
+    if (!text) {
       toast.error("No timestamped transcript lines were found in that file.");
       return;
     }
-    onImport(cleaned);
+    onImport(text, unreadLines);
     dismiss();
   }
 
@@ -323,6 +325,8 @@ export function MovieRecapTranscript({
   const mode = project.transcriptMode ?? inferredMode;
   const [editingSource, setEditingSource] = useState(false);
   const text = project.transcriptText ?? "";
+  // Holds for the text it was read into; any other text makes it out of date.
+  const [unread, setUnread] = useState<{ text: string; lines: string[] }>({ text: "", lines: [] });
   const script = project.transcriptScript ?? "";
   const story = project.transcriptStory ?? "";
   const longLines = parseTimestampedBlocks(story, Infinity).filter((block) => block.text.length > MOVIE_RECAP_MAX_NARRATION_LINE_CHARS);
@@ -389,8 +393,9 @@ export function MovieRecapTranscript({
                   variant="secondary"
                   className="inline-flex w-full items-center gap-2 sm:w-auto"
                   title="Import the downloaded .txt file"
-                  onClick={() => showTranscriptImport((imported) => {
+                  onClick={() => showTranscriptImport((imported, lines) => {
                     onChange({ transcriptText: imported });
+                    setUnread({ text: imported, lines });
                   })}
                 >
                   Import .txt
@@ -443,6 +448,7 @@ export function MovieRecapTranscript({
             </AppButton>
           </div>
           <div className="p-4">
+            <TranscriptInfoBar text={text} durationS={project.sourceDurationSeconds} unreadLines={unread.text === text ? unread.lines : []} />
             <Textarea
               value={text}
               readOnly={!editingSource}
@@ -456,6 +462,7 @@ export function MovieRecapTranscript({
                 const target = event.currentTarget;
                 const next = `${text.slice(0, target.selectionStart)}${formatted}${text.slice(target.selectionEnd)}`;
                 onChange({ transcriptText: next });
+                setUnread({ text: next, lines: unreadMovieRecapSourceLines(pasted) });
               }}
               rows={14}
               placeholder={editingSource ? "Paste the source transcript here." : "No source transcript yet. Press Edit to type or paste one."}

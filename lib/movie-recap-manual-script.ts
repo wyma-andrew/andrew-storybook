@@ -9,14 +9,14 @@ const OVERRUN_SLACK_S = 1;
 
 export type ManualScriptBlock = { startS: number; endS: number; text: string };
 
-// `HH:MM:SS` or `MM:SS` at the START of a line, either alone or followed by
+// `HH:MM:SS`, `MM:SS` or `MMM:SS` at the START of a line, either alone or followed by
 // that block's words. A stamp anywhere ELSE on the line is part of the sentence,
 // not a new block — "he leaves at 00:01:00 sharp" is narration.
 //
 // Both layouts exist in real scripts: a stamp on its own line above a wrapped
 // paragraph, and one line per stamp when the text was pulled off a video's own
 // narration track. Rejecting the second silently produced ZERO blocks.
-const STAMP = /^\s*(?:(\d{1,3}):)?(\d{1,2}):(\d{2})(?:\s+(\S.*))?\s*$/;
+const STAMP = /^\s*(?:(\d{1,3}):)?(\d{1,3}):(\d{2})(?:\s+(\S.*))?\s*$/;
 
 function secondsOf(match: RegExpMatchArray) {
   const [, hours, minutes, seconds] = match;

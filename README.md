@@ -159,7 +159,7 @@ render skips this step entirely.
 
 ## Local visual continuity analysis
 
-Run the CPU analyzer on a final Recap V1 or V2 MP4. With Python 3.12 and uv:
+Run the CPU analyzer on a final Movie Recap MP4. With Python 3.12 and uv:
 
 ```bash
 uv run --no-project --python 3.12 --with av==16.1.0 --with scenedetect==0.6.7.1 \
@@ -236,7 +236,7 @@ The container reads `.env.docker` (from `.env.example`) and listens on
 
 ## Visual continuity jobs
 
-Recap V1 and V2 Review expose Analyze Visual Continuity and a project-wide
+Movie Recap Review exposes Analyze Visual Continuity and a project-wide
 Auto Analysis after Rendering switch, initially off. Warning duration starts
 at 4.5 seconds. Each full/episode export has its own report. Failed analysis can
 be retried from Review.
