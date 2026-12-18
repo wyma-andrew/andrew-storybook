@@ -63,6 +63,10 @@ jobs:
       TTS_AZURE_ENDPOINT: ${{ secrets.TTS_AZURE_ENDPOINT }}
       VOICE_LAB_WORKER_URL: ${{ secrets.VOICE_LAB_WORKER_URL }}
       VOICE_LAB_WORKER_TOKEN: ${{ secrets.VOICE_LAB_WORKER_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_RECAP_OWNER_ID: ${{ secrets.TELEGRAM_RECAP_OWNER_ID }}
+      TELEGRAM_RECAP_APP_URL: ${{ secrets.TELEGRAM_RECAP_APP_URL }}
       # Same font setup as the Dockerfile: Ubuntu's ffmpeg carries libass,
       # harfbuzz and libopus; Medium/SemiBold Myanmar come from upstream.
       FFMPEG_PATH: ffmpeg

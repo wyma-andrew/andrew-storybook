@@ -1,4 +1,5 @@
 import { applyAdvanceContinuity, FREEZE_VIDEO_ENCODING } from "./movie-recap-freeze";
+import { notifyMovieRecapCompleted } from "./movie-recap-telegram";
 import { autoContinuity } from "./visual-continuity-job";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1159,10 +1160,12 @@ export async function runMovieRecapRender(
         await deleteObject(project.renderAudioObjectKey).catch(() => undefined);
       }
     }
+    const durationS = round2(outputDurationS ?? beatDurations.reduce((total, value) => total + value, 0));
+    if (!mock) await notifyMovieRecapCompleted(db, project, episode, { kind: "render", durationS, warning: timelineWarning });
     return {
       createdAt: new Date().toISOString(),
       mock,
-      durationS: round2(outputDurationS ?? beatDurations.reduce((total, value) => total + value, 0)),
+      durationS,
       beats: narration.length,
       shots: shotLog,
       padS: round2(shotLog.reduce((total, entry) => total + entry.padS, 0)),

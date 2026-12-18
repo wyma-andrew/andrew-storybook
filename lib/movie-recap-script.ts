@@ -13,6 +13,7 @@ import {
   narrationDurationAtRate,
   silentNarrationClip,
 } from "./movie-recap-narration";
+import { notifyMovieRecapCompleted } from "./movie-recap-telegram";
 import { trimFailureMessage } from "./movie-recap";
 import { estimateSpokenSeconds } from "./movie-recap-speech";
 import { writeMovieRecapScript, type RecapColumnSnapshot } from "./movie-recap-episode";
@@ -261,10 +262,12 @@ export async function runMovieRecapScript(
         updated_at: new Date().toISOString(),
       }).eq("id", episode.id);
       if (saveError) throw new Error(saveError.message);
-      await db.from("movie_recap_projects").update(previous ?? {}).eq("id", project.id);
+      const { error: restoreError } = await db.from("movie_recap_projects").update(previous ?? {}).eq("id", project.id);
+      if (restoreError) throw new Error(restoreError.message);
+      await notifyMovieRecapCompleted(db, project, episode, { kind: "narrative", beats: narration.length, failedBeats });
       return narration;
     }
-    await db
+    const { error: saveError } = await db
       .from("movie_recap_projects")
       .update({
         script_status: "ready",
@@ -276,6 +279,8 @@ export async function runMovieRecapScript(
         render_analysis_key: analysisKey,
       })
       .eq("id", project.id);
+    if (saveError) throw new Error(saveError.message);
+    await notifyMovieRecapCompleted(db, project, undefined, { kind: "narrative", beats: narration.length, failedBeats });
     return narration;
   } catch (error) {
     const cancelled = signal.aborted || (error instanceof Error && error.name === "AbortError");

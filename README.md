@@ -126,6 +126,15 @@ already polls. Cancel works unchanged (the pipeline re-reads the row).
    optionally `GITHUB_DISPATCH_REF` (default `main` — the workflow file must be
    on that branch).
 
+Optional Telegram completion notifications: create a bot with BotFather, add it
+as a channel administrator with permission to post, and configure
+`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (channel ID or `@username`), and
+`TELEGRAM_RECAP_OWNER_ID` (the intended Movie Recap owner's Supabase Auth user
+UUID). Optionally set `TELEGRAM_RECAP_APP_URL` to the app's public URL for
+links back to Narrative Script and Review. Put these variables in `.env` for
+local runs and in GitHub Actions secrets for remote runs. Only the configured
+owner's completed narrative builds and real final renders send messages.
+
 A run takes ~30–60s to start. Jobs time out after 300 minutes (GitHub's hard
 cap is 6 hours); a killed run marks the row failed with a link to the run.
 Public repositories get free Linux minutes; private ones share the account's

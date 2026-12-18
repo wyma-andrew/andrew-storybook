@@ -7903,3 +7903,17 @@ the extra setup.
 
 **UI scope:** the experimental Freeze Frame Lab and manual Visual Continuity
 panel are development-only. Advance remains a production render setting.
+
+## 2026-12-18 — Optional Telegram completion notification
+
+The narrative worker and real final render worker send a Telegram channel
+message after their completion rows are successfully saved, including episodes.
+The configuration uses server-only credentials and an explicit project-owner
+UUID, so a shared app cannot send another account's project details to that
+channel. The same worker function serves local and GitHub runs. Mock and lab
+previews do not notify. Telegram failures do not change the saved completion
+state; no retry is attempted because a timed-out send may already have posted.
+
+Notification presentation uses the existing project cover as a Telegram photo
+card, with formatted caption and an inline link to Narrative or Review. A
+missing or rejected cover uses the text message instead.
