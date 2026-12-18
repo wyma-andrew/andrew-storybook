@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: script | render | tiktok
+        description: script | render | archive
         required: true
         type: choice
-        options: [script, render, tiktok]
+        options: [script, render, archive]
       project_id:
         required: true
         type: string
@@ -96,7 +96,7 @@ jobs:
       # and install then runs against stale indexes and can hang for hours.
       # See history/movie-recap.md 2026-11-12.
       - name: Install ffmpeg
-        if: inputs.kind != 'tiktok'
+        if: inputs.kind != 'archive'
         timeout-minutes: 15
         run: |
           APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
@@ -112,7 +112,7 @@ jobs:
           exit 1
 
       - name: Install Myanmar fonts
-        if: inputs.kind != 'tiktok'
+        if: inputs.kind != 'archive'
         run: |
           curl -fsSL -o /tmp/noto.zip "https://github.com/notofonts/myanmar/releases/download/NotoSansMyanmar-v${NOTO_MYANMAR_VERSION}/NotoSansMyanmar-v${NOTO_MYANMAR_VERSION}.zip"
           python3 -m zipfile -e /tmp/noto.zip /tmp/noto
@@ -123,7 +123,7 @@ jobs:
           sudo fc-cache -f
 
       - name: Check ffmpeg filters and encoders
-        if: inputs.kind != 'tiktok'
+        if: inputs.kind != 'archive'
         run: |
           ffmpeg -hide_banner -filters | grep -E ' (subtitles|ass|drawtext) '
           ffmpeg -hide_banner -encoders | grep libopus
@@ -141,11 +141,11 @@ jobs:
           [ -n "$EPISODE_ID" ] && set -- "$@" --episode "$EPISODE_ID" "$PREVIOUS"
           npx tsx scripts/recap-job.ts "$@"
 
-      - name: Run tiktok job
-        if: inputs.kind == 'tiktok'
+      - name: Run archive job
+        if: inputs.kind == 'archive'
         env:
           PROJECT_ID: ${{ inputs.project_id }}
-        run: npx tsx scripts/recap-job.ts tiktok "$PROJECT_ID"
+        run: npx tsx scripts/recap-job.ts archive "$PROJECT_ID"
 
       - uses: actions/setup-python@v5
         if: inputs.kind == 'render' && inputs.advance == 'true'

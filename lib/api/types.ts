@@ -560,7 +560,7 @@ export type AdminUser = {
   features: UserFeatures;
 };
 
-export type TikTokVideo = {
+export type ArchiveVideo = {
   id: string;
   projectId: string | null;
   title: string;

@@ -339,10 +339,10 @@ is not stored server-side.
 
 **Move to TikTok:** a project card action copies the final MP4s and the cover to a
 second R2 account (`R2_ARCHIVE_*`, its own private bucket), then deletes the whole project.
-Moved videos are `tiktok_videos` rows listed at `/movie-recap?tab=archive`
-(`app/api/(movie-recap)/tiktok-videos/`, `movie-recaps/:id/tiktok`,
-`lib/movie-recap-tiktok.ts`, `components/movie-recap/TikTokVideos.tsx`); the copy runs as
-`kind: tiktok` on the recap-job GitHub workflow. See `history/movie-recap.md`.
+Moved videos are `archive_videos` rows listed at `/movie-recap?tab=archive`
+(`app/api/(movie-recap)/archive-videos/`, `movie-recaps/:id/archive`,
+`lib/movie-recap-archive.ts`, `components/movie-recap/ArchiveVideos.tsx`); the copy runs as
+`kind: archive` on the recap-job GitHub workflow. See `history/movie-recap.md`.
 
 A completed render persists three R2 artifacts on `movie_recap_projects`: the
 combined MP4, the processed footage-only MP4, and the cached narration master

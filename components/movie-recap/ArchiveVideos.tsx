@@ -5,33 +5,33 @@ import Image from "next/image";
 import { CircleAlert, Clapperboard, Clock3, Download, Film, Loader2, Play, RotateCw, Trash2, X } from "lucide-react";
 import { ConfirmDialog, Dialog, toast } from "@geckoui/geckoui";
 import { Button, LoadingButton } from "@/components/ui/Button";
-import type { TikTokVideo } from "@/lib/api/types";
+import type { ArchiveVideo } from "@/lib/api/types";
 import { formatBytes, formatDuration } from "@/lib/movie-recap";
 import { apiClient, useWrite } from "@/lib/spoosh";
 
-const REFRESH = ["tiktok-videos", "movie-recaps"];
+const REFRESH = ["archive-videos", "movie-recaps"];
 
-export function TikTokVideos({ videos }: { videos: TikTokVideo[] }) {
-  const { trigger: deleteVideo } = useWrite((api) => api("tiktok-videos/:id").DELETE());
-  const { trigger: retryVideo } = useWrite((api) => api("tiktok-videos/:id/retry").POST());
+export function ArchiveVideos({ videos }: { videos: ArchiveVideo[] }) {
+  const { trigger: deleteVideo } = useWrite((api) => api("archive-videos/:id").DELETE());
+  const { trigger: retryVideo } = useWrite((api) => api("archive-videos/:id/retry").POST());
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  async function download(video: TikTokVideo) {
+  async function download(video: ArchiveVideo) {
     setBusyId(video.id);
-    const result = await apiClient("tiktok-videos/:id/download").GET({ params: { id: video.id } });
+    const result = await apiClient("archive-videos/:id/download").GET({ params: { id: video.id } });
     setBusyId(null);
     if (result.data) window.location.assign(result.data.url);
     else toast.error(result.error?.error ?? "Could not start the download.");
   }
 
-  async function retry(video: TikTokVideo) {
+  async function retry(video: ArchiveVideo) {
     setBusyId(video.id);
     const result = await retryVideo({ params: { id: video.id }, invalidate: REFRESH });
     setBusyId(null);
     if (result.error) toast.error(result.error.error);
   }
 
-  function confirmDelete(video: TikTokVideo) {
+  function confirmDelete(video: ArchiveVideo) {
     const failed = video.status === "failed";
     ConfirmDialog.show({
       title: failed ? "Dismiss this failed move?" : "Delete this video?",
@@ -49,7 +49,7 @@ export function TikTokVideos({ videos }: { videos: TikTokVideo[] }) {
     });
   }
 
-  function play(video: TikTokVideo) {
+  function play(video: ArchiveVideo) {
     if (!video.videoUrl) return;
     Dialog.show({
       className: "max-w-[420px] w-full",

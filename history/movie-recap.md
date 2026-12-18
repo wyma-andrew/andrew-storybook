@@ -4,27 +4,27 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `app/api/(movie-recap)/movie-recaps/**`, `components/movie-recap/**`,
 `lib/constants/movie-recap.ts`, `lib/movie-recap.ts`,
 `lib/movie-recap-render.ts`, `lib/movie-recap-episode.ts`, `lib/movie-recap-episode-target.ts`, `lib/prompts/movie-recap-narration.ts`,
-`lib/r2.ts`, `lib/facebook.ts`, `lib/constants/facebook.ts`, `app/api/facebook/**`, `app/api/(movie-recap)/movie-recap-social-posts/**`, `components/ui/FacebookLogo.tsx`, `lib/spoosh.ts`, `lib/tts/**`, `lib/recap-job-dispatch.ts`, `lib/movie-recap-tiktok.ts`, `lib/movie-recap-project-delete.ts`, `components/movie-recap/TikTokVideos.tsx`, `app/api/(movie-recap)/tiktok-videos/**`,
+`lib/r2.ts`, `lib/facebook.ts`, `lib/constants/facebook.ts`, `app/api/facebook/**`, `app/api/(movie-recap)/movie-recap-social-posts/**`, `components/ui/FacebookLogo.tsx`, `lib/spoosh.ts`, `lib/tts/**`, `lib/recap-job-dispatch.ts`, `lib/movie-recap-archive.ts`, `lib/movie-recap-project-delete.ts`, `components/movie-recap/ArchiveVideos.tsx`, `app/api/(movie-recap)/archive-videos/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
-`movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations, and the `tiktok_videos` migration.
+`movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations, and the `tiktok_videos` / `archive_videos` migrations.
 
 ## 2026-12-19 — Move to TikTok: final video to a second R2 account
 
 **Decision, by the user:** a rendered recap that waits to be posted to TikTok moves to
 a second Cloudflare R2 account (bucket `archive-ai-storybook`, private, `R2_ARCHIVE_*`), so it stops
 costing main-account storage. The project card has **Move to TikTok**; "Your Recap
-Projects" has a `?tab=tiktok` tab listing what was moved (Download and Delete).
+Projects" has a `?tab=archive` tab (first `?tab=tiktok`) listing what was moved (Download and Delete).
 
 - **The whole project is deleted after the move** (option B, chosen over keeping the
   project and deleting only the MP4). Only the final MP4s (full render and each
-  episode output) and the cover survive, as `tiktok_videos` rows keyed
-  `tiktok/<videoId>/`, not under the project prefix. The move cannot be undone: no
+  episode output) and the cover survive, as `archive_videos` rows keyed
+  `archive/<videoId>/`, not under the project prefix. The move cannot be undone: no
   re-editing, no re-render.
 - Cloudflare cannot copy between accounts, so the bytes stream through the process in
   64 MB ranged parts. The project is deleted only after every copy passed a size
   check. Any failure deletes the partial archive objects, marks the rows `failed`
   and leaves the project untouched; Retry reruns it.
-- It runs on the existing GitHub runner (`kind: tiktok`, no ffmpeg install) when
+- It runs on the existing GitHub runner (`kind: archive`, no ffmpeg install) when
   `RECAP_JOB_RUNNER=github`, else in `after()`. The tab polls while a row is `moving`;
   a row stuck `moving` for 30 minutes (`moving_since`, reset by Retry) is marked
   failed so it can be retried or deleted.
@@ -35,9 +35,9 @@ Projects" has a `?tab=tiktok` tab listing what was moved (Download and Delete).
 - **Not checked:** how long a large copy takes on the runner.
 
 **Telegram:** the move sends the existing completion notification
-(`kind: tiktok`): success with the video count, or failure with the error and
+(`kind: archive`): success with the video count, or failure with the error and
 "project not deleted". It is sent **before** the project delete, because the
-notifier checks ownership on the project row. The runner's `tiktok` job does not
+notifier checks ownership on the project row. The runner's `archive` job does not
 install ffmpeg, so the square cover photo fails and the notice falls back to text.
 
 **Hashtags, by the user:** every Movie Recap Telegram notice ends with `#narrative`,
@@ -48,8 +48,16 @@ topics and an env var per topic id) and failure-only archive notices.
 
 **UI renamed to "Archive", by the user:** the tab, card button, dialogs and the
 Telegram notice say Archive (`?tab=archive`), since the storage is not tied to one
-platform. Code names stay `tiktok` (`tiktok_videos`, `tiktok-videos` routes, runner
-kind `tiktok`) on purpose: renaming them needs a migration and a workflow change.
+platform.
+
+**Code renamed to "archive" too, same day, by the user (supersedes "code names stay
+tiktok"):** done while the table held almost no rows. `tiktok_videos` →
+`archive_videos` (constraints, indexes and policies renamed), routes
+`archive-videos` and `movie-recaps/:id/archive`, runner kind `archive`,
+`lib/movie-recap-archive.ts`, `ArchiveVideos.tsx`. New objects go under
+`archive/<id>/`; rows moved before the rename keep `tiktok/<id>/` keys, so delete
+and failure cleanup use the prefix of the stored key, not `archive/<id>/`.
+Telegram uses `kind: archive`, so its tag stays `#archive`.
 
 **Same day, by the user:** the project card's Duplicate button is hidden because it
 is rarely used. `POST movie-recaps/:id/duplicate` stays in place; restoring the

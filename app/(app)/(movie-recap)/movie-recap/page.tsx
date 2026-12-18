@@ -1,20 +1,20 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Archive, Clapperboard, Clock3, Film, Loader2, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog, toast } from "@geckoui/geckoui";
 import { Button, LinkButton } from "@/components/ui/Button";
-import { TikTokVideos } from "@/components/movie-recap/TikTokVideos";
+import { ArchiveVideos } from "@/components/movie-recap/ArchiveVideos";
 import { Body, TopBar, Wrap } from "@/components/ui/Layout";
 import { formatBytes, formatDuration } from "@/lib/movie-recap";
-import type { TikTokVideo } from "@/lib/api/types";
+import type { ArchiveVideo } from "@/lib/api/types";
 import { useRead, useWrite } from "@/lib/spoosh";
 
 function pollWhileMoving({ data }: { data: unknown }) {
-  return (data as TikTokVideo[] | undefined)?.some((video) => video.status === "moving") ? 5000 : false;
+  return (data as ArchiveVideo[] | undefined)?.some((video) => video.status === "moving") ? 5000 : false;
 }
 
 export default function MovieRecapPage() {
@@ -23,10 +23,17 @@ export default function MovieRecapPage() {
 
 function MovieRecapList() {
   const tab = useSearchParams().get("tab") === "archive" ? "archive" : "projects";
-  const { data: projects, loading, error } = useRead((api) => api("movie-recaps").GET());
-  const { data: tiktokVideos = [] } = useRead((api) => api("tiktok-videos").GET(), { pollingInterval: pollWhileMoving });
-  const movingProjectIds = new Set(tiktokVideos.filter((video) => video.status === "moving").map((video) => video.projectId));
-  const { trigger: moveToTikTok } = useWrite((api) => api("movie-recaps/:id/tiktok").POST());
+  const { data: projects, loading, error, trigger: refreshProjects } = useRead((api) => api("movie-recaps").GET());
+  const { data: archiveVideos = [] } = useRead((api) => api("archive-videos").GET(), { pollingInterval: pollWhileMoving });
+  const movingProjectIds = new Set(archiveVideos.filter((video) => video.status === "moving").map((video) => video.projectId));
+  const movingKey = [...movingProjectIds].sort().join(",");
+  const previousMovingKey = useRef(movingKey);
+  // A finished move deletes its project on the server; only the archive list polls, so the project list is refetched here.
+  useEffect(() => {
+    if (previousMovingKey.current && previousMovingKey.current !== movingKey) refreshProjects();
+    previousMovingKey.current = movingKey;
+  }, [movingKey, refreshProjects]);
+  const { trigger: moveToArchive } = useWrite((api) => api("movie-recaps/:id/archive").POST());
   const { trigger: deleteProject } = useWrite((api) => api("movie-recaps/:id").DELETE());
 
   function confirmMove(id: string, name: string) {
@@ -36,7 +43,7 @@ function MovieRecapList() {
       confirmButtonLabel: "Move and delete project",
       cancelButtonLabel: "Cancel",
       onConfirm: async ({ dismiss }) => {
-        const result = await moveToTikTok({ params: { id }, invalidate: ["tiktok-videos", "movie-recaps"] });
+        const result = await moveToArchive({ params: { id }, invalidate: ["archive-videos", "movie-recaps"] });
         if (result.error) toast.error(result.error.error);
         else {
           dismiss();
@@ -69,9 +76,9 @@ function MovieRecapList() {
       <Body><Wrap wide>
         <div className="mb-3 flex items-baseline gap-2.5"><h1 className="text-xl font-semibold">Your Recap Projects</h1><span className="text-[13px] text-fg-3">{projects?.length ?? 0} projects</span></div>
         <div className="mb-5 flex gap-1 border-b border-line">
-          {([["projects", "Projects", projects?.length ?? 0], ["archive", "Archive", tiktokVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "archive" ? "/movie-recap?tab=archive" : "/movie-recap"} replace scroll={false} className={`-mb-px border-b-2 px-3 py-2 text-[13px] no-underline ${tab === key ? "border-fg font-medium text-fg" : "border-transparent text-fg-3 hover:text-fg-2"}`}>{label} <span className="text-fg-3">{count}</span></Link>)}
+          {([["projects", "Projects", projects?.length ?? 0], ["archive", "Archive", archiveVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "archive" ? "/movie-recap?tab=archive" : "/movie-recap"} replace scroll={false} className={`-mb-px border-b-2 px-3 py-2 text-[13px] no-underline ${tab === key ? "border-fg font-medium text-fg" : "border-transparent text-fg-3 hover:text-fg-2"}`}>{label} <span className="text-fg-3">{count}</span></Link>)}
         </div>
-        {tab === "archive" ? <TikTokVideos videos={tiktokVideos} /> : <>
+        {tab === "archive" ? <ArchiveVideos videos={archiveVideos} /> : <>
         {error && <p className="text-danger">Couldn&apos;t load projects: {error.error}</p>}
         {loading && !projects ? <p className="text-fg-3">Loading projects…</p> : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4">

@@ -53,7 +53,7 @@ describe("Movie Recap Telegram notifications", () => {
     configure();
     const fetch = vi.fn<(url: string, options: RequestInit) => Promise<{ ok: boolean }>>(async () => ({ ok: true }));
     vi.stubGlobal("fetch", fetch);
-    await notifyMovieRecapCompleted(db("owner-1"), project, undefined, { kind: "tiktok", videos: 1, error: "Access Denied" });
+    await notifyMovieRecapCompleted(db("owner-1"), project, undefined, { kind: "archive", videos: 1, error: "Access Denied" });
     const body = JSON.parse(String(fetch.mock.calls[0][1].body));
     expect(body.text).toContain("#archive #failed");
     expect(body.reply_markup.inline_keyboard[0][0].url).toContain("?tab=archive");

@@ -10,7 +10,7 @@ type Db = Awaited<ReturnType<typeof supabaseRoute>>;
 type Completion =
   | { kind: "narrative"; beats: number; failedBeats: number }
   | { kind: "render"; durationS: number; warning: string | null }
-  | { kind: "tiktok"; videos: number; error: string | null };
+  | { kind: "archive"; videos: number; error: string | null };
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -39,7 +39,7 @@ export async function notifyMovieRecapCompleted(db: Db, project: Pick<MovieRecap
 
     const title = completion.kind === "narrative"
       ? completion.failedBeats ? "⚠️ Narrative needs review" : "📝 Narrative ready"
-      : completion.kind === "tiktok"
+      : completion.kind === "archive"
         ? completion.error ? "⚠️ Move to Archive failed" : "📦 Moved to Archive"
         : "🎬 Final video ready";
     const lines = [`<b>${title}</b>`, "<i>AI Storybook · Movie Recap</i>", "", `<b>${escapeHtml(project.name.slice(0, 200))}</b>`];
@@ -48,7 +48,7 @@ export async function notifyMovieRecapCompleted(db: Db, project: Pick<MovieRecap
     if (completion.kind === "narrative") {
       lines.push(`<b>Narrative beats:</b> ${completion.beats}`);
       if (completion.failedBeats) lines.push(`⚠️ ${completion.failedBeats} beats need voice repair`);
-    } else if (completion.kind === "tiktok") {
+    } else if (completion.kind === "archive") {
       if (completion.error) lines.push(`<b>Error:</b> ${escapeHtml(completion.error.slice(0, 300))}`, "The project was not deleted. Retry from the Archive tab.");
       else lines.push(`<b>Videos:</b> ${completion.videos}`, "The project was deleted from main storage.");
     } else {
@@ -59,18 +59,18 @@ export async function notifyMovieRecapCompleted(db: Db, project: Pick<MovieRecap
     let replyMarkup: { inline_keyboard: { text: string; url: string }[][] } | undefined;
     if (appUrl) {
       try {
-        const link = new URL(completion.kind === "tiktok" ? "/movie-recap" : `/movie-recap/${project.id}`, appUrl);
-        if (completion.kind === "tiktok") link.searchParams.set("tab", "archive");
+        const link = new URL(completion.kind === "archive" ? "/movie-recap" : `/movie-recap/${project.id}`, appUrl);
+        if (completion.kind === "archive") link.searchParams.set("tab", "archive");
         else link.searchParams.set("step", completion.kind === "narrative" ? "script" : "review");
         if (episode) link.searchParams.set("episode", episode.id);
-        const label = completion.kind === "narrative" ? "Open Narrative" : completion.kind === "tiktok" ? "Open Archive" : "Open Review";
+        const label = completion.kind === "narrative" ? "Open Narrative" : completion.kind === "archive" ? "Open Archive" : "Open Review";
         if (["https:", "http:"].includes(link.protocol)) replyMarkup = { inline_keyboard: [[{ text: label, url: link.toString() }]] };
       } catch { /* An invalid optional link must not prevent the notification. */ }
     }
 
     // Telegram lists every message with a tapped hashtag, which is how old notices are found.
-    const tags = [completion.kind === "tiktok" ? "#archive" : `#${completion.kind}`];
-    if (completion.kind === "tiktok" && completion.error) tags.push("#failed");
+    const tags = [`#${completion.kind}`];
+    if (completion.kind === "archive" && completion.error) tags.push("#failed");
     if ((completion.kind === "narrative" && completion.failedBeats) || (completion.kind === "render" && completion.warning)) tags.push("#review");
     lines.push("", tags.join(" "));
 

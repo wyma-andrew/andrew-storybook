@@ -1,0 +1,17 @@
+alter table tiktok_videos rename to archive_videos;
+
+alter table archive_videos rename constraint tiktok_videos_pkey to archive_videos_pkey;
+alter table archive_videos rename constraint tiktok_videos_owner_id_fkey to archive_videos_owner_id_fkey;
+alter table archive_videos rename constraint tiktok_videos_project_id_fkey to archive_videos_project_id_fkey;
+alter table archive_videos rename constraint tiktok_videos_status_check to archive_videos_status_check;
+alter table archive_videos rename constraint tiktok_videos_video_object_key_key to archive_videos_video_object_key_key;
+alter table archive_videos rename constraint tiktok_videos_cover_object_key_key to archive_videos_cover_object_key_key;
+
+alter index tiktok_videos_owner_created_idx rename to archive_videos_owner_created_idx;
+alter index tiktok_videos_project_idx rename to archive_videos_project_idx;
+
+alter policy tiktok_videos_select_own on archive_videos rename to archive_videos_select_own;
+alter policy tiktok_videos_insert_own on archive_videos rename to archive_videos_insert_own;
+alter policy tiktok_videos_update_own on archive_videos rename to archive_videos_update_own;
+alter policy tiktok_videos_delete_own on archive_videos rename to archive_videos_delete_own;
+alter policy tiktok_videos_feature_gate on archive_videos rename to archive_videos_feature_gate;

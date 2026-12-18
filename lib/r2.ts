@@ -536,8 +536,8 @@ function archive() {
   return archiveClient;
 }
 
-export function tiktokVideoPrefix(videoId: string) {
-  return `tiktok/${videoId}/`;
+export function archiveVideoPrefix(videoId: string) {
+  return `archive/${videoId}/`;
 }
 
 export function presignArchiveGet(objectKey: string, filename?: string, expiresIn = 3600) {

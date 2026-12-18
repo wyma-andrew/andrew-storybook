@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import type { TikTokVideo } from "@/lib/api/types";
-import { expireStaleTikTokMoves } from "@/lib/movie-recap-tiktok";
+import type { ArchiveVideo } from "@/lib/api/types";
+import { expireStaleArchiveMoves } from "@/lib/movie-recap-archive";
 import { archiveConfigured, presignArchiveGet, publicUrlFor } from "@/lib/r2";
 import { supabaseRoute } from "@/lib/supabase/route";
 
 export async function GET() {
   const db = await supabaseRoute();
-  await expireStaleTikTokMoves(db);
-  const { data, error } = await db.from("tiktok_videos").select("*").order("created_at", { ascending: false });
+  await expireStaleArchiveMoves(db);
+  const { data, error } = await db.from("archive_videos").select("*").order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const canSign = archiveConfigured();
-  const videos: TikTokVideo[] = await Promise.all((data ?? []).map(async (row) => {
+  const videos: ArchiveVideo[] = await Promise.all((data ?? []).map(async (row) => {
     const ready = row.status === "ready" && canSign;
     return {
       id: row.id,

@@ -1,6 +1,6 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { requireFeature } from "@/lib/api/auth-guard";
-import { expireStaleTikTokMoves, moveProjectToTikTok, tiktokKeys } from "@/lib/movie-recap-tiktok";
+import { expireStaleArchiveMoves, moveProjectToArchive, archiveKeys } from "@/lib/movie-recap-archive";
 import { dispatchRecapJob, remoteRecapJobsEnabled } from "@/lib/recap-job-dispatch";
 import { archiveConfigured } from "@/lib/r2";
 import { supabaseRoute } from "@/lib/supabase/route";
@@ -17,7 +17,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (unauthorized) return unauthorized;
 
   const db = await supabaseRoute();
-  await expireStaleTikTokMoves(db);
+  await expireStaleArchiveMoves(db);
   const { data: project, error } = await db.from("movie_recap_projects").select("*").eq("id", id).single();
   if (error || !project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
   if (project.render_status === "running" || project.script_status === "running") {
@@ -25,7 +25,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const [{ data: moving }, { data: posts }, { data: episodes }] = await Promise.all([
-    db.from("tiktok_videos").select("id").eq("project_id", id).eq("status", "moving").limit(1),
+    db.from("archive_videos").select("id").eq("project_id", id).eq("status", "moving").limit(1),
     db.from("movie_recap_social_posts").select("id").eq("project_id", id).in("status", ["uploading", "scheduled"]).limit(1),
     db.from("movie_recap_episodes").select("id,name,output_object_key,duration_seconds").eq("project_id", id)
       .not("output_object_key", "is", null).order("start_beat"),
@@ -48,7 +48,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   const rows = videos.map((video) => {
     const videoId = crypto.randomUUID();
-    const keys = tiktokKeys(videoId, project.cover_object_key);
+    const keys = archiveKeys(videoId, project.cover_object_key);
     return {
       id: videoId,
       owner_id: user!.id,
@@ -61,19 +61,19 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       duration_seconds: video.duration,
     };
   });
-  const { error: insertError } = await db.from("tiktok_videos").insert(rows);
+  const { error: insertError } = await db.from("archive_videos").insert(rows);
   if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 });
 
   if (remoteRecapJobsEnabled()) {
     try {
-      await dispatchRecapJob({ kind: "tiktok", projectId: id });
+      await dispatchRecapJob({ kind: "archive", projectId: id });
     } catch (dispatchError) {
       const message = dispatchError instanceof Error ? dispatchError.message : String(dispatchError);
-      await db.from("tiktok_videos").update({ status: "failed", error: message }).eq("project_id", id).eq("status", "moving");
+      await db.from("archive_videos").update({ status: "failed", error: message }).eq("project_id", id).eq("status", "moving");
       return NextResponse.json({ error: message }, { status: 502 });
     }
   } else {
-    after(() => moveProjectToTikTok(db, id));
+    after(() => moveProjectToArchive(db, id));
   }
   return NextResponse.json({ count: rows.length });
 }
