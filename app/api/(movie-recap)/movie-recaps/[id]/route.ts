@@ -7,7 +7,7 @@ import {
   isMovieRecapSubtitlePosition,
   isMovieRecapSubtitlePreset,
 } from "@/lib/constants/movie-recap";
-import { abortMultipartUpload, deletePrefix, movieRecapProjectPrefix } from "@/lib/r2";
+import { deleteMovieRecapProject } from "@/lib/movie-recap-project-delete";
 import { getVoiceById } from "@/lib/tts/voices";
 import { supabaseRoute } from "@/lib/supabase/route";
 
@@ -261,19 +261,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const db = await supabaseRoute();
-  const { data: project, error } = await db.from("movie_recap_projects").select("*").eq("id", id).single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 404 });
-  try {
-    if (project.source_upload_id) await abortMultipartUpload(project.source_object_key, project.source_upload_id);
-    // Everything under the project's prefix, not the keys the row happens to
-    // hold: every superseded render output and its subtitles are objects no
-    // column tracks, and deleting key by key leaks exactly those.
-    await deletePrefix(movieRecapProjectPrefix(id));
-  } catch (storageError) {
-    return NextResponse.json({ error: storageError instanceof Error ? storageError.message : "Could not remove stored files." }, { status: 502 });
-  }
-  const { error: deleteError } = await db.from("movie_recap_projects").delete().eq("id", id);
-  if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });
+  const failure = await deleteMovieRecapProject(await supabaseRoute(), id);
+  if (failure) return NextResponse.json({ error: failure.error }, { status: failure.status });
   return NextResponse.json(null);
 }

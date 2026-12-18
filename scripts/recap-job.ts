@@ -4,6 +4,7 @@
 //
 //   npx tsx scripts/recap-job.ts script <projectId> [--revoice] [--episode <id> <previousJson>]
 //   npx tsx scripts/recap-job.ts render <projectId> [--mock] [--episode <id> <previousJson>]
+//   npx tsx scripts/recap-job.ts tiktok <projectId>
 //   npx tsx scripts/recap-job.ts fail   <kind> <projectId> [episodeId] [previousJson] <message>
 //
 // `fail` is the workflow's `if: failure() || cancelled()` step: a runner that is
@@ -13,6 +14,7 @@ import { mapMovieRecapEpisode, mapMovieRecapProject } from "@/lib/api/map";
 import { episodeProject, type RecapColumnSnapshot } from "@/lib/movie-recap-episode";
 import { runMovieRecapRender } from "@/lib/movie-recap-render";
 import { runMovieRecapScript } from "@/lib/movie-recap-script";
+import { failMovingTikTokVideos, moveProjectToTikTok } from "@/lib/movie-recap-tiktok";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 const db = supabaseAdmin();
@@ -36,6 +38,7 @@ function episodeArgs(args: string[]) {
 }
 
 async function markFailed(kind: string, projectId: string, episodeId: string | undefined, previousJson: string | undefined, message: string) {
+  if (kind === "tiktok") return failMovingTikTokVideos(db, projectId, message);
   const now = new Date().toISOString();
   const statusColumn = kind === "script" ? "script_status" : "render_status";
   if (episodeId) {
@@ -88,6 +91,12 @@ async function main() {
     const renderLog = await runMovieRecapRender(db, project, { mock: args.includes("--mock"), episode, previous });
     console.log(`[recap-job] render ${project.id}${episode ? ` episode ${episode.id}` : ""} -> ${renderLog ? "done" : "failed"}`);
     return Boolean(renderLog);
+  }
+
+  if (kind === "tiktok") {
+    const moved = await moveProjectToTikTok(db, args[0]);
+    console.log(`[recap-job] tiktok ${args[0]} -> ${moved ? "moved" : "failed"}`);
+    return moved;
   }
 
   if (kind === "fail") {

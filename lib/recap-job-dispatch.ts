@@ -23,7 +23,8 @@ type EpisodeScope = { episodeId?: undefined; previous?: undefined } | { episodeI
 
 export type RecapJob =
   | ({ kind: "script"; projectId: string; revoice?: boolean } & EpisodeScope)
-  | ({ kind: "render"; projectId: string; mock: boolean; advance?: boolean } & EpisodeScope);
+  | ({ kind: "render"; projectId: string; mock: boolean; advance?: boolean } & EpisodeScope)
+  | { kind: "tiktok"; projectId: string; episodeId?: undefined; previous?: undefined };
 
 export function remoteRecapJobsEnabled() {
   return process.env.RECAP_JOB_RUNNER === "github";

@@ -27,6 +27,11 @@ const ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
 const ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
 const SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
 
+const ARCHIVE_BUCKET = process.env.R2_ARCHIVE_BUCKET ?? "";
+const ARCHIVE_ACCOUNT_ID = process.env.R2_ARCHIVE_ACCOUNT_ID;
+const ARCHIVE_ACCESS_KEY_ID = process.env.R2_ARCHIVE_ACCESS_KEY_ID;
+const ARCHIVE_SECRET_ACCESS_KEY = process.env.R2_ARCHIVE_SECRET_ACCESS_KEY;
+
 export const R2_BUCKET = process.env.R2_BUCKET ?? "";
 // Public read base ("https://pub-xxxx.r2.dev" or a custom domain). Stored per
 // row at upload time rather than composed at read time — see the migration.
@@ -508,4 +513,105 @@ export async function abortMultipartUpload(objectKey: string, uploadId: string) 
 // are named after scene.shot numbers.
 export function naturalCompare(a: string, b: string) {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+}
+
+
+// Second Cloudflare account holding finished videos that wait for TikTok; see
+// history/movie-recap.md.
+export function archiveConfigured() {
+  return !!(ARCHIVE_ACCOUNT_ID && ARCHIVE_ACCESS_KEY_ID && ARCHIVE_SECRET_ACCESS_KEY && ARCHIVE_BUCKET);
+}
+
+let archiveClient: S3Client | null = null;
+
+function archive() {
+  if (!archiveConfigured()) throw new Error("TikTok storage is not configured — set R2_ARCHIVE_* in .env.");
+  archiveClient ??= new S3Client({
+    region: "auto",
+    endpoint: `https://${ARCHIVE_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId: ARCHIVE_ACCESS_KEY_ID!, secretAccessKey: ARCHIVE_SECRET_ACCESS_KEY! },
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+  });
+  return archiveClient;
+}
+
+export function tiktokVideoPrefix(videoId: string) {
+  return `tiktok/${videoId}/`;
+}
+
+export function presignArchiveGet(objectKey: string, filename?: string, expiresIn = 3600) {
+  return getSignedUrl(
+    archive(),
+    new GetObjectCommand({
+      Bucket: ARCHIVE_BUCKET,
+      Key: objectKey,
+      ...(filename ? { ResponseContentDisposition: `attachment; filename="${filename.replace(/["\\]/g, "-")}"` } : {}),
+    }),
+    { expiresIn }
+  );
+}
+
+export async function deleteArchivePrefix(prefix: string) {
+  let token: string | undefined;
+  do {
+    const listed = await archive().send(
+      new ListObjectsV2Command({ Bucket: ARCHIVE_BUCKET, Prefix: prefix, ContinuationToken: token })
+    );
+    const keys = (listed.Contents ?? []).map((object) => object.Key).filter((key): key is string => !!key);
+    if (keys.length) {
+      await archive().send(new DeleteObjectsCommand({ Bucket: ARCHIVE_BUCKET, Delete: { Objects: keys.map((Key) => ({ Key })) } }));
+    }
+    token = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+  } while (token);
+}
+
+const ARCHIVE_PART_BYTES = 64 * 1024 * 1024;
+const ARCHIVE_ATTEMPTS = 3;
+
+// Cloudflare cannot copy between accounts, so the bytes pass through this
+// process one ranged part at a time. The size check is what lets the caller
+// delete the original afterwards.
+export async function copyToArchive(fromKey: string, toKey: string) {
+  const head = await r2().send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: fromKey }));
+  const total = head.ContentLength ?? 0;
+  const contentType = head.ContentType || "application/octet-stream";
+  const readRange = async (start: number, end: number) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const part = await r2().send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: fromKey, Range: `bytes=${start}-${end}` }));
+        const bytes = Buffer.from((await part.Body?.transformToByteArray()) ?? []);
+        if (bytes.length !== end - start + 1) throw new Error(`Short read for bytes ${start}-${end}.`);
+        return bytes;
+      } catch (error) {
+        if (attempt >= ARCHIVE_ATTEMPTS) throw error;
+      }
+    }
+  };
+
+  if (total <= ARCHIVE_PART_BYTES) {
+    const body = total ? await readRange(0, total - 1) : Buffer.alloc(0);
+    await archive().send(new PutObjectCommand({ Bucket: ARCHIVE_BUCKET, Key: toKey, Body: body, ContentType: contentType }));
+  } else {
+    const created = await archive().send(new CreateMultipartUploadCommand({ Bucket: ARCHIVE_BUCKET, Key: toKey, ContentType: contentType }));
+    const uploadId = created.UploadId;
+    if (!uploadId) throw new Error("R2 did not return a multipart upload id.");
+    try {
+      const parts: { PartNumber: number; ETag: string }[] = [];
+      for (let start = 0, partNumber = 1; start < total; start += ARCHIVE_PART_BYTES, partNumber++) {
+        const body = await readRange(start, Math.min(total, start + ARCHIVE_PART_BYTES) - 1);
+        const uploaded = await archive().send(new UploadPartCommand({ Bucket: ARCHIVE_BUCKET, Key: toKey, UploadId: uploadId, PartNumber: partNumber, Body: body }));
+        if (!uploaded.ETag) throw new Error("R2 did not return an upload part ETag.");
+        parts.push({ PartNumber: partNumber, ETag: uploaded.ETag });
+      }
+      await archive().send(new CompleteMultipartUploadCommand({ Bucket: ARCHIVE_BUCKET, Key: toKey, UploadId: uploadId, MultipartUpload: { Parts: parts } }));
+    } catch (error) {
+      await archive().send(new AbortMultipartUploadCommand({ Bucket: ARCHIVE_BUCKET, Key: toKey, UploadId: uploadId })).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  const copied = await archive().send(new HeadObjectCommand({ Bucket: ARCHIVE_BUCKET, Key: toKey }));
+  if ((copied.ContentLength ?? -1) !== total) throw new Error(`Archive copy of ${fromKey} has the wrong size.`);
+  return total;
 }

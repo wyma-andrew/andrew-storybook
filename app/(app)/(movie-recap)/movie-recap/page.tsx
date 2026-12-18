@@ -1,28 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Clapperboard, Clock3, Copy, Film, Plus, Trash2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Clapperboard, Clock3, Film, Loader2, Plus, Send, Trash2 } from "lucide-react";
 import { ConfirmDialog, toast } from "@geckoui/geckoui";
-import { Button, LinkButton, LoadingButton } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
+import { TikTokVideos } from "@/components/movie-recap/TikTokVideos";
 import { Body, TopBar, Wrap } from "@/components/ui/Layout";
 import { formatBytes, formatDuration } from "@/lib/movie-recap";
+import type { TikTokVideo } from "@/lib/api/types";
 import { useRead, useWrite } from "@/lib/spoosh";
 
+function pollWhileMoving({ data }: { data: unknown }) {
+  return (data as TikTokVideo[] | undefined)?.some((video) => video.status === "moving") ? 5000 : false;
+}
+
 export default function MovieRecapPage() {
+  return <Suspense fallback={null}><MovieRecapList /></Suspense>;
+}
+
+function MovieRecapList() {
+  const tab = useSearchParams().get("tab") === "tiktok" ? "tiktok" : "projects";
   const { data: projects, loading, error } = useRead((api) => api("movie-recaps").GET());
+  const { data: tiktokVideos = [] } = useRead((api) => api("tiktok-videos").GET(), { pollingInterval: pollWhileMoving });
+  const movingProjectIds = new Set(tiktokVideos.filter((video) => video.status === "moving").map((video) => video.projectId));
+  const { trigger: moveToTikTok } = useWrite((api) => api("movie-recaps/:id/tiktok").POST());
   const { trigger: deleteProject } = useWrite((api) => api("movie-recaps/:id").DELETE());
 
-  const { trigger: duplicateProject } = useWrite((api) => api("movie-recaps/:id/duplicate").POST());
-  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
-
-  async function duplicate(id: string) {
-    setDuplicatingId(id);
-    const result = await duplicateProject({ params: { id } });
-    setDuplicatingId(null);
-    if (result.error) toast.error(result.error.error ?? "Could not duplicate the project.");
-    else toast.success("Project duplicated.");
+  function confirmMove(id: string, name: string) {
+    ConfirmDialog.show({
+      title: "Move to TikTok?",
+      content: `The final video of “${name}” moves to TikTok storage. The project, with its source video, transcript and script, is then permanently deleted.`,
+      confirmButtonLabel: "Move and delete project",
+      cancelButtonLabel: "Cancel",
+      onConfirm: async ({ dismiss }) => {
+        const result = await moveToTikTok({ params: { id }, invalidate: ["tiktok-videos", "movie-recaps"] });
+        if (result.error) toast.error(result.error.error);
+        else {
+          dismiss();
+          toast.success("Moving to TikTok storage in the background.");
+        }
+      },
+    });
   }
 
   function confirmDelete(id: string, name: string) {
@@ -46,7 +67,11 @@ export default function MovieRecapPage() {
     <>
       <TopBar><div className="text-[19px] font-medium">Movie Recap</div><div className="ml-auto"><LinkButton variant="primary" href="/movie-recap/new"><Plus size={16} /> New project</LinkButton></div></TopBar>
       <Body><Wrap wide>
-        <div className="mb-5 flex items-baseline gap-2.5"><h1 className="text-xl font-semibold">Your Recap Projects</h1><span className="text-[13px] text-fg-3">{projects?.length ?? 0} projects</span></div>
+        <div className="mb-3 flex items-baseline gap-2.5"><h1 className="text-xl font-semibold">Your Recap Projects</h1><span className="text-[13px] text-fg-3">{projects?.length ?? 0} projects</span></div>
+        <div className="mb-5 flex gap-1 border-b border-line">
+          {([["projects", "Projects", projects?.length ?? 0], ["tiktok", "TikTok", tiktokVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "tiktok" ? "/movie-recap?tab=tiktok" : "/movie-recap"} replace scroll={false} className={`-mb-px border-b-2 px-3 py-2 text-[13px] no-underline ${tab === key ? "border-fg font-medium text-fg" : "border-transparent text-fg-3 hover:text-fg-2"}`}>{label} <span className="text-fg-3">{count}</span></Link>)}
+        </div>
+        {tab === "tiktok" ? <TikTokVideos videos={tiktokVideos} /> : <>
         {error && <p className="text-danger">Couldn&apos;t load projects: {error.error}</p>}
         {loading && !projects ? <p className="text-fg-3">Loading projects…</p> : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4">
@@ -64,11 +89,12 @@ export default function MovieRecapPage() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] text-fg-3"><span className="flex items-center gap-1"><Film size={12} /> {formatBytes(project.sourceSizeBytes)} · {formatDuration(project.sourceDurationSeconds)}</span><span className="flex items-center gap-1"><Clock3 size={12} /> {new Date(project.updatedAt).toLocaleDateString()}</span></div>
                 </div>
               </Link>
-              <div className="flex gap-2 border-t border-line px-3 py-2"><LoadingButton className="!h-8 !px-2.5 text-xs" loading={duplicatingId === project.id} disabled={duplicatingId !== null || project.sourceUploadStatus !== "ready"} onClick={() => duplicate(project.id)}><Copy size={14} /> Duplicate</LoadingButton><Button variant="danger" className="!h-8 !px-2.5 text-xs" onClick={() => confirmDelete(project.id, project.name)}><Trash2 size={14} /> Delete</Button></div>
+              <div className="flex flex-wrap gap-2 border-t border-line px-3 py-2">{movingProjectIds.has(project.id) ? <span className="inline-flex h-8 items-center gap-1 text-xs text-fg-3"><Loader2 size={14} className="animate-spin" /> Moving to TikTok…</span> : <><Button className="!h-8 !px-2.5 text-xs" disabled={project.sourceUploadStatus !== "ready" || project.renderStatus === "running" || project.scriptStatus === "running"} onClick={() => confirmMove(project.id, project.name)}><Send size={14} /> Move to TikTok</Button><Button variant="danger" className="!h-8 !px-2.5 text-xs" onClick={() => confirmDelete(project.id, project.name)}><Trash2 size={14} /> Delete</Button></>}</div>
             </article>)}
             <Link href="/movie-recap/new" className="flex min-h-[248px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 text-fg-3 no-underline hover:border-fg-3 hover:text-fg-2"><div className="grid h-10 w-10 place-items-center rounded-full border border-line-2"><Plus size={22} /></div>Create Recap Project</Link>
           </div>
         )}
+        </>}
       </Wrap></Body>
     </>
   );

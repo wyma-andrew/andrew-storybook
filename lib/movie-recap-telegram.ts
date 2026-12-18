@@ -9,7 +9,8 @@ import type { supabaseRoute } from "./supabase/route";
 type Db = Awaited<ReturnType<typeof supabaseRoute>>;
 type Completion =
   | { kind: "narrative"; beats: number; failedBeats: number }
-  | { kind: "render"; durationS: number; warning: string | null };
+  | { kind: "render"; durationS: number; warning: string | null }
+  | { kind: "tiktok"; videos: number; error: string | null };
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -26,7 +27,7 @@ async function squareCover(url: string) {
   }
 }
 
-export async function notifyMovieRecapCompleted(db: Db, project: MovieRecapProject, episode: MovieRecapEpisode | undefined, completion: Completion) {
+export async function notifyMovieRecapCompleted(db: Db, project: Pick<MovieRecapProject, "id" | "name" | "coverUrl">, episode: MovieRecapEpisode | undefined, completion: Completion) {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
   const ownerId = process.env.TELEGRAM_RECAP_OWNER_ID?.trim();
@@ -38,13 +39,18 @@ export async function notifyMovieRecapCompleted(db: Db, project: MovieRecapProje
 
     const title = completion.kind === "narrative"
       ? completion.failedBeats ? "⚠️ Narrative needs review" : "📝 Narrative ready"
-      : "🎬 Final video ready";
+      : completion.kind === "tiktok"
+        ? completion.error ? "⚠️ Move to TikTok failed" : "📦 Moved to TikTok storage"
+        : "🎬 Final video ready";
     const lines = [`<b>${title}</b>`, "<i>AI Storybook · Movie Recap</i>", "", `<b>${escapeHtml(project.name.slice(0, 200))}</b>`];
     if (episode) lines.push(`<b>Episode:</b> ${escapeHtml(episode.name.slice(0, 100))}`);
     lines.push("");
     if (completion.kind === "narrative") {
       lines.push(`<b>Narrative beats:</b> ${completion.beats}`);
       if (completion.failedBeats) lines.push(`⚠️ ${completion.failedBeats} beats need voice repair`);
+    } else if (completion.kind === "tiktok") {
+      if (completion.error) lines.push(`<b>Error:</b> ${escapeHtml(completion.error.slice(0, 300))}`, "The project was not deleted. Retry from the TikTok tab.");
+      else lines.push(`<b>Videos:</b> ${completion.videos}`, "The project was deleted from main storage.");
     } else {
       lines.push(`<b>Duration:</b> ${formatDuration(completion.durationS)}`);
       if (completion.warning) lines.push("⚠️ Timeline warning: review before publishing");
@@ -53,10 +59,12 @@ export async function notifyMovieRecapCompleted(db: Db, project: MovieRecapProje
     let replyMarkup: { inline_keyboard: { text: string; url: string }[][] } | undefined;
     if (appUrl) {
       try {
-        const link = new URL(`/movie-recap/${project.id}`, appUrl);
-        link.searchParams.set("step", completion.kind === "narrative" ? "script" : "review");
+        const link = new URL(completion.kind === "tiktok" ? "/movie-recap" : `/movie-recap/${project.id}`, appUrl);
+        if (completion.kind === "tiktok") link.searchParams.set("tab", "tiktok");
+        else link.searchParams.set("step", completion.kind === "narrative" ? "script" : "review");
         if (episode) link.searchParams.set("episode", episode.id);
-        if (["https:", "http:"].includes(link.protocol)) replyMarkup = { inline_keyboard: [[{ text: completion.kind === "narrative" ? "Open Narrative" : "Open Review", url: link.toString() }]] };
+        const label = completion.kind === "narrative" ? "Open Narrative" : completion.kind === "tiktok" ? "Open TikTok" : "Open Review";
+        if (["https:", "http:"].includes(link.protocol)) replyMarkup = { inline_keyboard: [[{ text: label, url: link.toString() }]] };
       } catch { /* An invalid optional link must not prevent the notification. */ }
     }
 

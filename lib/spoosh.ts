@@ -6,7 +6,7 @@ import { invalidationPlugin } from "@spoosh/plugin-invalidation";
 import { cachePlugin } from "@spoosh/plugin-cache";
 import { optimisticPlugin } from "@spoosh/plugin-optimistic";
 import { pollingPlugin } from "@spoosh/plugin-polling";
-import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage } from "@/lib/api/types";
+import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage, TikTokVideo } from "@/lib/api/types";
 import type { CoverageMode } from "@/lib/constants/coverage-modes";
 import type { CharacterLook } from "@/lib/character-looks";
 import type { UserFeatures } from "@/lib/constants/features";
@@ -425,6 +425,21 @@ export type ApiSchema = {
   };
   "facebook/page": {
     GET: { data: { name: string; pictureUrl: string | null } };
+  };
+  "movie-recaps/:id/tiktok": {
+    POST: { data: { count: number } };
+  };
+  "tiktok-videos": {
+    GET: { data: TikTokVideo[] };
+  };
+  "tiktok-videos/:id": {
+    DELETE: { data: null };
+  };
+  "tiktok-videos/:id/download": {
+    GET: { data: { url: string } };
+  };
+  "tiktok-videos/:id/retry": {
+    POST: { data: null };
   };
   "movie-recaps/:id/facebook": {
     POST: { data: MovieRecapSocialPost; body: { description: string; publishAt: string } };

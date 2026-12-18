@@ -559,3 +559,16 @@ export type AdminUser = {
   lastSignInAt: string | null;
   features: UserFeatures;
 };
+
+export type TikTokVideo = {
+  id: string;
+  projectId: string | null;
+  title: string;
+  status: "moving" | "ready" | "failed";
+  error: string | null;
+  sizeBytes: number | null;
+  durationSeconds: number | null;
+  videoUrl: string | null;
+  coverUrl: string | null;
+  createdAt: string;
+};

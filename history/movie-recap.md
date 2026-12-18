@@ -4,9 +4,45 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `app/api/(movie-recap)/movie-recaps/**`, `components/movie-recap/**`,
 `lib/constants/movie-recap.ts`, `lib/movie-recap.ts`,
 `lib/movie-recap-render.ts`, `lib/movie-recap-episode.ts`, `lib/movie-recap-episode-target.ts`, `lib/prompts/movie-recap-narration.ts`,
-`lib/r2.ts`, `lib/facebook.ts`, `lib/constants/facebook.ts`, `app/api/facebook/**`, `app/api/(movie-recap)/movie-recap-social-posts/**`, `components/ui/FacebookLogo.tsx`, `lib/spoosh.ts`, `lib/tts/**`, `lib/recap-job-dispatch.ts`,
+`lib/r2.ts`, `lib/facebook.ts`, `lib/constants/facebook.ts`, `app/api/facebook/**`, `app/api/(movie-recap)/movie-recap-social-posts/**`, `components/ui/FacebookLogo.tsx`, `lib/spoosh.ts`, `lib/tts/**`, `lib/recap-job-dispatch.ts`, `lib/movie-recap-tiktok.ts`, `lib/movie-recap-project-delete.ts`, `components/movie-recap/TikTokVideos.tsx`, `app/api/(movie-recap)/tiktok-videos/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
-`movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations.
+`movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations, and the `tiktok_videos` migration.
+
+## 2026-12-19 — Move to TikTok: final video to a second R2 account
+
+**Decision, by the user:** a rendered recap that waits to be posted to TikTok moves to
+a second Cloudflare R2 account (bucket `archive-ai-storybook`, private, `R2_ARCHIVE_*`), so it stops
+costing main-account storage. The project card has **Move to TikTok**; "Your Recap
+Projects" has a `?tab=tiktok` tab listing what was moved (Download and Delete).
+
+- **The whole project is deleted after the move** (option B, chosen over keeping the
+  project and deleting only the MP4). Only the final MP4s (full render and each
+  episode output) and the cover survive, as `tiktok_videos` rows keyed
+  `tiktok/<videoId>/`, not under the project prefix. The move cannot be undone: no
+  re-editing, no re-render.
+- Cloudflare cannot copy between accounts, so the bytes stream through the process in
+  64 MB ranged parts. The project is deleted only after every copy passed a size
+  check. Any failure deletes the partial archive objects, marks the rows `failed`
+  and leaves the project untouched; Retry reruns it.
+- It runs on the existing GitHub runner (`kind: tiktok`, no ffmpeg install) when
+  `RECAP_JOB_RUNNER=github`, else in `after()`. The tab polls while a row is `moving`;
+  a row stuck `moving` for 30 minutes (`moving_since`, reset by Retry) is marked
+  failed so it can be retried or deleted.
+- Refused while a run is in progress, while a Facebook post for the project is
+  `uploading` or `scheduled` (Meta pulls the MP4 from the main account), and for a
+  mock-preview output.
+- The full render has no stored duration, so its card shows size only.
+- **Not checked:** how long a large copy takes on the runner.
+
+**Telegram:** the move sends the existing completion notification
+(`kind: tiktok`): success with the video count, or failure with the error and
+"project not deleted". It is sent **before** the project delete, because the
+notifier checks ownership on the project row. The runner's `tiktok` job does not
+install ffmpeg, so the square cover photo fails and the notice falls back to text.
+
+**Same day, by the user:** the project card's Duplicate button is hidden because it
+is rarely used. `POST movie-recaps/:id/duplicate` stays in place; restoring the
+button is a UI-only change.
 
 ## 2026-12-17 — Switch project from the header title
 

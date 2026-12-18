@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: script | render
+        description: script | render | tiktok
         required: true
         type: choice
-        options: [script, render]
+        options: [script, render, tiktok]
       project_id:
         required: true
         type: string
@@ -58,6 +58,10 @@ jobs:
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+      R2_ARCHIVE_BUCKET: ${{ secrets.R2_ARCHIVE_BUCKET }}
+      R2_ARCHIVE_ACCOUNT_ID: ${{ secrets.R2_ARCHIVE_ACCOUNT_ID }}
+      R2_ARCHIVE_ACCESS_KEY_ID: ${{ secrets.R2_ARCHIVE_ACCESS_KEY_ID }}
+      R2_ARCHIVE_SECRET_ACCESS_KEY: ${{ secrets.R2_ARCHIVE_SECRET_ACCESS_KEY }}
       TTS_AZURE_KEY: ${{ secrets.TTS_AZURE_KEY }}
       TTS_AZURE_REGION: ${{ secrets.TTS_AZURE_REGION }}
       TTS_AZURE_ENDPOINT: ${{ secrets.TTS_AZURE_ENDPOINT }}
@@ -92,6 +96,7 @@ jobs:
       # and install then runs against stale indexes and can hang for hours.
       # See history/movie-recap.md 2026-11-12.
       - name: Install ffmpeg
+        if: inputs.kind != 'tiktok'
         timeout-minutes: 15
         run: |
           APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
@@ -107,6 +112,7 @@ jobs:
           exit 1
 
       - name: Install Myanmar fonts
+        if: inputs.kind != 'tiktok'
         run: |
           curl -fsSL -o /tmp/noto.zip "https://github.com/notofonts/myanmar/releases/download/NotoSansMyanmar-v${NOTO_MYANMAR_VERSION}/NotoSansMyanmar-v${NOTO_MYANMAR_VERSION}.zip"
           python3 -m zipfile -e /tmp/noto.zip /tmp/noto
@@ -117,6 +123,7 @@ jobs:
           sudo fc-cache -f
 
       - name: Check ffmpeg filters and encoders
+        if: inputs.kind != 'tiktok'
         run: |
           ffmpeg -hide_banner -filters | grep -E ' (subtitles|ass|drawtext) '
           ffmpeg -hide_banner -encoders | grep libopus
@@ -133,6 +140,12 @@ jobs:
           [ "$REVOICE" = "true" ] && set -- "$@" --revoice
           [ -n "$EPISODE_ID" ] && set -- "$@" --episode "$EPISODE_ID" "$PREVIOUS"
           npx tsx scripts/recap-job.ts "$@"
+
+      - name: Run tiktok job
+        if: inputs.kind == 'tiktok'
+        env:
+          PROJECT_ID: ${{ inputs.project_id }}
+        run: npx tsx scripts/recap-job.ts tiktok "$PROJECT_ID"
 
       - uses: actions/setup-python@v5
         if: inputs.kind == 'render' && inputs.advance == 'true'
