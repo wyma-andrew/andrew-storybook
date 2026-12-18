@@ -63,8 +63,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // log stays in the runner's output — see lib/recap-job-dispatch.ts.
     try {
       await dispatchRecapJob(episode
-        ? { kind: "render", projectId: id, mock: false, episodeId: episode.id, previous }
-        : { kind: "render", projectId: id, mock });
+        ? { kind: "render", projectId: id, mock: false, advance: project.timingMode === "advance", episodeId: episode.id, previous }
+        : { kind: "render", projectId: id, mock, advance: !mock && project.timingMode === "advance" });
     } catch (dispatchError) {
       const message = dispatchError instanceof Error ? dispatchError.message : String(dispatchError);
       if (episode) {

@@ -14,7 +14,7 @@ import { Body, Crumb, TopBar, Wrap } from "@/components/ui/Layout";
 import type { MovieRecapEpisode, MovieRecapProject, MovieRecapProjectPatch, MovieRecapSpeechLanguage } from "@/lib/api/types";
 import {
   MOVIE_RECAP_ASPECT_RATIOS,
-  MOVIE_RECAP_CUSTOM_TIMING,
+  MOVIE_RECAP_ADVANCE_MAX_FREEZE_S,
   MOVIE_RECAP_EDIT,
   MOVIE_RECAP_ZOOM,
   MOVIE_RECAP_FIT_MODES,
@@ -39,6 +39,7 @@ import { MovieRecapRenderProgress } from "./MovieRecapRenderProgress";
 import MovieRecapRenderHistory from "./MovieRecapRenderHistory";
 import { MovieRecapSource } from "./MovieRecapSource";
 import { MovieRecapProjectSwitcher } from "./MovieRecapProjectSwitcher";
+import { FreezeFrameLab } from "./FreezeFrameLab";
 import { MovieRecapTranscript } from "./MovieRecapTranscript";
 
 const STEP_NAMES = ["Add Source", "Transcript", "Narrative Script", "Customize Video", "Review"];
@@ -1197,17 +1198,17 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
                         <h3 className="mb-2 text-sm font-semibold">Video timing</h3>
                         <div className="grid grid-cols-2 gap-2">
                           <ChoiceButton selected={project.timingMode === "default"} onClick={() => merge({ timingMode: "default" })}>Default</ChoiceButton>
-                          <ChoiceButton selected={project.timingMode === "customize"} onClick={() => merge({ timingMode: "customize" })}>Customize</ChoiceButton>
+                          <ChoiceButton selected={project.timingMode === "advance"} onClick={() => merge({ timingMode: "advance" })}>Advance</ChoiceButton>
                         </div>
                         <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-sm">
                           <dt className="text-fg-2">Retain duration</dt>
-                          <dd>{project.timingMode === "customize" ? MOVIE_RECAP_CUSTOM_TIMING.retainSourceS : MOVIE_RECAP_EDIT.retainSourceS}s</dd>
+                          <dd>{MOVIE_RECAP_EDIT.retainSourceS}s</dd>
                           <dt className="text-fg-2">Skip duration</dt>
-                          <dd>{project.timingMode === "customize" ? MOVIE_RECAP_CUSTOM_TIMING.skipSourceS : MOVIE_RECAP_EDIT.skipSourceS}s</dd>
+                          <dd>{MOVIE_RECAP_EDIT.skipSourceS}s</dd>
                           <dt className="text-fg-2">Minimum playback speed</dt>
-                          <dd>{project.timingMode === "customize" ? `${MOVIE_RECAP_CUSTOM_TIMING.minPlaybackSpeed}x` : "No minimum"}</dd>
-                          <dt className="text-fg-2">Freeze frame fallback</dt>
-                          <dd>{project.timingMode === "customize" ? "On · Gentle zoom" : "Off"}</dd>
+                          <dd>No minimum</dd>
+                          <dt className="text-fg-2">Continuity freeze</dt>
+                          <dd>{project.timingMode === "advance" ? `On · Max ${MOVIE_RECAP_ADVANCE_MAX_FREEZE_S}s` : "Off"}</dd>
                         </dl>
                       </div>
                     )}
@@ -1513,6 +1514,9 @@ function Review({
         synthesizing_narration: `Generating narration ${project.renderProgressCurrent}/${project.renderProgressTotal}`,
         rendering_segments: `Rendering segment ${project.renderProgressCurrent}/${project.renderProgressTotal}`,
         concatenating: "Combining segments",
+        analyzing_continuity: "Detecting visual continuity",
+        reusing_continuity: "Reusing saved continuity analysis",
+        applying_freeze: `Applying freeze ${project.renderProgressCurrent ?? 0}/${project.renderProgressTotal ?? 0}`,
         applying_overlays: "Applying blur/logo",
         uploading: "Uploading result",
       }[project.renderStage]
@@ -1591,6 +1595,7 @@ function Review({
       </>}
     </div>
 
+    {process.env.NODE_ENV === "development" && <FreezeFrameLab key={episode?.id ?? project.id} projectId={project.id} episode={episode} beats={episode ? episode.renderScript ?? [] : project.renderScript ?? []} />}
     <MovieRecapRenderHistory projectId={project.id} />
 
   </div>;

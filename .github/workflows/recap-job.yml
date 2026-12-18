@@ -19,6 +19,10 @@ on:
       mock:
         type: string
         default: "false"
+      advance:
+        description: Run optional Advance continuity detection
+        type: string
+        default: "false"
       revoice:
         description: Script only — re-speak the existing beats with the current voice
         type: string
@@ -125,6 +129,15 @@ jobs:
           [ "$REVOICE" = "true" ] && set -- "$@" --revoice
           [ -n "$EPISODE_ID" ] && set -- "$@" --episode "$EPISODE_ID" "$PREVIOUS"
           npx tsx scripts/recap-job.ts "$@"
+
+      - uses: actions/setup-python@v5
+        if: inputs.kind == 'render' && inputs.advance == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install continuity detector
+        if: inputs.kind == 'render' && inputs.advance == 'true'
+        run: python3 -m pip install av==16.1.0 scenedetect==0.6.7.1 opencv-python-headless==5.0.0.93
 
       - name: Run render job
         if: inputs.kind == 'render'

@@ -141,13 +141,8 @@ export const MOVIE_RECAP_EDIT = {
   minSourceS: 0.05,
 } as const;
 
-export type MovieRecapTimingMode = "default" | "customize";
-
-export const MOVIE_RECAP_CUSTOM_TIMING = {
-  retainSourceS: 3,
-  skipSourceS: 3,
-  minPlaybackSpeed: 0.5,
-} as const;
+export type MovieRecapTimingMode = "default" | "advance";
+export const MOVIE_RECAP_ADVANCE_MAX_FREEZE_S = 3;
 
 // Dissolve over each cadence skip. It blends source frames from the start of the
 // skipped second into the next clip, so the segment keeps its frame count and
@@ -312,6 +307,14 @@ export const MOVIE_RECAP_RENDER_STEPS = [
   { id: "narration", label: "Narration", stages: ["synthesizing_narration"] },
   { id: "video", label: "Video", stages: ["rendering_segments", "concatenating", "applying_overlays"] },
   { id: "publish", label: "Publish", stages: ["uploading"] },
+] as const satisfies readonly { id: string; label: string; stages: readonly MovieRecapRenderStage[] }[];
+
+export const MOVIE_RECAP_ADVANCE_RENDER_STEPS = [
+  MOVIE_RECAP_RENDER_STEPS[0],
+  MOVIE_RECAP_RENDER_STEPS[1],
+  { id: "video", label: "Video", stages: ["rendering_segments", "concatenating"] },
+  { id: "continuity", label: "Continuity", stages: ["analyzing_continuity", "reusing_continuity", "applying_freeze", "applying_overlays"] },
+  MOVIE_RECAP_RENDER_STEPS[3],
 ] as const satisfies readonly { id: string; label: string; stages: readonly MovieRecapRenderStage[] }[];
 
 // The script run's own bar. It stops before anything is cut, so it carries only

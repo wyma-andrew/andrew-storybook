@@ -73,11 +73,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     changesConfiguration = true;
   }
   if (body?.timingMode !== undefined) {
-    if (body.timingMode !== "default" && body.timingMode !== "customize") {
+    if (body.timingMode !== "default" && body.timingMode !== "advance") {
       return NextResponse.json({ error: "Invalid video timing mode." }, { status: 400 });
     }
-    if (body.timingMode !== (current.timing_mode ?? "default")) {
-      patch.timing_mode = body.timingMode;
+    const storedTimingMode = body.timingMode === "advance" ? "customize" : "default";
+    if (storedTimingMode !== (current.timing_mode ?? "default")) {
+      patch.timing_mode = storedTimingMode;
       changesConfiguration = true;
     }
   }

@@ -2,7 +2,7 @@
 
 import { Check, Loader2, Minus, X } from "lucide-react";
 import type { MovieRecapProject } from "@/lib/api/types";
-import { MOVIE_RECAP_RENDER_STEPS, MOVIE_RECAP_SCRIPT_STEPS } from "@/lib/constants/movie-recap";
+import { MOVIE_RECAP_RENDER_STEPS, MOVIE_RECAP_ADVANCE_RENDER_STEPS, MOVIE_RECAP_SCRIPT_STEPS } from "@/lib/constants/movie-recap";
 import { movieRecapRenderStepStates, movieRecapScriptStepStates, type MovieRecapStepState } from "@/lib/movie-recap";
 
 // The render's stages as a stepper, so a run that takes minutes shows how far
@@ -42,6 +42,7 @@ const COUNTED: Partial<Record<NonNullable<MovieRecapProject["renderStage"]>, { l
   writing_script: { label: "Blocks divided" },
   synthesizing_narration: { label: "Narration beats spoken" },
   rendering_segments: { label: "Beats cut" },
+  applying_freeze: { label: "Freeze shots completed" },
 };
 
 /**
@@ -68,8 +69,9 @@ export function MovieRecapRenderProgress({
         status: project.renderStatus,
         stage: project.renderStage,
         isMock: project.renderIsMock,
+        advance: project.timingMode === "advance",
       });
-  const steps: readonly { id: string; label: string }[] = script ? MOVIE_RECAP_SCRIPT_STEPS : MOVIE_RECAP_RENDER_STEPS;
+  const steps: readonly { id: string; label: string }[] = script ? MOVIE_RECAP_SCRIPT_STEPS : project.timingMode === "advance" && !project.renderIsMock ? MOVIE_RECAP_ADVANCE_RENDER_STEPS : MOVIE_RECAP_RENDER_STEPS;
   // These counters are written AFTER each beat finishes, so `current` is how
   // many are done — not the one in flight. The bar can read it straight.
   const counted = stage ? COUNTED[stage] : undefined;

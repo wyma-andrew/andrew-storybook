@@ -1,3 +1,4 @@
+import { applyAdvanceContinuity, FREEZE_VIDEO_ENCODING } from "./movie-recap-freeze";
 import { autoContinuity } from "./visual-continuity-job";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -138,26 +139,6 @@ export function segmentFilters(...parts: string[]) {
   return [...parts, `fps=${MOVIE_RECAP_TARGET_FPS}`].join(",");
 }
 
-export function customTimingSegmentFilters(
-  baseFilter: string,
-  speed: number,
-  aspectRatio: MovieRecapProject["aspectRatio"],
-  slotFrames: number,
-  freezeStartFrame: number | null,
-) {
-  const fps = MOVIE_RECAP_TARGET_FPS;
-  const freeze = freezeStartFrame !== null;
-  return segmentFilters(
-    baseFilter,
-    `setpts=(PTS-STARTPTS)/${speed}`,
-    `fps=${fps}`,
-    // The encoder stops at slotFrames. Without a planned freeze, allow only
-    // enough padding to absorb rounding at the input and output frame grids.
-    `tpad=stop_mode=clone:stop=${freeze ? slotFrames : 2}`,
-    ...(freeze ? [holdMotionFilter({ aspectRatio, slotS: slotFrames / fps, fps, startFrame: freezeStartFrame })] : [])
-  );
-}
-
 // Real progress: the client polls the project row while render_status is
 // "running" (see history/movie-recap.md) — cheap, since these are plain row
 // updates between ffmpeg/OpenAI calls that already take real wall-clock time,
@@ -209,7 +190,7 @@ function timeCaptionChunks(chunks: string[], segmentS: number, maxSegment: numbe
 // both are fixed positions/regions for the entire recap, so a single final
 // pass is equivalent to per-segment and far simpler.
 //
-function buildOverlayFilter(project: MovieRecapProject, assPath: string | null, repairFrames = 0) {
+export function buildOverlayFilter(project: MovieRecapProject, assPath: string | null, repairFrames = 0) {
   const [w, h] = TARGET_DIMENSIONS[project.aspectRatio];
   const parts: string[] = [`[0:v]settb=1/${MOVIE_RECAP_TARGET_FPS},setpts=N[timeline]`];
   let label = "timeline";
@@ -270,7 +251,7 @@ function buildOverlayFilter(project: MovieRecapProject, assPath: string | null, 
 // single "sentence" is still too long.
 const MAX_CUE_CHARS = 40;
 
-function splitIntoCaptionChunks(text: string): string[] {
+export function splitIntoCaptionChunks(text: string): string[] {
   const sentences = text
     .split("။")
     .map((s) => s.trim())
@@ -383,7 +364,7 @@ function toAssTimestamp(seconds: number) {
 // The same subtitle design the wizard configures, expressed for libass. Sizes
 // are percentages of the frame, so they land identically at any output
 // resolution and match the CSS preview (MovieRecapSubtitleOverlay).
-function buildAss(project: MovieRecapProject, cues: { start: number; end: number; text: string }[], durationS: number) {
+export function buildAss(project: MovieRecapProject, cues: { start: number; end: number; text: string }[], durationS: number) {
   const [w, h] = TARGET_DIMENSIONS[project.aspectRatio];
   const style = movieRecapSubtitleStyle(project);
   // The size the CSS preview uses, in output pixels — the shared meaning of the
@@ -551,7 +532,7 @@ async function detectAndSaveSourceCrop(db: Db, project: MovieRecapProject, sourc
   return crop;
 }
 
-async function loadRenderAnalysis(project: MovieRecapProject): Promise<MovieRecapRenderAnalysis | null> {
+export async function loadRenderAnalysis(project: MovieRecapProject): Promise<MovieRecapRenderAnalysis | null> {
   if (!project.renderAnalysisKey) return null;
   const text = await getObjectText(project.renderAnalysisKey);
   if (!text) return null;
@@ -748,7 +729,7 @@ export async function runMovieRecapRender(
     }
     const videoSpeed = renderRates.videoSpeed;
     const narrationRate = renderRates.narrationRate;
-    const customTiming = project.timingMode === "customize";
+    const advance = project.timingMode === "advance" && !mock;
     let narrationPath: string | null = null;
     let narrationAudioKey: string | null = null;
     let narrationTimings: { beat: number; startS: number; endS: number; durationS: number }[] = [];
@@ -789,15 +770,17 @@ export async function runMovieRecapRender(
     const sourceForClips = mock ? project.sourceUrl! : path.join(workDir, "source.mp4");
     // Framing and the copyright-free transform both live in
     // lib/movie-recap-transform.ts; the same chain is used for every shot.
-    const vf = buildShotFilter(shotFilterContext(project, sourceCrop));
+    const baseShotFilter = buildShotFilter(shotFilterContext(project, sourceCrop));
+    const vf = advance ? `${baseShotFilter},setsar=1` : baseShotFilter;
     if (sourceCrop) {
       console.log(
         `[MovieRecapRender] project=${project.id} source letterbox cut: ${sourceCrop.width}x${sourceCrop.height} at ${sourceCrop.x},${sourceCrop.y}`
       );
     }
     const sourceLengthOf = (shot: SourceWindow) =>
-      Math.max(customTiming ? 0 : MOVIE_RECAP_EDIT.minSourceS, shot.sourceEndS - shot.sourceStartS);
+      Math.max(MOVIE_RECAP_EDIT.minSourceS, shot.sourceEndS - shot.sourceStartS);
     const segmentPaths: string[] = [];
+    const baselineSignatures: unknown[] = [];
     const beatDurations: number[] = [];
     const cues: { start: number; end: number; text: string }[] = [];
     // How each shot actually came out, handed back to the caller so the browser
@@ -823,7 +806,7 @@ export async function runMovieRecapRender(
       videoSpeed: number;
       clips: MovieRecapTimelineClip[];
     }>();
-    if (!mock || customTiming) {
+    if (!mock) {
       const scenePlan = buildMovieRecapSceneTimingPlan({
         narration: narration.map((segment, index) => ({
           ...segment,
@@ -833,7 +816,6 @@ export async function runMovieRecapRender(
         })),
         videoSpeed,
         targetFps: MOVIE_RECAP_TARGET_FPS,
-        timingMode: project.timingMode,
       });
       plannedVideoDurationS = scenePlan.finalS;
       for (const group of scenePlan.groups) {
@@ -857,7 +839,7 @@ export async function runMovieRecapRender(
       const scene = sceneForBeat.get(i);
       const firstSceneBeat = !scene || scene.firstIndex === i;
       const targetS = scene?.targetS ?? narrationTimings[i]?.durationS ?? estimatedS;
-      const shots = mock && !customTiming
+      const shots = mock
         ? planMovieRecapBeatTimeline({
             shots: segment.shots,
             spares: [],
@@ -865,12 +847,12 @@ export async function runMovieRecapRender(
             playbackSpeed: videoSpeed,
           }).clips
         : firstSceneBeat ? scene?.clips ?? [] : [];
-      if (!shots.length && ((mock && !customTiming) || (customTiming && scene && scene.targetS > 0))) {
+      if (!shots.length && mock) {
         throw new Error(`Narration beat ${i + 1} has no footage to render.`);
       }
       let slots = shots.map((shot) => shot.slotS);
 
-      if (mock && !customTiming) {
+      if (mock) {
         let quantized = 0;
         let elapsed = 0;
         slots = slots.map((value) => {
@@ -926,9 +908,7 @@ export async function runMovieRecapRender(
 
       for (const [shotIndex, shot] of shots.entries()) {
         const slotS = slots[shotIndex];
-        if (customTiming) {
-          if (slotS <= 0) continue;
-        } else if (!(slotS > 1 / MOVIE_RECAP_TARGET_FPS)) break;
+        if (!(slotS > 1 / MOVIE_RECAP_TARGET_FPS)) break;
         const sourceDurationS = sourceLengthOf(shot);
         const ratio = slotS / sourceDurationS;
 
@@ -947,16 +927,7 @@ export async function runMovieRecapRender(
         const usedS = Math.min(sourceDurationS, slotS * beatVideoSpeed);
         const padS = Math.max(0, slotS - usedS / beatVideoSpeed);
         const slow = `setpts=PTS/${beatVideoSpeed}`;
-        const plannedFreeze = customTiming && (scene?.freezeS ?? 0) > 1e-9 && shotIndex === shotCount - 1;
-        const filters = customTiming
-          ? customTimingSegmentFilters(
-              vf,
-              beatVideoSpeed,
-              project.aspectRatio,
-              slotFrames,
-              plannedFreeze ? Math.round((slotS - padS) * MOVIE_RECAP_TARGET_FPS) : null,
-            )
-          : padS > 0
+        const filters = padS > 0
             ? // Freeze-pad: the scene runs out before its slot does, so hold the
               // last frame — and move it, so the hold reads as a choice rather
               // than as a stall.
@@ -983,15 +954,13 @@ export async function runMovieRecapRender(
         // Input-side seeking makes `-t` a DURATION from the seek point, where
         // output-side `-to` was an absolute timestamp — so the branches above hand
         // over how much source to read, not where to stop.
-        const fade = customTiming ? null : crossfadeFromPreviousClip({
+        const fade = crossfadeFromPreviousClip({
           previousEndS: lastSourceEndS,
           previousSpeed: lastSpeed,
           nextStartS: shot.sourceStartS,
           slotFrames,
         });
-        const precision = customTiming ? 6 : 3;
-        const readS = customTiming ? Math.min(sourceDurationS, Math.max(usedS, MOVIE_RECAP_EDIT.minSourceS)) : usedS;
-        const shotInput = ["-ss", shot.sourceStartS.toFixed(precision), "-t", readS.toFixed(precision), "-i", sourceForClips];
+        const shotInput = ["-ss", shot.sourceStartS.toFixed(3), "-t", usedS.toFixed(3), "-i", sourceForClips];
         const graph = fade
           ? ["-ss", fade.tailStartS.toFixed(3), "-t", fade.tailSourceS.toFixed(3), "-i", sourceForClips, ...shotInput,
              "-filter_complex",
@@ -1003,11 +972,12 @@ export async function runMovieRecapRender(
         await run(
           FFMPEG,
           ["-y", ...graph, "-an", "-frames:v", String(slotFrames),
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", segPath],
+           ...(advance ? FREEZE_VIDEO_ENCODING : ["-c:v", "libx264", "-pix_fmt", "yuv420p"]), segPath],
           signal
         );
         encodedFrameBudget += slotFrames;
         segmentPaths.push(segPath);
+        if (advance) baselineSignatures.push([shot.sourceStartS.toFixed(3), usedS.toFixed(3), slotFrames, beatVideoSpeed, padS, fade]);
         shotLog.push({
           beat: episode ? episode.startBeat + i : i + 1,
           shot: shotIndex + 1,
@@ -1063,11 +1033,6 @@ export async function runMovieRecapRender(
         return null;
       });
       const frameDifference = concatFrames === null ? null : expectedFrames - concatFrames;
-      if (customTiming && frameDifference !== 0) {
-        throw new Error(frameDifference === null
-          ? "Could not verify the custom video timing."
-          : `Custom video timing expected ${expectedFrames} frames but rendered ${concatFrames}.`);
-      }
       if (frameDifference === null) {
         timelineWarning = "The video frame count could not be verified. Review its timing before using this export.";
         console.warn(`[MovieRecapRender] project=${project.id} video frame count unavailable after concat.`);
@@ -1084,6 +1049,12 @@ export async function runMovieRecapRender(
       timelineRepairFrames = Math.max(0, frameDifference ?? 0);
     }
 
+    let overlayInput = concatPath;
+    if (advance && plannedVideoDurationS !== null) {
+      const { data: settings } = await db.from("continuity_settings").select("warning_seconds").eq("v1_id", project.id).maybeSingle();
+      overlayInput = await applyAdvanceContinuity({ project, baseline: concatPath, paths: segmentPaths, signatures: baselineSignatures, filter: vf, expectedFrames: Math.round(plannedVideoDurationS * MOVIE_RECAP_TARGET_FPS), workDir, threshold: settings?.warning_seconds ?? 4.5, signal, progress: (stage, current, total) => setProgress(db, project.id, stage, current, total) });
+    }
+
     // Burn captions/logo into the footage-only artifact first. The combined
     // output then stream-copies these exact video frames and adds narration, so
     // downloading footage never produces a visually different render.
@@ -1096,7 +1067,7 @@ export async function runMovieRecapRender(
     }
     {
       await setProgress(db, project.id, "applying_overlays");
-      const inputs = ["-i", concatPath];
+      const inputs = ["-i", overlayInput];
       if (project.logoEnabled && project.logoUrl) inputs.push("-i", project.logoUrl);
       await run(
         FFMPEG,

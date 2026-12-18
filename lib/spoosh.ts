@@ -368,6 +368,15 @@ export type ApiSchema = {
   "movie-recaps/:id/script/scene-plan": {
     POST: { data: { plan: MovieRecapSceneTimingPlan; measured: boolean }; body?: { episodeId?: string } };
   };
+  "movie-recaps/:id/freeze-lab/analyze": {
+    POST: { data: import("./freeze-frame-lab").FreezeLabAnalysis; body: import("./freeze-frame-lab").FreezeLabScope };
+  };
+  "movie-recaps/:id/freeze-lab/progress/:jobId": {
+    GET: { data: { progress: import("./freeze-frame-lab").FreezeLabProgress | null } };
+  };
+  "movie-recaps/:id/freeze-lab": {
+    POST: { data: import("./freeze-frame-lab").FreezeLabResult; body: import("./freeze-frame-lab").FreezeLabRequest };
+  };
   "movie-recaps/:id/render": {
     // mock: skip the paid AI steps and render canned narration instead — for
     // iterating on overlay/subtitle design.

@@ -7794,3 +7794,112 @@ Approved Phase 1B attaches an independent analysis dispatch after a successful
 full or episode output save. It reads the final MP4 and never feeds a result
 back into planning or rendering. Automatic analysis defaults off and failures
 are stored in analysis runs. See `history/visual-continuity.md`.
+
+## 2026-12-18 — Freeze Frame Lab
+
+**Decision, approved by the user:** Review includes an experimental lab for a
+selected narrative beat range (up to 30 seconds). The V1 timing planner and
+cached narration manifest reconstruct the baseline from source footage. Gemini
+chooses two or three eligible shot tails from frame samples and narration. A
+2–3 second slow zoom replaces the chosen tails in the comparison while both
+variants use the same audio and subtitle timings and frame budget. The output
+artifacts are separate from the regular render and episode slots.
+
+**Why:** judge the naturalness of a hold before considering a production timing
+change. Rejected applying a freeze to the composited MP4 because it would freeze
+burned-in captions too. The lab never synthesizes narration or changes the
+normal render policy. It needs existing narration cache and at least two
+eligible shots. It reconstructs using current customization, so a previously
+exported video with different settings may look different from the baseline. The beat picker shows full narrative text in its menu and truncates the selected label to fit the closed control.
+
+**Updated, same day:** freeze selection is optional and guided by the narrative.
+Gemini can choose zero to three shots after reading the selected narration and
+comparing the proposed freeze frame with the original shot ending. The duration
+selector is a maximum: shorter shot tails can be held for at least one second
+without crossing the shot boundary. This supersedes the mandatory two-shot
+minimum and fixed-duration eligibility rule, which blocked viable short-shot
+ranges. A zero-selection result shares the baseline video.
+
+**Updated, same day:** split the lab into Analyze Narrative and Preview this
+moment. The first pass reads the full narrative by default (or the chosen beat
+scope) and the planned shot IDs, without rendering or reading source pictures.
+Gemini suggests likely natural freeze moments and gives a reason. The user
+chooses one to test; the render uses that exact shot and hold in up to 30
+seconds of surrounding footage without another AI call. A plan fingerprint
+prevents applying stale shot IDs to an edited script. These are narrative-based
+recommendations, so the actual visual fit is established by the A/B preview.
+This supersedes the earlier combined analyze-and-render flow and visual samples.
+
+**Updated, same day:** the lab saves the most recent successful analysis and its
+beat scope/max duration in browser localStorage, separately for each project
+and episode. Refresh restores the recommendations without Gemini. Storage is
+browser-local; the render still validates the saved plan against the current
+narrative and asks for reanalysis if it has changed.
+
+**Frame-grid invariant:** ordinary and freeze-modified lab segments use the
+same 30 fps frame timestamps and MP4 track timescale before concat. The zoom
+filter and concat filter may otherwise negotiate a different timebase for the
+modified segment, producing a mismatched After frame count. Verify each
+segment and both final previews against their allocated frame budgets; do not
+hide a timing error by extending the finished preview.
+
+**Updated, same day:** recommendation previews can render independently in
+parallel. Each recommendation owns its loading state, error and A/B result;
+other previews remain usable during a render. The scope stays fixed while
+requests are active. Preview workers already have independent temporary
+workspaces and unique output names, so they need no shared project claim.
+
+The Render All Previews action queues unfinished recommendations and runs up to
+three at a time so multiple renders can progress without starting every FFmpeg
+process at once. Completed results remain available; individual preview buttons
+can still build or rebuild a chosen result.
+
+Each lab preview reports its actual segment count and subsequent freeze,
+narration, Before/After encode and upload stages independently, using a unique
+job ID and a temporary progress record under the project's R2 analysis prefix.
+The browser polls only active jobs via Spoosh. Progress is completed work units,
+not an estimated wall-clock percentage, and the record is removed when the
+request ends. Progress failures do not fail the render.
+
+**Updated, same day:** Analyze now uses the CPU Visual Continuity detector and
+saved narration timing, not Gemini recommendations. Reuse an exact-output
+continuity report where available; otherwise analyze only a selected excerpt
+of up to 60 seconds of the existing export. Show each extended view with its
+overlapping narrative beats and an eligible planned freeze slot. The previous
+Gemini-based local cache is superseded; deterministic analyses remain local.
+A detected view may have no eligible planned slot, so display the mapping even
+when no freeze preview can be built.
+
+## 2026-12-18 — Optional Advance video timing
+
+**Decision, approved by the user:** replace Customize's 3-on/3-off cadence,
+minimum speed and shortage freeze rule with Advance. Both modes use Default
+3-on/1-off cadence and unchanged playback speeds. Advance detects extended
+continuous camera views on the fully assembled clean footage, applies the tested
+lab freeze/slow zoom to eligible shot tails for at most three seconds per view,
+and then applies the original captions and overlays. It keeps the narration
+and every affected shot's frame count. No Gemini call is needed. Mock renders
+and Default skip the additional pass. The existing database timing_mode value
+customize maps to Advance in the application for compatibility.
+
+**Why:** the experiment looked natural enough to offer as an optional feature,
+but the user did not want the earlier speed or cadence changes. Detect actual
+assembled views instead of relying on source shot labels, which can diverge
+from the viewer's timeline. Cache the detection report under the project R2
+analysis prefix using the source key, precise clip inputs, framing filter and
+actual segment frame grid. Repeated equivalent renders reuse it; a changed
+source, framing, timing or plan scans again. Subtitle and logo edits do not
+invalidate clean-footage detection. The Review Continuity step shows the scan,
+cache reuse and freeze application. The independent final-export Visual
+Continuity report remains an exact-output analysis, with its own settings.
+
+**Supersedes:** the 2026-12-13 opt-in 3-on/3-off timing decision. A long view
+may still have no eligible shot tail; Advance leaves it as filmed. A freeze
+changes movement in a view, not necessarily its detected continuity length.
+
+The GitHub render job receives an Advance-only input to install the existing
+continuity detector dependencies for that run. Default renders do not need
+the extra setup.
+
+**UI scope:** the experimental Freeze Frame Lab and manual Visual Continuity
+panel are development-only. Advance remains a production render setting.

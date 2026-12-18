@@ -4,6 +4,7 @@ import {
   MOVIE_RECAP_PLAYBACK_SPEED,
   MOVIE_RECAP_SCRIPT_STEPS,
   MOVIE_RECAP_RENDER_STEPS,
+  MOVIE_RECAP_ADVANCE_RENDER_STEPS,
   MOVIE_RECAP_AUTO_READ_SKIPPED_STEPS,
   MOVIE_RECAP_DIALOGUE_ONLY_SKIPPED_STEPS,
   MOVIE_RECAP_STORY_ONLY_SKIPPED_STEPS,
@@ -182,12 +183,14 @@ export function movieRecapRenderStepStates({
   status,
   stage,
   isMock,
+  advance = false,
 }: {
   status: MovieRecapProject["renderStatus"];
   stage: MovieRecapRenderStage | null;
   isMock: boolean;
+  advance?: boolean;
 }) {
-  return stepStates(MOVIE_RECAP_RENDER_STEPS, status, stage, [
+  return stepStates(advance && !isMock ? MOVIE_RECAP_ADVANCE_RENDER_STEPS : MOVIE_RECAP_RENDER_STEPS, status, stage, [
     ...MOVIE_RECAP_PARKED_STEPS,
     ...(isMock ? MOVIE_RECAP_MOCK_SKIPPED_STEPS : []),
   ]);

@@ -308,10 +308,13 @@ the run either way.
 The ffmpeg render (`lib/movie-recap-render.ts`) uses the shared beat planner
 (`lib/movie-recap-scene-plan.ts`). In Default timing, each beat retains 3 source
 seconds and skips 1. It uses 0.75x as the baseline, slows as far as needed for
-shortages, and speeds surplus footage up to 1.1x before trimming. The saved
-Customize timing mode retains 3 source seconds and skips 3, trims surplus at
-0.75x, slows down to 0.5x for shortages, and fills a remaining gap with a gentle
-zoom on that beat's last frame. Footage stays inside each beat's source bounds.
+shortages, and speeds surplus footage up to 1.1x before trimming. The optional
+Advance timing mode uses the same cadence and speed, then detects extended
+camera views on the assembled clean footage before overlays. It applies up to
+3 seconds of freeze with a slow zoom in eligible shot tails, holding the frame
+budget fixed. The baseline detection report is cached in R2 by source, shot
+plan, framing and frame grid; rerendering the same picture skips the scan.
+Review includes a Continuity progress step only for real Advance renders.
 Captions follow the cached narration beat timings, and the final MP4 is built
 from the same beat-fitted footage-only frames plus the narration track.
 video stream ends, or selected footage may continue silently after narration
@@ -686,6 +689,11 @@ preference deliberately ignored).
 Movie Recap projects support resumable source upload, playable preview,
 persisted settings/customization, transcript/script/render processing, default
 and per-episode video outputs, and output history.
+Development Review also has a Freeze Frame Lab (`lib/freeze-frame-lab.ts`): the existing
+Visual Continuity report or a short selected-range scan identifies continuous
+views and maps them to timed narration beats and eligible V1 shots. Selecting
+a recommendation reconstructs up to 30 seconds for an isolated A/B preview
+using cached audio; the lab does not call an AI model.
 
 Translate projects persist a replaceable source video, original-language SRT, selectable
 original, speech-aligned, or imported translated timing, editable blur and subtitle placement, and a

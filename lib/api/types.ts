@@ -253,6 +253,9 @@ export type MovieRecapRenderStage =
   | "synthesizing_narration"
   | "rendering_segments"
   | "concatenating"
+  | "analyzing_continuity"
+  | "reusing_continuity"
+  | "applying_freeze"
   | "applying_overlays"
   | "uploading";
 

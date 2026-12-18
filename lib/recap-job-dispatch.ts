@@ -23,7 +23,7 @@ type EpisodeScope = { episodeId?: undefined; previous?: undefined } | { episodeI
 
 export type RecapJob =
   | ({ kind: "script"; projectId: string; revoice?: boolean } & EpisodeScope)
-  | ({ kind: "render"; projectId: string; mock: boolean } & EpisodeScope);
+  | ({ kind: "render"; projectId: string; mock: boolean; advance?: boolean } & EpisodeScope);
 
 export function remoteRecapJobsEnabled() {
   return process.env.RECAP_JOB_RUNNER === "github";
@@ -38,7 +38,10 @@ export async function dispatchRecapJob(job: RecapJob) {
 
   // workflow_dispatch inputs are strings only.
   const inputs: Record<string, string> = { kind: job.kind, project_id: job.projectId };
-  if (job.kind === "render") inputs.mock = String(job.mock);
+  if (job.kind === "render") {
+    inputs.mock = String(job.mock);
+    if (job.advance) inputs.advance = "true";
+  }
   // Only when set: GitHub rejects an input the dispatched ref's workflow does
   // not declare, so a plain build must not depend on the revoice input existing.
   if (job.kind === "script" && job.revoice) inputs.revoice = "true";

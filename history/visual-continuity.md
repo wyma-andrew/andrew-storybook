@@ -107,3 +107,9 @@ operate on the report already loaded for the displayed export.
 The warning sort and severity choices live in one Sort & filter menu. A single
 trigger keeps the warning cards close to the heading on narrow screens. The
 active severity also appears on the trigger while a filter is applied.
+
+## 2026-12-18 — Development-only panel
+
+**Decision, by the user:** the Review Visual Continuity panel only mounts in
+development. The production player remains present and the independent
+Advance render continuity pipeline is unaffected.

@@ -46,9 +46,16 @@ function downloadReport(report: ContinuityReport, runId: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function VisualContinuity({ variant, projectId, episodeId, videoUrl, children }: {
+type VisualContinuityProps = {
   variant: "v1"; projectId: string; episodeId?: string; videoUrl: string | null; children: ReactNode;
-}) {
+};
+
+export function VisualContinuity(props: VisualContinuityProps) {
+  if (process.env.NODE_ENV !== "development") return <>{props.children}</>;
+  return <VisualContinuityPanel {...props} />;
+}
+
+function VisualContinuityPanel({ variant, projectId, episodeId, videoUrl, children }: VisualContinuityProps) {
   const root = useRef<HTMLDivElement>(null);
   const [duration, setDuration] = useState("");
   const [warningSort, setWarningSort] = useState<WarningSort>("duration");
