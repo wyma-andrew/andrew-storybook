@@ -17,9 +17,9 @@ export function RecapSources() {
   function openDialog() {
     Dialog.show({
       dismissOnOutsideClick: false,
-      className: "recap-sources-dialog !w-[min(92vw,560px)] !max-w-none",
+      className: "recap-sources-dialog !w-[min(94vw,640px)] !max-w-none !border !border-fg-3",
       content: ({ dismiss }) => (
-        <div className="flex max-h-[min(80vh,640px)] flex-col gap-3">
+        <div className="flex max-h-[min(85vh,760px)] flex-col gap-4">
           <SourceList onClose={dismiss} projectId={projectId} />
         </div>
       ),
@@ -79,20 +79,20 @@ function SourceList({ onClose, projectId }: { onClose: () => void; projectId?: s
   return (
     <>
       <div className="flex items-center justify-between">
-        <span className="text-[15px] font-medium text-fg">Video sources</span>
-        <Button variant="ghost" onClick={onClose} aria-label="Close" className="!size-7 !p-0">
-          <X size={16} />
+        <span className="text-lg font-semibold text-fg">Video sources</span>
+        <Button variant="ghost" onClick={onClose} aria-label="Close" className="!size-10 !p-0">
+          <X size={20} />
         </Button>
       </div>
       <form onSubmit={save} className="flex gap-2">
-        <Input className="min-w-0 flex-1" placeholder="Paste a video link" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <LoadingButton type="submit" variant="primary" loading={saving}>
-          <Plus size={15} /> Save
+        <Input className="min-w-0 flex-1 !h-11 !text-[15px]" placeholder="Paste a video link" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <LoadingButton type="submit" size="lg" variant="primary" loading={saving} className="!min-h-11 !px-5 !text-[15px]">
+          <Plus size={18} /> Save
         </LoadingButton>
       </form>
       <div className="flex shrink-0 gap-1 rounded-[10px] border border-line bg-panel p-1">
         {[false, true].map((value) => (
-          <Button key={String(value)} variant="ghost" size="sm" onClick={() => setUsed(value)} className={`flex-1 !justify-center ${used === value ? "!bg-hover !text-fg" : "!text-fg-3"}`}>
+          <Button key={String(value)} variant="ghost" onClick={() => setUsed(value)} className={`!min-h-10 flex-1 !justify-center !text-[15px] ${used === value ? "!bg-hover !text-fg" : "!text-fg-3"}`}>
             {value ? "Used" : "Unused"} {all.filter((item) => item.used === value).length}
           </Button>
         ))}
@@ -174,7 +174,7 @@ function SourceRow({ item, current }: { item: RecapSource; current: boolean }) {
   return (
     <div className={`relative flex gap-3 p-3 hover:bg-hover ${current ? "rounded-[9px] bg-accent-dim ring-1 ring-accent ring-inset" : ""}`}>
       <a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.title || item.url}`} className="absolute inset-0" />
-      <div className="flex aspect-video h-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-hover text-fg-3">
+      <div className="flex aspect-video h-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-hover text-fg-3">
         {videoId && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`} alt="" className="size-full object-cover" onError={() => setBroken(true)} />
@@ -184,34 +184,34 @@ function SourceRow({ item, current }: { item: RecapSource; current: boolean }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate text-[13px] leading-5 font-medium text-fg">{item.title || item.url}</p>
-          {current && <span className="shrink-0 rounded-full bg-accent px-2 text-[11px] leading-5 font-medium text-on-accent">This project</span>}
+          <p className="truncate text-[15px] leading-6 font-medium text-fg">{item.title || item.url}</p>
+          {current && <span className="shrink-0 rounded-full bg-accent px-2 text-xs leading-6 font-medium text-on-accent">This project</span>}
         </div>
         {confirming ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="mr-auto text-[13px] text-fg-2">Delete this source?</span>
-            <Button size="sm" onClick={() => setConfirming(false)} className="relative !min-h-8">
+            <span className="mr-auto text-[15px] text-fg-2">Delete this source?</span>
+            <Button onClick={() => setConfirming(false)} className="relative !min-h-10 !px-4 !text-[15px]">
               Cancel
             </Button>
-            <Button size="sm" variant="danger" onClick={deleteSource} className="relative !min-h-8">
-              <Trash2 size={14} /> Delete
+            <Button variant="danger" onClick={deleteSource} className="relative !min-h-10 !px-4 !text-[15px]">
+              <Trash2 size={17} /> Delete
             </Button>
           </div>
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {videoId && (
-              <Button size="sm" onClick={openTranscript} className="relative !min-h-8">
-                <FileText size={14} /> Transcript
+              <Button onClick={openTranscript} className="relative !min-h-10 !px-4 !text-[15px]">
+                <FileText size={17} /> Transcript
               </Button>
             )}
-            <Button size="sm" onClick={copy} className="relative !min-h-8">
-              <Copy size={14} /> Copy
+            <Button onClick={copy} className="relative !min-h-10 !px-4 !text-[15px]">
+              <Copy size={17} /> Copy
             </Button>
-            <Button variant="ghost" onClick={toggleUsed} title={item.used ? "Mark unused" : "Mark used"} aria-label={item.used ? "Mark unused" : "Mark used"} className="relative ml-auto !size-8 !p-0 !text-fg-3 hover:!text-fg">
-              {item.used ? <Undo2 size={15} /> : <CircleCheck size={15} />}
+            <Button variant="ghost" onClick={toggleUsed} title={item.used ? "Mark unused" : "Mark used"} aria-label={item.used ? "Mark unused" : "Mark used"} className="relative ml-auto !size-10 !p-0 !text-fg-3 hover:!text-fg">
+              {item.used ? <Undo2 size={19} /> : <CircleCheck size={19} />}
             </Button>
-            <Button variant="ghost" onClick={() => setConfirming(true)} title="Delete" aria-label="Delete" className="relative !size-8 !p-0 !text-fg-3 hover:!text-danger">
-              <Trash2 size={15} />
+            <Button variant="ghost" onClick={() => setConfirming(true)} title="Delete" aria-label="Delete" className="relative !size-10 !p-0 !text-fg-3 hover:!text-danger">
+              <Trash2 size={19} />
             </Button>
           </div>
         )}

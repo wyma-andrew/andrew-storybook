@@ -25,7 +25,7 @@ failed fetch, shows a link icon.
 - Delete confirms inline in the row. **Rejected:** `ConfirmDialog` — GeckoUI has a
   single dialog root, so it closes the list dialog (reported by the user).
 - No search box. **Removed, by the user.**
-- Backdrop is 60% black with no blur (70% plus blur was **rejected, by the user**), for this dialog only, via a `:has()` rule
+- Backdrop is 72% black with no blur (**by the user**, 2026-12-19: 60% was too light; 70% plus blur was **rejected, by the user**), for this dialog only, via a `:has()` rule
   in `app/globals.css` (GeckoUI exposes no backdrop prop). Other dialogs keep the
   default. Not fully black, so the page underneath stays recognisable.
 - A backdrop click does not close the dialog (**by the user**); the X button and `Esc` do.
@@ -45,3 +45,12 @@ failed fetch, shows a link icon.
   decided once per opening. **Rejected, by the user:** marking a matched source
   used automatically, since matching is approximate and a started project is not
   a finished one.
+
+## 2026-12-19 — Larger controls for readability
+
+**Decision, by the user:** the user wears glasses and found the dialog's small
+buttons hard to see and hit. Dialog widened to 640px; title, row text, input,
+Save, tabs and row buttons enlarged (about 40–44px tall, 15px text, bigger
+icons). Titles stay on one line (two-line wrap **rejected, by the user**). Other dialogs keep
+their default sizes.
+- The dialog has an `fg-3` gray border (`line-*` tokens are near-black in the dark theme, too faint) (**by the user**) so it stands out against the dark backdrop.

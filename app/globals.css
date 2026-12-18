@@ -373,5 +373,5 @@ body{
 
 /* The video sources dialog dims the page harder; GeckoUI has no backdrop prop. */
 .GeckoUIDialog__backdrop:has(> .recap-sources-dialog) {
-  background-color: color-mix(in srgb, black 60%, transparent);
+  background-color: color-mix(in srgb, black 72%, transparent);
 }
