@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { FFMPEG, run } from "./movie-recap-ffmpeg";
 import type { MovieRecapEpisode, MovieRecapProject } from "./api/types";
 import { formatDuration } from "./movie-recap";
 import type { supabaseRoute } from "./supabase/route";
@@ -9,6 +13,17 @@ type Completion =
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+async function squareCover(url: string) {
+  const dir = await mkdtemp(path.join(tmpdir(), "recap-telegram-"));
+  try {
+    const output = path.join(dir, "cover.jpg");
+    await run(FFMPEG, ["-y", "-i", url, "-vf", "scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=640:640:(ow-iw)/2:(oh-ih)/2:color=0x15171c,setsar=1", "-frames:v", "1", "-q:v", "3", "-update", "1", output], AbortSignal.timeout(15000));
+    return new Blob([new Uint8Array(await readFile(output))], { type: "image/jpeg" });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 export async function notifyMovieRecapCompleted(db: Db, project: MovieRecapProject, episode: MovieRecapEpisode | undefined, completion: Completion) {
@@ -26,6 +41,7 @@ export async function notifyMovieRecapCompleted(db: Db, project: MovieRecapProje
       : "🎬 Final video ready";
     const lines = [`<b>${title}</b>`, "<i>AI Storybook · Movie Recap</i>", "", `<b>${escapeHtml(project.name.slice(0, 200))}</b>`];
     if (episode) lines.push(`<b>Episode:</b> ${escapeHtml(episode.name.slice(0, 100))}`);
+    lines.push("");
     if (completion.kind === "narrative") {
       lines.push(`<b>Narrative beats:</b> ${completion.beats}`);
       if (completion.failedBeats) lines.push(`⚠️ ${completion.failedBeats} beats need voice repair`);
@@ -46,18 +62,27 @@ export async function notifyMovieRecapCompleted(db: Db, project: MovieRecapProje
 
     const caption = lines.join("\n");
     const base = { chat_id: chatId, parse_mode: "HTML", reply_markup: replyMarkup };
-    const send = (method: "sendPhoto" | "sendMessage", content: object) => fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    const sendText = () => fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...base, ...content }),
+      body: JSON.stringify({ ...base, text: caption, link_preview_options: { is_disabled: true } }),
       signal: AbortSignal.timeout(10000),
     });
     const cover = project.coverUrl;
-    const usePhoto = Boolean(cover && /^https?:\/\//i.test(cover));
-    let response = usePhoto
-      ? await send("sendPhoto", { photo: cover, caption })
-      : await send("sendMessage", { text: caption, link_preview_options: { is_disabled: true } });
-    if (usePhoto && response.status === 400) response = await send("sendMessage", { text: caption, link_preview_options: { is_disabled: true } });
+    const photo = cover && /^https?:\/\//i.test(cover) ? await squareCover(cover).catch(() => null) : null;
+    let response: Response;
+    if (photo) {
+      const form = new FormData();
+      form.set("chat_id", chatId);
+      form.set("parse_mode", "HTML");
+      form.set("caption", caption);
+      if (replyMarkup) form.set("reply_markup", JSON.stringify(replyMarkup));
+      form.set("photo", photo, "cover.jpg");
+      response = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: form, signal: AbortSignal.timeout(10000) });
+      if (response.status === 400) response = await sendText();
+    } else {
+      response = await sendText();
+    }
     if (!response.ok) console.warn(`[MovieRecapTelegram] project=${project.id} Telegram returned HTTP ${response.status}.`);
   } catch {
     console.warn(`[MovieRecapTelegram] project=${project.id} notification failed.`);

@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { notifyMovieRecapCompleted } from "./movie-recap-telegram";
+import { run } from "./movie-recap-ffmpeg";
 import type { MovieRecapProject } from "./api/types";
+
+vi.mock("./movie-recap-ffmpeg", () => ({
+  FFMPEG: "ffmpeg",
+  run: vi.fn(async (_command: string, args: string[]) => {
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(args.at(-1)!, new Uint8Array([255, 216, 255, 217]));
+  }),
+}));
 
 const project = { id: "project-1", name: "My recap" } as MovieRecapProject;
 const db = (owner: string) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { owner_id: owner }, error: null }) }) }) }) }) as unknown as Parameters<typeof notifyMovieRecapCompleted>[0];
@@ -44,10 +53,11 @@ describe("Movie Recap Telegram notifications", () => {
     vi.stubGlobal("fetch", fetch);
     await notifyMovieRecapCompleted(db("owner-1"), { ...project, name: "Film & family", coverUrl: "https://example.com/cover.jpg" }, undefined, { kind: "render", durationS: 75, warning: null });
     const [url, options] = fetch.mock.calls[0];
-    const body = JSON.parse(String(options.body));
+    const body = options.body as FormData;
     expect(url).toMatch(/sendPhoto$/);
-    expect(body.photo).toBe("https://example.com/cover.jpg");
-    expect(body.caption).toContain("<b>Film &amp; family</b>");
-    expect(body.reply_markup.inline_keyboard[0][0].text).toBe("Open Review");
+    expect(body.get("photo")).toBeInstanceOf(Blob);
+    expect(body.get("caption")).toContain("<b>Film &amp; family</b>");
+    expect(JSON.parse(String(body.get("reply_markup"))).inline_keyboard[0][0].text).toBe("Open Review");
+    expect(run).toHaveBeenCalledWith("ffmpeg", expect.arrayContaining([expect.stringContaining("scale=640:640:force_original_aspect_ratio=decrease")]), expect.any(AbortSignal));
   });
 });

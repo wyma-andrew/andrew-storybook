@@ -7927,3 +7927,7 @@ Default and Advance renders use the same progress reporting.
 Advance progress marks Continuity complete as soon as freeze edits finish.
 Its Finalize step covers applying overlays and uploading, so overlay progress
 is no longer shown as part of continuity detection.
+
+Telegram photo cards use a 640×640 square canvas with the cover contained
+and centered on a dark background. No crop or stretching is applied; if
+conversion fails the completion notification still uses its text card.
