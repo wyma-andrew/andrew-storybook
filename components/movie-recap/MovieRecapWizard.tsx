@@ -39,6 +39,7 @@ import { MovieRecapRenderProgress } from "./MovieRecapRenderProgress";
 import MovieRecapRenderHistory from "./MovieRecapRenderHistory";
 import { MovieRecapSource } from "./MovieRecapSource";
 import { MovieRecapProjectSwitcher } from "./MovieRecapProjectSwitcher";
+import { MovieRecapFreezeReport } from "./MovieRecapFreezeReport";
 import { FreezeFrameLab } from "./FreezeFrameLab";
 import { MovieRecapTranscript } from "./MovieRecapTranscript";
 
@@ -1568,6 +1569,7 @@ function Review({
       <VisualContinuity variant="v1" projectId={project.id} videoUrl={project.renderOutputUrl}>
       {project.renderOutputUrl ? <MovieRecapRenderPlayer project={project} /> : <p className="mt-4 rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No full video yet.</p>}
       </VisualContinuity>
+      {project.renderOutputUrl && <MovieRecapFreezeReport key={project.renderOutputUrl} projectId={project.id} videoUrl={project.renderOutputUrl} videoSection={fullVideoSection} advance={project.timingMode === "advance"} />}
       <MovieRecapSocialPosts project={project} />
     </div>
 
@@ -1591,6 +1593,7 @@ function Review({
           ? <video key={episode.outputUrl} controls preload="metadata" src={episode.outputUrl} className="mt-4 max-h-[70vh] w-full rounded-md bg-panel" />
           : <p className="mt-4 rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No video for this episode yet.</p>}
         </VisualContinuity>
+        {episode.outputUrl && <MovieRecapFreezeReport key={episode.outputUrl} projectId={project.id} episodeId={episode.id} videoUrl={episode.outputUrl} videoSection={episodeSection} advance={project.timingMode === "advance"} />}
         <MovieRecapSocialPosts key={episode.id} project={project} episode={episode} />
       </>}
     </div>

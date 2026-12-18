@@ -7931,3 +7931,11 @@ is no longer shown as part of continuity detection.
 Telegram photo cards use a 640×640 square canvas with the cover contained
 and centered on a dark background. No crop or stretching is applied; if
 conversion fails the completion notification still uses its text card.
+
+**Advance freeze report:** the renderer saves the applied freeze intervals and
+overlapping timed narration snapshots under the exact exported MP4's R2 key.
+Review displays the saved intervals with seekable timestamps for full and
+episode outputs in production too. This reports what Advance actually applied,
+not all detected continuity warnings. Prior exports without a saved report
+are shown as unavailable; an exact matching baseline cache may be used to
+recover a report with a reconstructed marker.

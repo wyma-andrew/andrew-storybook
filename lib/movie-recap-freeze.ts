@@ -56,6 +56,27 @@ function parseReport(text: string | null): Report | null {
   } catch { return null; }
 }
 
+export function advanceContinuityCacheKey(project: Pick<MovieRecapProject, "id" | "sourceObjectKey">, filter: string, signatures: unknown[], slots: FreezeSlot[], expectedFrames: number) {
+  const hash = createHash("sha256").update(JSON.stringify(["baseline-continuity-v1", project.sourceObjectKey, filter, fps, signatures, slots, expectedFrames])).digest("hex");
+  return `${movieRecapAssetPrefix(project.id, "analysis")}advance-continuity-${hash}.json`;
+}
+
+export function chooseAdvanceFreezes(views: ContinuityView[], slots: FreezeSlot[], expectedFrames: number, threshold: number) {
+  const cursor = slots.at(-1)?.end ?? 0;
+  const choices: FreezeChoice[] = [];
+  const used = new Set<number>();
+  for (const view of views) {
+    if (view.duration_ms < threshold * 1000) continue;
+    const start = Math.max(0, Math.round(view.start_ms * fps / 1000));
+    const end = Math.min(cursor, expectedFrames, Math.round(view.end_ms * fps / 1000));
+    const choice = freezeChoiceForView({ start, end }, slots.filter(slot => !used.has(slot.shot)), MOVIE_RECAP_ADVANCE_MAX_FREEZE_S);
+    if (!choice) continue;
+    used.add(choice.shot);
+    choices.push(choice);
+  }
+  return choices;
+}
+
 export async function applyAdvanceContinuity({ project, baseline, paths, signatures, filter, expectedFrames, workDir, threshold, signal, progress }: {
   project: MovieRecapProject;
   baseline: string;
@@ -76,8 +97,7 @@ export async function applyAdvanceContinuity({ project, baseline, paths, signatu
     slots.push({ shot: i + 1, start: cursor, end: cursor + frames });
     cursor += frames;
   }
-  const hash = createHash("sha256").update(JSON.stringify(["baseline-continuity-v1", project.sourceObjectKey, filter, fps, signatures, slots, expectedFrames])).digest("hex");
-  const key = `${movieRecapAssetPrefix(project.id, "analysis")}advance-continuity-${hash}.json`;
+  const key = advanceContinuityCacheKey(project, filter, signatures, slots, expectedFrames);
   let report = parseReport(await getObjectText(key));
   if (report) {
     await progress("reusing_continuity");
@@ -89,19 +109,9 @@ export async function applyAdvanceContinuity({ project, baseline, paths, signatu
     if (!report) throw new Error("Advance visual continuity analysis returned an invalid report.");
     await putObject(key, Buffer.from(JSON.stringify(report)), "application/json");
   }
-  const choices: FreezeChoice[] = [];
-  const used = new Set<number>();
-  for (const view of report.segments) {
-    if (view.duration_ms < threshold * 1000) continue;
-    const start = Math.max(0, Math.round(view.start_ms * fps / 1000));
-    const end = Math.min(cursor, expectedFrames, Math.round(view.end_ms * fps / 1000));
-    const choice = freezeChoiceForView({ start, end }, slots.filter(slot => !used.has(slot.shot)), MOVIE_RECAP_ADVANCE_MAX_FREEZE_S);
-    if (!choice) continue;
-    used.add(choice.shot);
-    choices.push(choice);
-  }
+  const choices = chooseAdvanceFreezes(report.segments, slots, expectedFrames, threshold);
   await progress("applying_freeze", 0, choices.length);
-  if (!choices.length) return baseline;
+  if (!choices.length) return { path: baseline, choices };
   const modified = paths.slice();
   for (const [index, choice] of choices.entries()) {
     const slot = slots[choice.shot - 1];
@@ -115,5 +125,5 @@ export async function applyAdvanceContinuity({ project, baseline, paths, signatu
   await writeFile(list, modified.map(file => `file '${file}'`).join("\n"));
   await run(FFMPEG, ["-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", output], signal);
   if (await probeVideoFrameCount(output, signal) !== cursor) throw new Error("Advance freeze changed the baseline frame count.");
-  return output;
+  return { path: output, choices };
 }

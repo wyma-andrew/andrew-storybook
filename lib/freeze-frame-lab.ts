@@ -24,7 +24,7 @@ export type FreezeLabContinuity = { startS: number; endS: number; beats: number[
 export type FreezeLabAnalysis = { analysisId: string; recommendations: FreezeLabRecommendation[]; continuities: FreezeLabContinuity[]; detection: "saved-report" | "selected-range" };
 export type FreezeLabResult = { beforeUrl: string; afterUrl: string; duration: number; choices: FreezeLabRecommendation[] };
 
-function plannedShots(plan: MovieRecapSceneTimingPlan) {
+export function plannedShots(plan: MovieRecapSceneTimingPlan) {
   let cursor = 0;
   let previousEnd: number | null = null;
   let previousSpeed: number | null = null;

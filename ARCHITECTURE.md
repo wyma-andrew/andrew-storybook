@@ -315,6 +315,8 @@ camera views on the assembled clean footage before overlays. It applies up to
 budget fixed. The baseline detection report is cached in R2 by source, shot
 plan, framing and frame grid; rerendering the same picture skips the scan.
 Review includes a Continuity progress step only for real Advance renders.
+Each Advance output has an R2-bound freeze report listing applied intervals
+and overlapping narrative beats; Review links each interval to playback.
 Captions follow the cached narration beat timings, and the final MP4 is built
 from the same beat-fitted footage-only frames plus the narration track.
 video stream ends, or selected footage may continue silently after narration

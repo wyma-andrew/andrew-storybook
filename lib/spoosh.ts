@@ -368,6 +368,9 @@ export type ApiSchema = {
   "movie-recaps/:id/script/scene-plan": {
     POST: { data: { plan: MovieRecapSceneTimingPlan; measured: boolean }; body?: { episodeId?: string } };
   };
+  "movie-recaps/:id/freeze-report": {
+    GET: { data: { report: import("./movie-recap-freeze-report").AdvanceFreezeReport | null }; query: { episodeId?: string; version: string } };
+  };
   "movie-recaps/:id/freeze-lab/analyze": {
     POST: { data: import("./freeze-frame-lab").FreezeLabAnalysis; body: import("./freeze-frame-lab").FreezeLabScope };
   };

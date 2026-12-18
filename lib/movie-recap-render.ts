@@ -1,3 +1,4 @@
+import { buildAdvanceFreezeReport, saveAdvanceFreezeReport, type AdvanceFreezeReport } from "./movie-recap-freeze-report";
 import { applyAdvanceContinuity, FREEZE_VIDEO_ENCODING } from "./movie-recap-freeze";
 import { notifyMovieRecapCompleted } from "./movie-recap-telegram";
 import { autoContinuity } from "./visual-continuity-job";
@@ -1051,9 +1052,12 @@ export async function runMovieRecapRender(
     }
 
     let overlayInput = concatPath;
+    let advanceReport: AdvanceFreezeReport | null = null;
     if (advance && plannedVideoDurationS !== null) {
       const { data: settings } = await db.from("continuity_settings").select("warning_seconds").eq("v1_id", project.id).maybeSingle();
-      overlayInput = await applyAdvanceContinuity({ project, baseline: concatPath, paths: segmentPaths, signatures: baselineSignatures, filter: vf, expectedFrames: Math.round(plannedVideoDurationS * MOVIE_RECAP_TARGET_FPS), workDir, threshold: settings?.warning_seconds ?? 4.5, signal, progress: (stage, current, total) => setProgress(db, project.id, stage, current, total) });
+      const advanced = await applyAdvanceContinuity({ project, baseline: concatPath, paths: segmentPaths, signatures: baselineSignatures, filter: vf, expectedFrames: Math.round(plannedVideoDurationS * MOVIE_RECAP_TARGET_FPS), workDir, threshold: settings?.warning_seconds ?? 4.5, signal, progress: (stage, current, total) => setProgress(db, project.id, stage, current, total) });
+      overlayInput = advanced.path;
+      advanceReport = buildAdvanceFreezeReport(advanced.choices, narrationTimings.map((timing, i) => ({ ...timing, text: narration[i].text })), episode?.startBeat ?? 1);
     }
 
     // Burn captions/logo into the footage-only artifact first. The combined
@@ -1107,6 +1111,7 @@ export async function runMovieRecapRender(
     if (episode) {
       episodeOutputKey = movieRecapObjectKey(project.id, "render", `episode-${episode.id}.mp4`);
       const outputUrl = await putObject(episodeOutputKey, await readFile(outputPath), "video/mp4");
+      if (advanceReport) await saveAdvanceFreezeReport(project.id, episodeOutputKey, advanceReport).catch(() => console.warn("Advance freeze report upload failed."));
       const { data: before } = await db.from("movie_recap_episodes").select("output_object_key").eq("id", episode.id).single();
       const now = new Date().toISOString();
       const { error: saveEpisodeError } = await db.from("movie_recap_episodes").update({
@@ -1138,6 +1143,7 @@ export async function runMovieRecapRender(
         putObject(footageKey, footageBuffer, "video/mp4"),
       ]);
       const audioUrl = narrationAudioKey ? publicUrlFor(narrationAudioKey) : null;
+      if (advanceReport) await saveAdvanceFreezeReport(project.id, outputKey, advanceReport).catch(() => console.warn("Advance freeze report upload failed."));
 
       const { error: saveError } = await db
         .from("movie_recap_projects")
