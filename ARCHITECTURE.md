@@ -376,7 +376,12 @@ Video Cutter (`/video-cutter`, `components/video-cutter/VideoCutterEditor.tsx`) 
 uploaded videos as projects (`cutter_projects`, `video-cutter/<id>/` in R2, API
 `app/api/(cutter)/cutter-projects/`). One range per project is cut losslessly
 (stream copy) on the server by `lib/video-cutter-render.ts`, and the cut is stored
-with the project. Optional text on the video re-encodes it instead. See `history/video-cutter.md`.
+with the project. Optional text on the video re-encodes it instead. Projects can
+also live **on this Mac**: `scripts/local-cutter-worker.ts` (`npm run cutter:worker`,
+`127.0.0.1:4318`) serves the same `cutter-projects` paths from
+`~/.ai-storybook/video-cutter/`, cutting the original file in place with the same
+`cutVideoFile`; the page reaches it through `lib/spoosh-local-cutter.ts` and
+`local-` project ids. See `history/video-cutter.md`.
 
 The Transcript step's Burmese story is always typed or pasted by the user. The
 source transcript (`transcript_text`) has three modes: Recap Video and Dialog

@@ -46,11 +46,42 @@ function textAss(project: CutterProject, lengthS: number, width: number, height:
 // to disk before cutting. See history/video-cutter.md.
 const DOWNLOAD_WORKERS = 16;
 
-export async function cutVideo(project: CutterProject, onProgress: CutterProgressFn, signal?: AbortSignal) {
+export async function cutVideoFile(project: CutterProject, input: string, out: string, workDir: string, onProgress: CutterProgressFn, signal?: AbortSignal) {
   const start = project.cutStart;
   const end = Math.min(project.cutEnd ?? project.sourceDurationSeconds, project.sourceDurationSeconds);
   if (!(end > start)) throw new Error("End must be after start.");
   const length = end - start;
+  const overlay = project.textValue.trim().length > 0;
+  const ext = path.extname(out);
+  const fade = Math.min(AUDIO_FADE_S, length / 2);
+  const audioCodec = ext.toLowerCase() === ".webm" ? ["-c:a", "libopus"] : ["-c:a", "aac", "-b:a", "192k"];
+  const audioFade = ["-af", `afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${(length - fade).toFixed(3)}:d=${fade.toFixed(3)}`];
+
+  onProgress("Cutting", null);
+  if (overlay) {
+    const [width, height] = await frameSize(input, signal);
+    const assPath = path.join(workDir, "text.ass");
+    await writeFile(assPath, textAss(project, length, width, height), "utf8");
+    const escaped = assPath.replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'");
+    await run(FFMPEG, [
+      "-y", "-ss", start.toFixed(3), "-i", input, "-t", length.toFixed(3),
+      "-map", "0:v:0", "-map", "0:a?", "-vf", `ass='${escaped}',format=yuv420p`,
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", ...audioCodec, ...audioFade,
+      "-movflags", "+faststart", out,
+    ], signal);
+  } else {
+    await run(FFMPEG, [
+      "-y", "-ss", start.toFixed(3), "-i", input, "-t", length.toFixed(3),
+      "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", ...audioCodec, ...audioFade,
+      "-avoid_negative_ts", "make_zero", out,
+    ], signal);
+  }
+}
+
+export async function cutVideo(project: CutterProject, onProgress: CutterProgressFn, signal?: AbortSignal) {
+  const start = project.cutStart;
+  const end = Math.min(project.cutEnd ?? project.sourceDurationSeconds, project.sourceDurationSeconds);
+  if (!(end > start)) throw new Error("End must be after start.");
   const overlay = project.textValue.trim().length > 0;
   const { base, ext: sourceExt } = splitName(project.sourceFileName);
   const ext = overlay ? ".mp4" : sourceExt;
@@ -58,31 +89,6 @@ export async function cutVideo(project: CutterProject, onProgress: CutterProgres
   const workDir = await mkdtemp(path.join(tmpdir(), "video-cutter-"));
   try {
     const out = path.join(workDir, `out${ext}`);
-    const fade = Math.min(AUDIO_FADE_S, length / 2);
-    const audioCodec = ext.toLowerCase() === ".webm" ? ["-c:a", "libopus"] : ["-c:a", "aac", "-b:a", "192k"];
-    const audioFade = ["-af", `afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${(length - fade).toFixed(3)}:d=${fade.toFixed(3)}`];
-
-    const cutFrom = async (input: string) => {
-      onProgress("Cutting", null);
-      if (overlay) {
-        const [width, height] = await frameSize(input, signal);
-        const assPath = path.join(workDir, "text.ass");
-        await writeFile(assPath, textAss(project, length, width, height), "utf8");
-        const escaped = assPath.replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'");
-        await run(FFMPEG, [
-          "-y", "-ss", start.toFixed(3), "-i", input, "-t", length.toFixed(3),
-          "-map", "0:v:0", "-map", "0:a?", "-vf", `ass='${escaped}',format=yuv420p`,
-          "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", ...audioCodec, ...audioFade,
-          "-movflags", "+faststart", out,
-        ], signal);
-      } else {
-        await run(FFMPEG, [
-          "-y", "-ss", start.toFixed(3), "-i", input, "-t", length.toFixed(3),
-          "-map", "0", "-dn", "-ignore_unknown", "-c", "copy", ...audioCodec, ...audioFade,
-          "-avoid_negative_ts", "make_zero", out,
-        ], signal);
-      }
-    };
 
     const sourcePath = path.join(workDir, "source");
     await downloadObjectToFile(project.sourceObjectKey, sourcePath, {
@@ -90,7 +96,7 @@ export async function cutVideo(project: CutterProject, onProgress: CutterProgres
       workers: DOWNLOAD_WORKERS,
       onProgress: (done, total) => onProgress("Downloading source", total ? 0.8 * done / total : null),
     });
-    await cutFrom(sourcePath);
+    await cutVideoFile(project, sourcePath, out, workDir, onProgress, signal);
 
     signal?.throwIfAborted();
     const size = (await stat(out)).size;

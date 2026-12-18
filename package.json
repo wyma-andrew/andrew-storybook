@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "cutter:worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/local-cutter-worker.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

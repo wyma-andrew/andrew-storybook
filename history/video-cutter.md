@@ -1,8 +1,35 @@
 # Video Cutter
 
 Covers: `app/(app)/(movie-recap)/video-cutter/**`, `app/api/(cutter)/**`,
-`components/video-cutter/**`, `lib/video-cutter*.ts`, `cutter_projects` in
+`components/video-cutter/**`, `lib/video-cutter*.ts`, `lib/spoosh-local-cutter.ts`,
+`scripts/local-cutter-worker.ts`, `cutter_projects` in
 `20261211130000_cutter_projects.sql`, and the Video Cutter sidebar item.
+
+## 2026-12-18 — Local projects cut on this Mac, beside server projects
+
+**Decision, by the user:** the server flow (upload to R2, server download, cut,
+upload, download) is too slow for big files. A native ffmpeg worker on the Mac
+(`scripts/local-cutter-worker.ts`, `npm run cutter:worker`) cuts the original
+file in place and saves the cut next to the project. Server projects stay as
+they are; both show on `/video-cutter`.
+
+- The worker serves the **same `cutter-projects` paths and `CutterProject`
+  shape** as the API, so `VideoCutterEditor` only swaps its Spoosh hook set by
+  the `local-` id prefix. Extra local-only routes: `local-select` (Finder dialog
+  via `osascript`) and `:id/relink`.
+- **Source is referenced by path, never copied.** If the original is moved or
+  deleted the project shows "Source file missing" and **Choose the video
+  again** relinks it (cut range kept, end reset). Rejected: File System Access
+  API handles in IndexedDB, suggested first; a browser cannot hand a file
+  handle to native ffmpeg, so it would mean ffmpeg.wasm again.
+- **Auth:** a pairing token (printed by the worker, kept in `localStorage`)
+  on every API call, plus an origin allowlist. Media URLs carry a per-project
+  `key` instead, because `<video src>` cannot send headers; relink rotates it.
+- The cut runs inside its request; there is no progress percentage locally.
+  A worker restart marks a running job failed ("Worker restarted.").
+- Local projects are invisible to other devices and to the database. **Accepted
+  consequence:** deleting a local project removes its folder and last cut only,
+  never the original file.
 
 ## 2026-12-11 — Server-side projects replace the browser-only cutter
 

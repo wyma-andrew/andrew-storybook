@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Noto_Sans_Myanmar } from "next/font/google";
-import { ChevronLeft, Download, Loader2, LocateFixed, Pause, Play, Scissors, Trash2, X } from "lucide-react";
+import { ChevronLeft, Download, FolderOpen, Loader2, LocateFixed, Pause, Play, Scissors, Trash2, X } from "lucide-react";
 import { ConfirmDialog, Input, Select, SelectOption, Switch, toast } from "@geckoui/geckoui";
 import { OverlayHandle } from "@/components/splitter/OverlayHandle";
 import { MOVIE_RECAP_SUBTITLE_LINE_EM, MOVIE_RECAP_SUBTITLE_PRESETS } from "@/lib/constants/movie-recap";
@@ -10,7 +10,8 @@ import { Button, LinkButton } from "@/components/ui/Button";
 import { TranslateTimeline } from "@/components/translate/TranslateTimeline";
 import { Body, TopBar, Wrap } from "@/components/ui/Layout";
 import { formatBytes } from "@/lib/movie-recap";
-import { apiClient, useRead, useWrite } from "@/lib/spoosh";
+import { apiClient, useRead as serverRead, useWrite as serverWrite } from "@/lib/spoosh";
+import { isLocalCutterId, localCutterClient, localCutterHooks } from "@/lib/spoosh-local-cutter";
 import { formatCueTime, formatTimecode, frameIndex, frameTime, nearestFrameRate, parseCueTime } from "@/lib/translate";
 import { CUTTER_STALE_JOB_MS, type CutterPatch, type CutterProject } from "@/lib/video-cutter";
 
@@ -26,6 +27,10 @@ function formatLength(seconds: number) {
 }
 
 export function VideoCutterEditor({ projectId }: { projectId: string }) {
+  const local = isLocalCutterId(projectId);
+  // projectId never changes for a mounted editor, so the hook set is stable across renders.
+  const { useRead, useWrite } = (local ? localCutterHooks : { useRead: serverRead, useWrite: serverWrite }) as { useRead: typeof serverRead; useWrite: typeof serverWrite };
+  const { trigger: relinkRequest, loading: relinking } = localCutterHooks.useWrite((api) => api("cutter-projects/:id/relink").POST());
   const { data, error } = useRead((api) => api("cutter-projects/:id").GET({ params: { id: projectId } }));
   const { trigger: poll } = useRead((api) => api("cutter-projects/:id").GET({ params: { id: projectId } }), { enabled: false });
   const { trigger: pollProgress } = useRead((api) => api("cutter-projects/:id/progress").GET({ params: { id: projectId } }), { enabled: false });
@@ -156,6 +161,12 @@ export function VideoCutterEditor({ projectId }: { projectId: string }) {
   const rangeValid = !Number.isNaN(rangeStart) && !Number.isNaN(rangeEnd) && rangeEnd > rangeStart;
   const uploaded = project.sourceUploadStatus === "ready" && sourceUrl;
 
+  async function relink() {
+    const result = await relinkRequest({ params: { id: projectId } });
+    if (result.data) { setServer(result.data); setStartText(null); setEndText(null); }
+    else if (result.error?.error !== "Cancelled.") toast.error(result.error?.error ?? "Could not relink the video.");
+  }
+
   function markFromPlayhead(which: "start" | "end") {
     const at = videoRef.current?.currentTime ?? currentTime;
     if (which === "start") setStartText(formatCueTime(at));
@@ -231,7 +242,7 @@ export function VideoCutterEditor({ projectId }: { projectId: string }) {
   }
 
   async function download() {
-    const result = await apiClient("cutter-projects/:id/download").GET({ params: { id: projectId } });
+    const result = await (local ? localCutterClient : apiClient)("cutter-projects/:id/download").GET({ params: { id: projectId } });
     if (!result.data) { toast.error(result.error?.error ?? "Download unavailable."); return; }
     const anchor = document.createElement("a");
     anchor.href = result.data.url;
@@ -240,7 +251,9 @@ export function VideoCutterEditor({ projectId }: { projectId: string }) {
 
   return <>
     <TopBar><LinkButton variant="ghost" href="/video-cutter"><ChevronLeft size={16} /> Video Cutter</LinkButton><span className="text-fg-3">/</span><span className="min-w-0 truncate font-medium">{project.name}</span></TopBar>
-    {!uploaded ? <Body><Wrap><p className="text-sm text-fg-3">The upload is not finished. Go back and create the project again to upload the video.</p></Wrap></Body> : <>
+    {!uploaded ? <Body><Wrap>{local
+      ? <div className="space-y-3"><p className="text-sm text-fg-3">Source file missing: {project.sourceFileName} was moved or deleted on this Mac.</p><Button variant="primary" disabled={relinking} onClick={() => void relink()}><FolderOpen size={16} /> Choose the video again</Button></div>
+      : <p className="text-sm text-fg-3">The upload is not finished. Go back and create the project again to upload the video.</p>}</Wrap></Body> : <>
       <Body><Wrap wide>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0">

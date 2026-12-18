@@ -22,6 +22,14 @@ Run unit tests with:
 npm test
 ```
 
+## Local Video Cutter
+
+`npm run cutter:worker` starts a worker on `127.0.0.1:4318` that cuts videos on
+this Mac without uploading them. Paste the pairing token it prints into
+**Video Cutter → On this Mac**. Projects and cuts are kept in
+`~/.ai-storybook/video-cutter/` (override with `CUTTER_LOCAL_DIR`); allowed app
+origins are set with `CUTTER_LOCAL_APP_ORIGINS`.
+
 ## Movie Recap assets and R2 CORS
 
 Movie Recap reuses the existing `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
