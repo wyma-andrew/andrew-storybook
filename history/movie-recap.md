@@ -40,6 +40,17 @@ Projects" has a `?tab=tiktok` tab listing what was moved (Download and Delete).
 notifier checks ownership on the project row. The runner's `tiktok` job does not
 install ffmpeg, so the square cover photo fails and the notice falls back to text.
 
+**Hashtags, by the user:** every Movie Recap Telegram notice ends with `#narrative`,
+`#render` or `#archive`, plus `#failed` (archive move failed) or `#review`
+(narrative with failed beats, render with a timeline warning). Tapping a tag in
+Telegram lists those messages. Rejected: forum topics per kind (needs a group with
+topics and an env var per topic id) and failure-only archive notices.
+
+**UI renamed to "Archive", by the user:** the tab, card button, dialogs and the
+Telegram notice say Archive (`?tab=archive`), since the storage is not tied to one
+platform. Code names stay `tiktok` (`tiktok_videos`, `tiktok-videos` routes, runner
+kind `tiktok`) on purpose: renaming them needs a migration and a workflow change.
+
 **Same day, by the user:** the project card's Duplicate button is hidden because it
 is rarely used. `POST movie-recaps/:id/duplicate` stays in place; restoring the
 button is a UI-only change.

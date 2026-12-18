@@ -35,7 +35,7 @@ export function TikTokVideos({ videos }: { videos: TikTokVideo[] }) {
     const failed = video.status === "failed";
     ConfirmDialog.show({
       title: failed ? "Dismiss this failed move?" : "Delete this video?",
-      content: failed ? "The entry is removed." : `“${video.title}” is permanently deleted from TikTok storage. It cannot be recovered.`,
+      content: failed ? "The entry is removed." : `“${video.title}” is permanently deleted from Archive storage. It cannot be recovered.`,
       confirmButtonLabel: failed ? "Dismiss" : "Delete video",
       cancelButtonLabel: "Cancel",
       onConfirm: async ({ dismiss }) => {
@@ -62,7 +62,7 @@ export function TikTokVideos({ videos }: { videos: TikTokVideo[] }) {
     });
   }
 
-  if (!videos.length) return <p className="text-fg-3">No videos in TikTok storage yet. Use “Move to TikTok” on a rendered project.</p>;
+  if (!videos.length) return <p className="text-fg-3">No archived videos yet. Use “Archive” on a rendered project; its final video waits here, ready to post.</p>;
 
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4">
@@ -73,9 +73,10 @@ export function TikTokVideos({ videos }: { videos: TikTokVideo[] }) {
         <div className="px-4 pt-3.5 pb-3">
           <div className="mb-1 flex items-start gap-2"><h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{video.title}</h2>{video.status === "moving" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sys-badge-border bg-sys-badge-bg px-2 py-0.5 text-[10px] text-sys-badge"><Loader2 size={10} className="animate-spin" /> Moving</span>}{video.status === "failed" && <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-isnew-border bg-isnew-bg px-2 py-0.5 text-[10px] text-isnew"><CircleAlert size={10} /> Failed</span>}</div>
           {video.error && <p className="mb-2 line-clamp-2 text-xs text-danger">{video.error}</p>}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] text-fg-3"><span className="flex items-center gap-1"><Film size={12} /> {video.sizeBytes != null ? formatBytes(video.sizeBytes) : "—"}{video.durationSeconds != null ? ` · ${formatDuration(video.durationSeconds)}` : ""}</span><span className="flex items-center gap-1"><Clock3 size={12} /> {new Date(video.createdAt).toLocaleDateString()}</span></div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] text-fg-3"><span className="flex items-center gap-1"><Film size={12} /> {[video.sizeBytes != null ? formatBytes(video.sizeBytes) : null, video.durationSeconds != null ? formatDuration(video.durationSeconds) : null].filter(Boolean).join(" · ") || "Copying…"}</span><span className="flex items-center gap-1"><Clock3 size={12} /> {new Date(video.createdAt).toLocaleDateString()}</span></div>
         </div>
-        <div className="flex gap-2 border-t border-line px-3 py-2">
+        <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-line px-3 py-2">
+          {video.status === "moving" && <span className="inline-flex items-center gap-1.5 px-1 text-xs text-fg-3"><Loader2 size={14} className="animate-spin" /> Copying to Archive…</span>}
           {video.status === "ready" && <Button className="!h-8 !px-2.5 text-xs" onClick={() => play(video)}><Play size={14} /> Play</Button>}
           {video.status === "ready" && <LoadingButton className="!h-8 !px-2.5 text-xs" loading={busyId === video.id} onClick={() => download(video)}><Download size={14} /> Download</LoadingButton>}
           {video.status === "failed" && video.projectId && <LoadingButton className="!h-8 !px-2.5 text-xs" loading={busyId === video.id} onClick={() => retry(video)}><RotateCw size={14} /> Retry</LoadingButton>}

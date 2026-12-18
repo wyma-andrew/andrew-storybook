@@ -45,6 +45,18 @@ describe("Movie Recap Telegram notifications", () => {
     expect(bodies[0].reply_markup.inline_keyboard[0][0].url).toContain("?step=script");
     expect(bodies[1].text).toContain("Final video ready");
     expect(bodies[1].reply_markup.inline_keyboard[0][0].url).toContain("?step=review");
+    expect(bodies[0].text).toContain("#narrative");
+    expect(bodies[1].text).toContain("#render");
+  });
+
+  it("tags a failed archive move and links to the Archive tab", async () => {
+    configure();
+    const fetch = vi.fn<(url: string, options: RequestInit) => Promise<{ ok: boolean }>>(async () => ({ ok: true }));
+    vi.stubGlobal("fetch", fetch);
+    await notifyMovieRecapCompleted(db("owner-1"), project, undefined, { kind: "tiktok", videos: 1, error: "Access Denied" });
+    const body = JSON.parse(String(fetch.mock.calls[0][1].body));
+    expect(body.text).toContain("#archive #failed");
+    expect(body.reply_markup.inline_keyboard[0][0].url).toContain("?tab=archive");
   });
 
   it("sends the project cover with a formatted caption and review button", async () => {

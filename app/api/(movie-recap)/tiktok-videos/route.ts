@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { TikTokVideo } from "@/lib/api/types";
 import { expireStaleTikTokMoves } from "@/lib/movie-recap-tiktok";
-import { archiveConfigured, presignArchiveGet } from "@/lib/r2";
+import { archiveConfigured, presignArchiveGet, publicUrlFor } from "@/lib/r2";
 import { supabaseRoute } from "@/lib/supabase/route";
 
 export async function GET() {
@@ -21,7 +21,9 @@ export async function GET() {
       sizeBytes: row.size_bytes == null ? null : Number(row.size_bytes),
       durationSeconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
       videoUrl: ready ? await presignArchiveGet(row.video_object_key) : null,
-      coverUrl: ready && row.cover_object_key ? await presignArchiveGet(row.cover_object_key) : null,
+      coverUrl: ready && row.cover_object_key
+        ? await presignArchiveGet(row.cover_object_key)
+        : row.status !== "ready" && row.project_id && row.source_cover_key ? publicUrlFor(row.source_cover_key) : null,
       createdAt: row.created_at,
     };
   }));

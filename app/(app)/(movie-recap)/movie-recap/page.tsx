@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { Clapperboard, Clock3, Film, Loader2, Plus, Send, Trash2 } from "lucide-react";
+import { Archive, Clapperboard, Clock3, Film, Loader2, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog, toast } from "@geckoui/geckoui";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { TikTokVideos } from "@/components/movie-recap/TikTokVideos";
@@ -22,7 +22,7 @@ export default function MovieRecapPage() {
 }
 
 function MovieRecapList() {
-  const tab = useSearchParams().get("tab") === "tiktok" ? "tiktok" : "projects";
+  const tab = useSearchParams().get("tab") === "archive" ? "archive" : "projects";
   const { data: projects, loading, error } = useRead((api) => api("movie-recaps").GET());
   const { data: tiktokVideos = [] } = useRead((api) => api("tiktok-videos").GET(), { pollingInterval: pollWhileMoving });
   const movingProjectIds = new Set(tiktokVideos.filter((video) => video.status === "moving").map((video) => video.projectId));
@@ -31,8 +31,8 @@ function MovieRecapList() {
 
   function confirmMove(id: string, name: string) {
     ConfirmDialog.show({
-      title: "Move to TikTok?",
-      content: `The final video of “${name}” moves to TikTok storage. The project, with its source video, transcript and script, is then permanently deleted.`,
+      title: "Move to Archive?",
+      content: `The final video of “${name}” moves to Archive storage. The project, with its source video, transcript and script, is then permanently deleted.`,
       confirmButtonLabel: "Move and delete project",
       cancelButtonLabel: "Cancel",
       onConfirm: async ({ dismiss }) => {
@@ -40,7 +40,7 @@ function MovieRecapList() {
         if (result.error) toast.error(result.error.error);
         else {
           dismiss();
-          toast.success("Moving to TikTok storage in the background.");
+          toast.success("Moving to Archive in the background.");
         }
       },
     });
@@ -69,9 +69,9 @@ function MovieRecapList() {
       <Body><Wrap wide>
         <div className="mb-3 flex items-baseline gap-2.5"><h1 className="text-xl font-semibold">Your Recap Projects</h1><span className="text-[13px] text-fg-3">{projects?.length ?? 0} projects</span></div>
         <div className="mb-5 flex gap-1 border-b border-line">
-          {([["projects", "Projects", projects?.length ?? 0], ["tiktok", "TikTok", tiktokVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "tiktok" ? "/movie-recap?tab=tiktok" : "/movie-recap"} replace scroll={false} className={`-mb-px border-b-2 px-3 py-2 text-[13px] no-underline ${tab === key ? "border-fg font-medium text-fg" : "border-transparent text-fg-3 hover:text-fg-2"}`}>{label} <span className="text-fg-3">{count}</span></Link>)}
+          {([["projects", "Projects", projects?.length ?? 0], ["archive", "Archive", tiktokVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "archive" ? "/movie-recap?tab=archive" : "/movie-recap"} replace scroll={false} className={`-mb-px border-b-2 px-3 py-2 text-[13px] no-underline ${tab === key ? "border-fg font-medium text-fg" : "border-transparent text-fg-3 hover:text-fg-2"}`}>{label} <span className="text-fg-3">{count}</span></Link>)}
         </div>
-        {tab === "tiktok" ? <TikTokVideos videos={tiktokVideos} /> : <>
+        {tab === "archive" ? <TikTokVideos videos={tiktokVideos} /> : <>
         {error && <p className="text-danger">Couldn&apos;t load projects: {error.error}</p>}
         {loading && !projects ? <p className="text-fg-3">Loading projects…</p> : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4">
@@ -89,7 +89,7 @@ function MovieRecapList() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] text-fg-3"><span className="flex items-center gap-1"><Film size={12} /> {formatBytes(project.sourceSizeBytes)} · {formatDuration(project.sourceDurationSeconds)}</span><span className="flex items-center gap-1"><Clock3 size={12} /> {new Date(project.updatedAt).toLocaleDateString()}</span></div>
                 </div>
               </Link>
-              <div className="flex flex-wrap gap-2 border-t border-line px-3 py-2">{movingProjectIds.has(project.id) ? <span className="inline-flex h-8 items-center gap-1 text-xs text-fg-3"><Loader2 size={14} className="animate-spin" /> Moving to TikTok…</span> : <><Button className="!h-8 !px-2.5 text-xs" disabled={project.sourceUploadStatus !== "ready" || project.renderStatus === "running" || project.scriptStatus === "running"} onClick={() => confirmMove(project.id, project.name)}><Send size={14} /> Move to TikTok</Button><Button variant="danger" className="!h-8 !px-2.5 text-xs" onClick={() => confirmDelete(project.id, project.name)}><Trash2 size={14} /> Delete</Button></>}</div>
+              <div className="flex flex-wrap gap-2 border-t border-line px-3 py-2">{movingProjectIds.has(project.id) ? <span className="inline-flex h-8 items-center gap-1 text-xs text-fg-3"><Loader2 size={14} className="animate-spin" /> Moving to Archive…</span> : <><Button className="!h-8 !px-2.5 text-xs" disabled={project.sourceUploadStatus !== "ready" || project.renderStatus === "running" || project.scriptStatus === "running"} onClick={() => confirmMove(project.id, project.name)}><Archive size={14} /> Archive</Button><Button variant="danger" className="!h-8 !px-2.5 text-xs" onClick={() => confirmDelete(project.id, project.name)}><Trash2 size={14} /> Delete</Button></>}</div>
             </article>)}
             <Link href="/movie-recap/new" className="flex min-h-[248px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 text-fg-3 no-underline hover:border-fg-3 hover:text-fg-2"><div className="grid h-10 w-10 place-items-center rounded-full border border-line-2"><Plus size={22} /></div>Create Recap Project</Link>
           </div>

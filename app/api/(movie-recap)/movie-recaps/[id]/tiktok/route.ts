@@ -11,7 +11,7 @@ export const maxDuration = 300;
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!archiveConfigured()) {
-    return NextResponse.json({ error: "TikTok storage is not configured — set R2_ARCHIVE_* in .env." }, { status: 503 });
+    return NextResponse.json({ error: "Archive storage is not configured — set R2_ARCHIVE_* in .env." }, { status: 503 });
   }
   const { user, unauthorized } = await requireFeature("movie_recap");
   if (unauthorized) return unauthorized;

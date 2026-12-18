@@ -339,7 +339,7 @@ is not stored server-side.
 
 **Move to TikTok:** a project card action copies the final MP4s and the cover to a
 second R2 account (`R2_ARCHIVE_*`, its own private bucket), then deletes the whole project.
-Moved videos are `tiktok_videos` rows listed at `/movie-recap?tab=tiktok`
+Moved videos are `tiktok_videos` rows listed at `/movie-recap?tab=archive`
 (`app/api/(movie-recap)/tiktok-videos/`, `movie-recaps/:id/tiktok`,
 `lib/movie-recap-tiktok.ts`, `components/movie-recap/TikTokVideos.tsx`); the copy runs as
 `kind: tiktok` on the recap-job GitHub workflow. See `history/movie-recap.md`.

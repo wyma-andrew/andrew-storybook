@@ -516,7 +516,7 @@ export function naturalCompare(a: string, b: string) {
 }
 
 
-// Second Cloudflare account holding finished videos that wait for TikTok; see
+// Second Cloudflare account holding finished videos moved to Archive (waiting to be posted); see
 // history/movie-recap.md.
 export function archiveConfigured() {
   return !!(ARCHIVE_ACCOUNT_ID && ARCHIVE_ACCESS_KEY_ID && ARCHIVE_SECRET_ACCESS_KEY && ARCHIVE_BUCKET);
@@ -525,7 +525,7 @@ export function archiveConfigured() {
 let archiveClient: S3Client | null = null;
 
 function archive() {
-  if (!archiveConfigured()) throw new Error("TikTok storage is not configured — set R2_ARCHIVE_* in .env.");
+  if (!archiveConfigured()) throw new Error("Archive storage is not configured — set R2_ARCHIVE_* in .env.");
   archiveClient ??= new S3Client({
     region: "auto",
     endpoint: `https://${ARCHIVE_ACCOUNT_ID}.r2.cloudflarestorage.com`,
