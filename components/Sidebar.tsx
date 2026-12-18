@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Film, LayoutGrid, Menu, FlaskConical, Shield } from "lucide-react";
+import { BookOpen, Film, LayoutGrid, Menu, FlaskConical, Shield, Images } from "lucide-react";
 import { OTHER_TOOLS } from "@/components/other-tools";
 import { Drawer } from "@geckoui/geckoui";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +23,7 @@ import type { FeatureKey } from "@/lib/constants/features";
 const NAV_ITEMS = [
   { href: "/movie-recap", label: "Movie Recap", icon: Film, hidden: false, feature: "movie_recap" },
   { href: "/stories", label: "Stories", icon: BookOpen, hidden: false, feature: "stories" },
+  { href: "/dhamma-video", label: "Dhamma Video", icon: Images, hidden: false, feature: "movie_recap" },
 ] as const satisfies readonly { href: string; label: string; icon: typeof BookOpen; hidden: boolean; feature: FeatureKey }[];
 
 const VISIBLE_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.hidden);

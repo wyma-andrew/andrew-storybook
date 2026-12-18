@@ -19,8 +19,19 @@ import type { CutterListItem, CutterPatch, CutterProgress, CutterProject } from 
 import type { SplitterListItem, SplitterPatch, SplitterProgress, SplitterProject } from "@/lib/splitter";
 import type { RecapSource, RecapSourcePatch } from "@/lib/recap-sources";
 import type { TranscriptProgress, TranscriptProject, TranscriptProjectListItem } from "@/lib/transcript-project";
+import type { DhammaPlanProvider, DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
 export type ApiSchema = {
+  "dhamma-video/plan": {
+    POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };
+  };
+  "dhamma-video/worker": {
+    GET: { data: { status: DhammaWorkerStatus } };
+    POST: { data: { status: DhammaWorkerStatus } };
+  };
+  "dhamma-video/image": {
+    POST: { data: { pngBase64: string }; body: { prompt: string; styleId: string } };
+  };
   "recap-sources": {
     GET: { data: RecapSource[] };
     POST: { data: RecapSource; body: { url: string } };

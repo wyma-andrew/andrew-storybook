@@ -1,0 +1,146 @@
+"use client";
+
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { Drawer } from "@geckoui/geckoui";
+import { PlugZap, RefreshCw, Terminal, X } from "lucide-react";
+import { Button, LoadingButton } from "@/components/ui/Button";
+import { useRead, useWrite } from "@/lib/spoosh";
+import type { DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
+
+type PlanResult = { scenes: DhammaScene[]; error?: never } | { error: string; scenes?: never };
+type PlanRequest = { transcript: string; durationS: number };
+type LogEntry = { id: string; time: Date; message: string };
+
+const PlanContext = createContext<{
+  buildPlan: (input: PlanRequest) => Promise<PlanResult>;
+  planning: boolean;
+} | null>(null);
+
+const TabContext = createContext<{ allowed: boolean; open: boolean; toggle: () => void; press: () => void } | null>(null);
+
+const STATUS_LABEL: Record<DhammaWorkerStatus, string> = {
+  api: "Visual plans use the API",
+  ready: "Codex connected",
+  "sign-in": "Sign in with ChatGPT to connect Codex",
+  connecting: "Complete ChatGPT sign-in in the browser on the worker computer.",
+  offline: "Codex worker unavailable",
+};
+
+export function useDhammaPlan() {
+  const context = useContext(PlanContext);
+  if (!context) throw Error("Dhamma CLI panel is missing");
+  return context;
+}
+
+export function DhammaCliTab() {
+  const context = useContext(TabContext);
+  if (!context?.allowed) return null;
+  return (
+    <Button
+      variant="primary"
+      onPointerDown={context.press}
+      onClick={context.toggle}
+      title="Dhamma CLI"
+      aria-label={context.open ? "Close Dhamma CLI panel" : "Open Dhamma CLI panel"}
+      aria-haspopup="dialog"
+      aria-expanded={context.open}
+      className="!h-14 !w-7 !rounded-none !p-0"
+    >
+      <Terminal size={16} />
+    </Button>
+  );
+}
+
+export function DhammaCliPanel({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  // The drawer's click-outside closes on mousedown, before the tab's click would toggle it open again; pointerdown runs first.
+  const tabPressed = useRef(false);
+  const [entries, setEntries] = useState<LogEntry[]>([]);
+  const [connectionError, setConnectionError] = useState("");
+  const { data: me } = useRead((api) => api("auth/me").GET());
+  const allowed = me?.features.movie_recap === true;
+  const { data, loading, fetching, error, trigger: refresh } = useRead((api) => api("dhamma-video/worker").GET(), {
+    enabled: open && allowed,
+    pollingInterval: open && allowed ? 4_000 : undefined,
+  });
+  const { trigger: plan, loading: planning } = useWrite((api) => api("dhamma-video/plan").POST());
+  const { trigger: connect, loading: connecting } = useWrite((api) => api("dhamma-video/worker").POST());
+
+  function log(message: string) {
+    const entry = { id: crypto.randomUUID(), time: new Date(), message };
+    setEntries((current) => [...current.slice(-49), entry]);
+  }
+
+  async function buildPlan(input: PlanRequest): Promise<PlanResult> {
+    log("Building visual plan");
+    try {
+      const result = await plan({ body: input, invalidate: false });
+      if (result.data) {
+        const { scenes, provider } = result.data;
+        log(`${provider === "codex" ? "Codex" : "API"} returned ${scenes.length} ${scenes.length === 1 ? "scene" : "scenes"}`);
+        return { scenes };
+      }
+      const error = result.error?.error ?? "Could not build the visual plan.";
+      log(error);
+      return { error };
+    } catch {
+      const error = "Could not build the visual plan.";
+      log(error);
+      return { error };
+    }
+  }
+
+  async function connectWorker() {
+    setConnectionError("");
+    const result = await connect();
+    if (result.data) log(STATUS_LABEL[result.data.status]);
+    else setConnectionError(result.error?.error ?? "Could not update the Codex connection.");
+  }
+
+  const status = data?.status;
+  const canConnect = status === "sign-in" || status === "offline";
+
+  return (
+    <PlanContext.Provider value={{ buildPlan, planning }}>
+      <TabContext.Provider value={{
+        allowed,
+        open,
+        press: () => { tabPressed.current = true; },
+        toggle: () => { tabPressed.current = false; setOpen((current) => !current); },
+      }}>
+        {children}
+      </TabContext.Provider>
+      {allowed && open && (
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-end">
+          <div className="w-full max-w-md">
+            <Drawer
+              open
+              handleClose={() => { if (!tabPressed.current) setOpen(false); }}
+              placement="bottom"
+              hideBackdrop
+              allowClickOutside
+              className="!static !h-auto !max-h-[50dvh] rounded-xl border border-line bg-panel p-4 shadow-xl"
+            >
+              <div className="flex items-center gap-2">
+                <Terminal size={17} />
+                <h2 className="mr-auto font-medium">Dhamma CLI</h2>
+                <Button variant="ghost" size="sm" aria-label="Refresh worker status" disabled={fetching || loading} onClick={() => void refresh()}><RefreshCw size={15} /></Button>
+                <Button variant="ghost" size="sm" aria-label="Close Dhamma CLI panel" onClick={() => setOpen(false)}><X size={17} /></Button>
+              </div>
+              <p className="mt-2 text-sm text-fg-2" role="status">
+                {error ? "Could not check connection" : status ? STATUS_LABEL[status] : "Checking connection…"}
+              </p>
+              {canConnect && <LoadingButton className="mt-2" size="sm" variant="primary" loading={connecting} onClick={() => void connectWorker()}><PlugZap size={15} /> Connect</LoadingButton>}
+              {connectionError && <p role="alert" className="mt-2 text-sm text-danger">{connectionError}</p>}
+              <div className="mt-3 max-h-48 overflow-auto rounded-lg bg-sunken p-3 font-mono text-xs text-fg-2" role="log" aria-label="Visual plan log">
+                {entries.length ? entries.map((entry) => (
+                  <div key={entry.id} className="py-1"><time dateTime={entry.time.toISOString()} className="mr-2 text-fg-3">{entry.time.toLocaleTimeString()}</time>{entry.message}</div>
+                )) : "No visual plan jobs yet"}
+              </div>
+            </Drawer>
+          </div>
+        </div>
+      )}
+    </PlanContext.Provider>
+  );
+}

@@ -6,6 +6,7 @@ import { Bookmark, Check, CircleCheck, Copy, FileText, Link as LinkIcon, Plus, T
 import { Dialog, Input, toast } from "@geckoui/geckoui";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
+import { DhammaCliTab } from "@/components/dhamma-video/DhammaCliPanel";
 import { matchScore, youtubeId, type RecapSource } from "@/lib/recap-sources";
 
 export function RecapSources() {
@@ -26,15 +27,19 @@ export function RecapSources() {
   }
 
   return (
-    <Button
-      variant="primary"
-      onClick={openDialog}
-      title="Video sources"
-      aria-label="Video sources"
-      className="!fixed top-1/2 right-0 z-30 !h-14 !w-7 -translate-y-1/2 !rounded-l-lg !rounded-r-none !p-0 shadow-lg"
-    >
-      <Bookmark size={16} />
-    </Button>
+    <div className="fixed top-1/2 right-0 z-30 flex -translate-y-1/2 flex-col overflow-hidden rounded-l-lg shadow-lg">
+      <Button
+        variant="primary"
+        onClick={openDialog}
+        title="Video sources"
+        aria-label="Video sources"
+        className="!h-14 !w-7 !rounded-none !p-0"
+      >
+        <Bookmark size={16} />
+      </Button>
+      <div className="h-px bg-line-2" />
+      <DhammaCliTab />
+    </div>
   );
 }
 

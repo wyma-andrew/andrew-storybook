@@ -22,6 +22,25 @@ Run unit tests with:
 npm test
 ```
 
+## Dhamma Video with Codex CLI
+
+Install Codex CLI on the worker machine.
+Set `DHAMMA_CODEX_WORKER_URL=http://127.0.0.1:4317` and set
+`DHAMMA_CODEX_WORKER_TOKEN` to a randomly generated secret in `.env.local`.
+Run `npm run dhamma:worker` alongside `npm run dev`. The same secret must be
+available to the Next.js server and the worker.
+
+Open **CLI** in the signed-in app to check the connection and view visual
+plan jobs. **Connect** reuses the worker's ChatGPT login or opens Codex's
+sign-in page on the worker computer. On a headless worker, sign in from its
+terminal first. An admin with Movie Recap access can use the worker for
+**Build visual plan** and **Generate image**. Image generation uses Codex's
+built-in image tool and the worker's ChatGPT login. Without a worker configured,
+planning uses the API and scene images can be added manually.
+
+For a hosted Next.js app, use an HTTPS endpoint that forwards to the
+worker's loopback port and configure its URL and token on the Next.js server.
+
 ## Local Video Cutter
 
 `npm run cutter:worker` starts a worker on `127.0.0.1:4318` that cuts videos on

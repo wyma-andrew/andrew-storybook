@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Languages, Pencil, ScrollText, Sparkles, Upload } from "lucide-react";
-import { Dialog, Radio, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast, useFilePicker } from "@geckoui/geckoui";
+import { Dialog, Radio, Menu, MenuItem, MenuTrigger, Select, SelectOption, Textarea, toast } from "@geckoui/geckoui";
 import type { MovieRecapProject, MovieRecapSpeechLanguage, MovieRecapTranscriptMode } from "@/lib/api/types";
 import { TranscriptGapBadge, TranscriptUnreadWarning } from "@/components/TranscriptInfoBar";
+import { showTranscriptImport } from "@/components/TranscriptImportDialog";
 import { Button as AppButton, LoadingButton } from "@/components/ui/Button";
 import { MOVIE_RECAP_SCENE_TAG, formatMovieRecapSourceTranscript, unreadMovieRecapSourceLines } from "@/lib/movie-recap-source-transcript";
 import { parseTimestampedBlocks } from "@/lib/movie-recap-manual-script";
 import { buildMovieRecapDialogPrompt } from "@/lib/prompts/movie-recap-dialog";
 import { MOVIE_RECAP_MAX_NARRATION_LINE_CHARS } from "@/lib/constants/movie-recap";
+import { YOUTUBE_TRANSCRIPT_SOURCE } from "@/lib/constants/transcript-sources";
 import { MovieRecapTranscriptProgress } from "./MovieRecapTranscriptProgress";
 import { RecapLengthMenu } from "./RecapLengthMenu";
 import { recommendedRecapShare } from "@/lib/movie-recap-recap-length";
@@ -228,68 +230,9 @@ ${sourceText.trim()}`;
 }
 
 const TRANSCRIPT_SOURCES = [
-  { label: "YouTube Transcript", href: "https://www.youtube-transcript.io/" },
+  YOUTUBE_TRANSCRIPT_SOURCE,
   { label: "RedNote Transcript", href: "https://captioner.io/en/rednote" },
 ];
-
-function showTranscriptImport(onImport: (text: string, unreadLines: string[]) => void) {
-  Dialog.show({
-    className: "!max-w-lg",
-    content: ({ dismiss }) => (
-      <TranscriptImportDialog dismiss={dismiss} onImport={onImport} />
-    ),
-  });
-}
-
-function TranscriptImportDialog({
-  dismiss,
-  onImport,
-}: {
-  dismiss: () => void;
-  onImport: (text: string, unreadLines: string[]) => void;
-}) {
-  const [file, setFile] = useState<File | null>(null);
-  const { dropzoneRef, dragging, openFilePicker, loading } = useFilePicker<HTMLDivElement>({
-    accept: ".txt,text/plain",
-    onChange: (_files, newFiles) => setFile(newFiles[0] ?? null),
-  });
-
-  async function importFile() {
-    if (!file) return;
-    const { text, unreadLines } = cleanImportedTranscript(await file.text());
-    if (!text) {
-      toast.error("No timestamped transcript lines were found in that file.");
-      return;
-    }
-    onImport(text, unreadLines);
-    dismiss();
-  }
-
-  return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-lg font-semibold">Import source transcript</h2>
-        <p className="mt-1 text-sm text-fg-2">
-          Choose the downloaded .txt file. Standalone timestamp lines will be removed automatically.
-        </p>
-      </div>
-      <div
-        ref={dropzoneRef}
-        onClick={() => void openFilePicker({ multiple: false })}
-        className={`cursor-pointer rounded-lg border border-dashed p-5 text-center transition-colors ${
-          dragging ? "border-accent bg-accent-dim" : "border-line"
-        }`}
-      >
-        <p className="mb-1 text-sm font-medium text-fg">Drop a .txt file here</p>
-        <p className="text-xs text-fg-3">{loading ? "Reading…" : file?.name ?? "or click to choose one from your device"}</p>
-      </div>
-      <div className="flex justify-end gap-2">
-        <AppButton variant="secondary" onClick={dismiss}>Cancel</AppButton>
-        <AppButton variant="primary" onClick={() => void importFile()} disabled={!file}>Import</AppButton>
-      </div>
-    </div>
-  );
-}
 
 /**
  * The source transcript, typed in by hand or read off the source (dialogue plus
@@ -393,9 +336,15 @@ export function MovieRecapTranscript({
                   variant="secondary"
                   className="inline-flex w-full items-center gap-2 sm:w-auto"
                   title="Import the downloaded .txt file"
-                  onClick={() => showTranscriptImport((imported, lines) => {
-                    onChange({ transcriptText: imported });
-                    setUnread({ text: imported, lines });
+                  onClick={() => showTranscriptImport({
+                    title: "Import source transcript",
+                    description: "Choose the downloaded .txt file. Standalone timestamp lines will be removed automatically.",
+                    onImport: (raw) => {
+                      const { text, unreadLines } = cleanImportedTranscript(raw);
+                      if (!text) return "No timestamped transcript lines were found in that file.";
+                      onChange({ transcriptText: text });
+                      setUnread({ text, lines: unreadLines });
+                    },
                   })}
                 >
                   Import .txt

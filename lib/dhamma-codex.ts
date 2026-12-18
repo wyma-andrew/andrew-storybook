@@ -1,0 +1,83 @@
+import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
+import { isAdminUser } from "@/lib/api/auth-guard";
+import type { DhammaPlanInput, DhammaWorkerStatus } from "@/lib/dhamma-video";
+
+type WorkerConfig = { url: string; token: string };
+const CONNECTION_COOKIE = "dhamma-codex-connection";
+
+export async function readDhammaConnection(userId: string) {
+  const value = (await cookies()).get(CONNECTION_COOKIE)?.value;
+  const [owner, connection] = value?.split(":") ?? [];
+  return owner === userId && connection && /^[a-f0-9-]{36}$/.test(connection) ? connection : undefined;
+}
+
+export function writeDhammaConnection(response: NextResponse, request: Request, userId: string, connection: string) {
+  response.cookies.set(CONNECTION_COOKIE, `${userId}:${connection}`, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: new URL(request.url).protocol === "https:",
+    path: "/",
+  });
+  return response;
+}
+
+export async function dhammaCodexConfig(user: { id: string; email?: string }): Promise<WorkerConfig | null> {
+  const url = process.env.DHAMMA_CODEX_WORKER_URL?.trim();
+  const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
+  if (!url || !token || !await isAdminUser(user.id, user.email)) return null;
+  return { url: url.replace(/\/+$/, ""), token };
+}
+
+function requestWorker(config: WorkerConfig, path: string, init: RequestInit, connection?: string) {
+  const headers = new Headers({ Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" });
+  if (connection) headers.set("X-Dhamma-Connection", connection);
+  return fetch(`${config.url}/${path}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+    redirect: "error",
+  });
+}
+
+export async function dhammaCodexStatus(config: WorkerConfig | null, signal: AbortSignal, connection?: string): Promise<DhammaWorkerStatus> {
+  if (!config) return "api";
+  try {
+    const response = await requestWorker(config, "status", { signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]) }, connection);
+    if (!response.ok) return "offline";
+    const { status } = await response.json();
+    return status === "ready" || status === "sign-in" || status === "connecting" ? status : "offline";
+  } catch {
+    return "offline";
+  }
+}
+
+export async function connectDhammaCodex(config: WorkerConfig, connection: string, signal: AbortSignal) {
+  const response = await requestWorker(config, "connection", {
+    method: "POST",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]),
+  }, connection);
+  if (response.status === 409) throw Error("A Codex sign-in is already in progress. Try again after it finishes.");
+  if (!response.ok) throw Error("Could not connect to the Codex worker.");
+  const { status } = await response.json();
+  if (status !== "ready" && status !== "connecting") throw Error("The Codex worker could not start sign-in.");
+  return { status } as { status: "ready" | "connecting" };
+}
+
+export async function planWithCodex(config: WorkerConfig, input: DhammaPlanInput, signal: AbortSignal): Promise<unknown> {
+  const response = await requestWorker(config, "plan", {
+    method: "POST",
+    body: JSON.stringify(input),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
+  });
+  if (!response.ok) throw Error(`Codex worker returned ${response.status}`);
+  return response.json();
+}
+
+export function generateImageWithCodex(config: WorkerConfig, prompt: string, signal: AbortSignal) {
+  return requestWorker(config, "image", {
+    method: "POST",
+    body: JSON.stringify({ prompt }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
+  });
+}

@@ -49,17 +49,20 @@ app/
     shots/                     Store/clear user prompt overrides
     voice-overs/               Edit narration text overrides and shot ranges
     (movie-recap)/movie-recaps/ Recap CRUD, source/logo upload, episodes, default and episode render
+    (dhamma-video)/dhamma-video/ Transcript-to-visual planning, Codex connection controls, image generation
     (translate)/translate-projects/ Translate CRUD, multipart source upload, MP4 render
     (splitter)/splitter-projects/ Splitter CRUD, upload, check cuts, split into parts, part download
     (transcript)/transcript-projects/ Burmese video upload and speech-to-text
     labs/voice/                Authenticated proxy to the VoxCPM2 lab worker
     labs/prompt/               Admin-only: storyboard / asset-extraction preview, sandbox runs
-  (app)/                       Shared layout.tsx: renders MobileNavProvider, Sidebar and the
-                               rounded panel once, so they survive client-side navigation here
+    (app)/                       Shared layout.tsx keeps Sidebar, mobile nav, and the Dhamma CLI panel
+                               mounted across client-side navigation
     (story)/
       stories/                 Story list; /stories/:id redirects to (workspace)/script|assets|storyboard|images
     (movie-recap)/
       movie-recap/             Recap project list + five-step editor (URL: /movie-recap)
+    (dhamma-video)/
+      dhamma-video/            Sermon visual editor, preview, and MP4 export (URL: /dhamma-video)
     (translate)/
       translate/               Translate project list, upload and editor (URL: /translate)
     (splitter)/
@@ -77,7 +80,7 @@ app/
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Stories, Stories Lab (admin), Movie Recap, Tools (`/tools`: Transcript, Translate, Splitter, Voices, Video Cutter via `components/other-tools.ts`), Admin.
+  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Dhamma Video, Tools (`/tools`: Transcript, Translate, Splitter, Voices, Video Cutter via `components/other-tools.ts`), Admin.
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)
@@ -86,6 +89,7 @@ components/
   StoryTransfer.tsx            Export-story menu item and import-file button
   ChapterHeader.tsx            Story title, workflow tabs, Story options
   StoryControlsMenu.tsx        Story style, motion style, region, aspect, export, delete
+  dhamma-video/                Manual transcript, editable scene images and times, local source playback
   ui/                          Shared GeckoUI-backed presentation primitives
 
 lib/
@@ -95,6 +99,8 @@ lib/
   constants/                   Styles, motion styles, story formats, system presets, regions, aspect ratios
   prompt-copy.ts               Final copied-prompt composition
   storyboard-inputs.ts         Chapter -> storyboard-pass inputs (Generate route and Prompt Lab)
+  dhamma-codex.ts               Server-side connection to the Codex planning worker
+  dhamma-video-export.ts       Browser FFmpeg still-image timeline and original audio stream copy
   prompt-lab.ts                Prompt Lab types, models, row mappers
   story-transfer.ts            Story bundle build/parse/import (cross-account transfer)
   tiptap-text.ts               Tiptap JSON -> role-tagged AI input
@@ -158,6 +164,8 @@ table — `movie_recap_projects`, `translate_projects`, and `stories` with each 
 and is the only boundary for Voice Lab, which owns no table. A
 `layout.tsx` per feature route group redirects to `/no-access`, and the sidebar
 lists only the features the account has.
+
+Dhamma Video uses the Movie Recap grant for its page and generation endpoints.
 
 The admin routes under `app/api/admin/` are the one place that touches other
 users' rows: they use `supabaseAdmin()` and are gated by `requireAdmin()` in
@@ -702,6 +710,17 @@ views and maps them to timed narration beats and eligible V1 shots. Selecting
 a recommendation reconstructs up to 30 seconds for an isolated A/B preview
 using cached audio; the lab does not call an AI model.
 
+Dhamma Video plans illustrations from a pasted or locally imported .txt transcript.
+Users can generate, edit or replace scene images and adjust visual start times. Preview
+and MP4 export pair the images with the original audio in the browser. The
+source file and edit session are local to the open page.
+An admin with Movie Recap access can use the Codex CLI worker
+(`scripts/dhamma-codex-worker.mts`) for visual planning and image generation.
+The worker receives the transcript and timing for plans, or a styled prompt
+for images. Images use Codex's built-in generator with the worker's ChatGPT
+login. The shared CLI panel shows worker state and plan events for the browser
+session and can start native Codex sign-in on the worker.
+
 Translate projects persist a replaceable source video, original-language SRT, selectable
 original, speech-aligned, or imported translated timing, editable blur and subtitle placement, and a
 rendered MP4. A project exports to a JSON file (everything but the video and render) that New project imports alongside a re-uploaded video.
@@ -721,6 +740,7 @@ location/character reference-image rows remain URL-only and unrelated to it. The
 
 | Feature | Decision record |
 |---|---|
+| Dhamma Video entry and workflow | `history/dhamma-video.md` |
 | Asset extraction, sync, props, location merging | `history/asset-extraction.md` |
 | Character looks (per-stage sheets) | `history/character-looks.md` |
 | Camera stations and plates | `history/camera-stations.md` |

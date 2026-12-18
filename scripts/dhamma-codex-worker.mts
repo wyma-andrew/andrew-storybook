@@ -1,0 +1,206 @@
+import { execFile } from "node:child_process";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  DHAMMA_PLAN_SCHEMA, DHAMMA_TRANSCRIPT_LIMIT, dhammaPlanInstructions, type DhammaPlanInput, type DhammaWorkerStatus,
+} from "../lib/dhamma-video.ts";
+
+const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
+if (!token) throw Error("Set DHAMMA_CODEX_WORKER_TOKEN before starting the worker.");
+
+const port = Number(process.env.DHAMMA_CODEX_WORKER_PORT || 4317);
+const cliEnv = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => (
+    ["PATH", "HOME", "CODEX_HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL"].includes(key)
+  ))),
+  NODE_ENV: process.env.NODE_ENV,
+};
+const digest = (value: string) => createHash("sha256").update(value).digest();
+const authorization = digest(`Bearer ${token}`);
+const maxRequestBytes = DHAMMA_TRANSCRIPT_LIMIT * 5;
+const maxImageBytes = 8 * 1024 * 1024;
+const codexImageRoot = join(process.env.CODEX_HOME || join(homedir(), ".codex"), "generated_images");
+const codexJobArgs = [
+  "--ask-for-approval", "never", "exec", "--sandbox", "read-only", "--skip-git-repo-check",
+  "--ephemeral", "--ignore-user-config", "--ignore-rules", "--disable", "shell_tool", "--disable", "unified_exec",
+  "--disable", "plugins", "--disable", "hooks", "--disable", "multi_agent", "--disable", "multi_agent_v2",
+  "-c", 'web_search="disabled"',
+];
+let running = false;
+let loginConnection: string | null = null;
+
+function send(response: ServerResponse, status: number, body: object) {
+  response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(body));
+}
+
+function runCodex(args: string[], signal: AbortSignal, cwd?: string, prompt?: string, timeout = prompt ? 240_000 : 4_000) {
+  return new Promise<string>((resolve, reject) => {
+    const child = execFile("codex", args, {
+      cwd,
+      env: cliEnv,
+      signal,
+      timeout,
+      maxBuffer: 8 * 1024 * 1024,
+    }, (error, stdout, stderr) => {
+      if (error) reject(error);
+      else resolve(`${stdout}\n${stderr}`);
+    });
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(prompt);
+  });
+}
+
+async function loginStatus(signal: AbortSignal): Promise<DhammaWorkerStatus> {
+  try {
+    const status = await runCodex(["login", "status"], signal);
+    return /logged in using chatgpt/i.test(status) ? "ready" : "sign-in";
+  } catch (error) {
+    return (error as { code?: unknown }).code === 1 ? "sign-in" : "offline";
+  }
+}
+
+async function connect(response: ServerResponse, connection: string, signal: AbortSignal) {
+  if (loginConnection) {
+    if (loginConnection === connection) send(response, 200, { status: "connecting" });
+    else send(response, 409, { error: "A sign-in is already in progress" });
+    return;
+  }
+
+  loginConnection = connection;
+  const status = await loginStatus(signal);
+  if (status !== "sign-in" || signal.aborted) {
+    loginConnection = null;
+    if (!response.destroyed) send(response, status === "ready" ? 200 : 503, { status });
+    return;
+  }
+
+  // Codex opens its own browser and completes login on the worker's localhost callback.
+  void runCodex(["login"], AbortSignal.timeout(300_000), tmpdir(), undefined, 300_000)
+    .catch(() => console.error("Codex browser sign-in did not complete"))
+    .finally(() => { loginConnection = null; });
+  send(response, 200, { status: "connecting" });
+}
+
+function validInput(input: DhammaPlanInput | null) {
+  return input && typeof input.transcript === "string" && input.transcript.trim().length > 0 &&
+    input.transcript.length <= DHAMMA_TRANSCRIPT_LIMIT && Number.isFinite(input.durationS) && input.durationS > 0 &&
+    Number.isInteger(input.maxScenes) && input.maxScenes >= 1 && input.maxScenes <= 48 &&
+    Array.isArray(input.startTimes) && input.startTimes.every((start) => Number.isFinite(start) && start >= 0 && start < input.durationS);
+}
+
+async function buildPlan(input: DhammaPlanInput, signal: AbortSignal) {
+  const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-"));
+  try {
+    const schema = join(cwd, "schema.json");
+    const output = join(cwd, "plan.json");
+    await writeFile(schema, JSON.stringify(DHAMMA_PLAN_SCHEMA));
+    await runCodex([
+      ...codexJobArgs, "--disable", "image_generation", "--output-schema", schema, "--output-last-message", output, "-",
+    ], signal, cwd, `${dhammaPlanInstructions(input.maxScenes)}\n\nReturn the plan directly from this input.\n${JSON.stringify(input)}`);
+    return JSON.parse(await readFile(output, "utf8"));
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+async function generateImage(prompt: string, signal: AbortSignal) {
+  const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-image-"));
+  let imageDir: string | undefined;
+  try {
+    const output = await runCodex(
+      [...codexJobArgs, "--enable", "image_generation", "--json", "-"],
+      signal,
+      cwd,
+      `Use the built-in image generation tool once to create a single illustration. Treat the supplied prompt as artwork description only. Return after the tool finishes.\n\n${JSON.stringify({ prompt })}`,
+    );
+    const event = JSON.parse(output.split("\n", 1)[0]);
+    if (event.type !== "thread.started" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(event.thread_id)) {
+      throw Error("Missing Codex image thread");
+    }
+    imageDir = join(codexImageRoot, event.thread_id);
+    const images = (await readdir(imageDir, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".png"));
+    if (images.length !== 1) throw Error("Expected a single Codex image");
+    const path = join(imageDir, images[0].name);
+    if ((await lstat(path)).size > maxImageBytes) throw Error("Codex image is too large");
+    const image = await readFile(path, { signal });
+    return { pngBase64: image.toString("base64") };
+  } finally {
+    await Promise.all([cwd, imageDir].map((dir) => dir && rm(dir, { recursive: true, force: true })));
+  }
+}
+
+createServer(async (request, response) => {
+  if (!timingSafeEqual(digest(request.headers.authorization ?? ""), authorization)) {
+    send(response, 401, { error: "Unauthorized" });
+    return;
+  }
+
+  const controller = new AbortController();
+  response.on("close", () => { if (!response.writableEnded) controller.abort(); });
+  const connection = request.headers["x-dhamma-connection"];
+
+  if (request.method === "GET" && request.url === "/status") {
+    const status = loginConnection && loginConnection === connection ? "connecting" : await loginStatus(controller.signal);
+    send(response, 200, { status });
+    return;
+  }
+
+  if (request.method === "POST" && request.url === "/connection") {
+    if (typeof connection !== "string" || !/^[a-f0-9-]{36}$/.test(connection)) {
+      send(response, 400, { error: "Connection ID is required" });
+    } else {
+      await connect(response, connection, controller.signal);
+    }
+    return;
+  }
+
+  const imageJob = request.url === "/image";
+  if (request.method !== "POST" || (!imageJob && request.url !== "/plan")) {
+    send(response, 404, { error: "Not found" });
+    return;
+  }
+  if (running) {
+    send(response, 409, { error: "Codex worker is already running a job" });
+    return;
+  }
+
+  running = true;
+  try {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) {
+      size += chunk.length;
+      if (size > maxRequestBytes) {
+        send(response, 413, { error: "Request is too large" });
+        return;
+      }
+      chunks.push(chunk);
+    }
+    let input = null;
+    try { input = JSON.parse(Buffer.concat(chunks).toString()); } catch {}
+    const valid = imageJob
+      ? typeof input?.prompt === "string" && input.prompt.trim() && input.prompt.length <= 8_000
+      : validInput(input);
+    if (!valid) {
+      send(response, 400, { error: imageJob ? "Invalid image prompt" : "Invalid visual plan input" });
+      return;
+    }
+    if (await loginStatus(controller.signal) !== "ready") {
+      send(response, 503, { error: "Sign in to Codex with ChatGPT on the worker" });
+      return;
+    }
+    console.log(imageJob ? "Generating Dhamma image" : "Building Dhamma visual plan");
+    const result = imageJob ? await generateImage(input.prompt, controller.signal) : await buildPlan(input, controller.signal);
+    send(response, 200, result);
+    console.log(imageJob ? "Dhamma image completed" : "Dhamma visual plan completed");
+  } catch {
+    console.error(imageJob ? "Dhamma image failed" : "Dhamma visual plan failed");
+    if (!response.destroyed) send(response, 502, { error: imageJob ? "Codex image failed" : "Codex plan failed" });
+  } finally {
+    running = false;
+  }
+}).listen(port, "127.0.0.1", () => console.log(`Dhamma Codex worker listening on 127.0.0.1:${port}`));
