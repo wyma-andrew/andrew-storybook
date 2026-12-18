@@ -43,6 +43,7 @@ const COUNTED: Partial<Record<NonNullable<MovieRecapProject["renderStage"]>, { l
   synthesizing_narration: { label: "Narration beats spoken" },
   rendering_segments: { label: "Beats cut" },
   applying_freeze: { label: "Freeze shots completed" },
+  applying_overlays: { label: "Overlay frames rendered" },
 };
 
 /**

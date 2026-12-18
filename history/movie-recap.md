@@ -7917,3 +7917,13 @@ state; no retry is attempted because a timed-out send may already have posted.
 Notification presentation uses the existing project cover as a Telegram photo
 card, with formatted caption and an inline link to Narrative or Review. A
 missing or rejected cover uses the text message instead.
+
+**Overlay render progress:** FFmpeg emits its actual encoded frame count while
+applying blur, captions and logo in one video-filter pass. The worker writes
+coalesced updates to the existing progress columns about every two seconds;
+the Review bar shows processed frames against the planned video frame budget.
+Default and Advance renders use the same progress reporting.
+
+Advance progress marks Continuity complete as soon as freeze edits finish.
+Its Finalize step covers applying overlays and uploading, so overlay progress
+is no longer shown as part of continuity detection.

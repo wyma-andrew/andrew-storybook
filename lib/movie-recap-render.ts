@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type TranscriptSegment } from "./openai";
-import { FFMPEG, run } from "./movie-recap-ffmpeg";
+import { FFMPEG, run, runReportingFrames } from "./movie-recap-ffmpeg";
 import {
   ensureNarrationMaster,
   probeDurationS,
@@ -1067,10 +1067,13 @@ export async function runMovieRecapRender(
       await writeFile(assPath, buildAss(project, project.subtitlesEnabled ? cues : [], plannedVideoDurationS ?? project.sourceDurationSeconds), "utf-8");
     }
     {
-      await setProgress(db, project.id, "applying_overlays");
+      const overlayFrames = plannedVideoDurationS === null
+        ? await probeVideoFrameCount(overlayInput, signal).catch(() => null)
+        : Math.round(plannedVideoDurationS * MOVIE_RECAP_TARGET_FPS);
+      await setProgress(db, project.id, "applying_overlays", 0, overlayFrames);
       const inputs = ["-i", overlayInput];
       if (project.logoEnabled && project.logoUrl) inputs.push("-i", project.logoUrl);
-      await run(
+      await runReportingFrames(
         FFMPEG,
         [
           "-y", ...inputs, "-filter_complex", buildOverlayFilter(project, assPath, timelineRepairFrames),
@@ -1080,7 +1083,8 @@ export async function runMovieRecapRender(
             : ["-frames:v", String(Math.round(plannedVideoDurationS * MOVIE_RECAP_TARGET_FPS))]),
           "-movflags", "+faststart", footagePath,
         ],
-        signal
+        signal,
+        frames => setProgress(db, project.id, "applying_overlays", overlayFrames === null ? frames : Math.min(frames, overlayFrames), overlayFrames)
       );
     }
 

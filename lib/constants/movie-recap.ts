@@ -313,8 +313,8 @@ export const MOVIE_RECAP_ADVANCE_RENDER_STEPS = [
   MOVIE_RECAP_RENDER_STEPS[0],
   MOVIE_RECAP_RENDER_STEPS[1],
   { id: "video", label: "Video", stages: ["rendering_segments", "concatenating"] },
-  { id: "continuity", label: "Continuity", stages: ["analyzing_continuity", "reusing_continuity", "applying_freeze", "applying_overlays"] },
-  MOVIE_RECAP_RENDER_STEPS[3],
+  { id: "continuity", label: "Continuity", stages: ["analyzing_continuity", "reusing_continuity", "applying_freeze"] },
+  { id: "publish", label: "Finalize", stages: ["applying_overlays", "uploading"] },
 ] as const satisfies readonly { id: string; label: string; stages: readonly MovieRecapRenderStage[] }[];
 
 // The script run's own bar. It stops before anything is cut, so it carries only

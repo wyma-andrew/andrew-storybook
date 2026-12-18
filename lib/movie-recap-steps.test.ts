@@ -20,6 +20,12 @@ describe("movieRecapRenderStepStates", () => {
     expect(s.publish).toBe("pending");
   });
 
+  it("finishes Advance continuity before applying overlays", () => {
+    const s = states({ status: "running", stage: "applying_overlays", isMock: false, advance: true });
+    expect(s.continuity).toBe("done");
+    expect(s.publish).toBe("active");
+  });
+
   it("fills the whole bar when the render finished", () => {
     const s = states({ status: "done", stage: null, isMock: false });
     expect(Object.entries(s).every(([id, state]) => state === (PARKED.includes(id) ? "skipped" : "done"))).toBe(true);
