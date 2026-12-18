@@ -1,8 +1,8 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type RefObject } from "react";
 import { Input, Menu, MenuItem, MenuTrigger, Switch } from "@geckoui/geckoui";
 import { Activity, ArrowRight, Check, CheckCircle2, ChevronDown, Clock3, Download, TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button, LoadingButton } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
 import type { ContinuityReport } from "@/lib/visual-continuity-types";
 
@@ -47,16 +47,15 @@ function downloadReport(report: ContinuityReport, runId: string) {
 }
 
 type VisualContinuityProps = {
-  variant: "v1"; projectId: string; episodeId?: string; videoUrl: string | null; children: ReactNode;
+  variant: "v1"; projectId: string; episodeId?: string; videoUrl: string | null; videoSection: RefObject<HTMLDivElement | null>;
 };
 
 export function VisualContinuity(props: VisualContinuityProps) {
-  if (process.env.NODE_ENV !== "development") return <>{props.children}</>;
+  if (process.env.NODE_ENV !== "development") return null;
   return <VisualContinuityPanel {...props} />;
 }
 
-function VisualContinuityPanel({ variant, projectId, episodeId, videoUrl, children }: VisualContinuityProps) {
-  const root = useRef<HTMLDivElement>(null);
+function VisualContinuityPanel({ variant, projectId, episodeId, videoUrl, videoSection }: VisualContinuityProps) {
   const [duration, setDuration] = useState("");
   const [warningSort, setWarningSort] = useState<WarningSort>("duration");
   const [severityFilter, setSeverityFilter] = useState<WarningFilter>("all");
@@ -81,44 +80,37 @@ function VisualContinuityPanel({ variant, projectId, episodeId, videoUrl, childr
     await save.trigger({ params, query, body: { auto_analysis: auto, warning_seconds: Number(duration || data?.warning_seconds || 4.5) } });
   }
   function seek(ms: number) {
-    const video = root.current?.querySelector("video");
+    const video = videoSection.current?.querySelector("video");
     if (!video) return;
     const apply = () => { video.currentTime = ms / 1000; };
     if (video.readyState) apply();
     else video.addEventListener("loadedmetadata", apply, { once: true });
+    video.scrollIntoView({ behavior: "smooth", block: "center" });
   }
-  return <div ref={root}>
-    {children}
-    <section className="mt-5 min-w-0 overflow-hidden rounded-xl border border-line bg-panel">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line p-4 sm:p-5">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-panel-3 text-accent"><Activity size={18} /></span>
-          <div>
-            <h3 className="text-sm font-semibold text-fg">Visual continuity</h3>
-            <p className="mt-1 text-xs text-fg-3">Review extended camera views in this video</p>
-          </div>
-        </div>
-        {videoUrl && <Button size="sm" variant="primary" disabled={busy || start.loading || save.loading || !data} onClick={() => void start.trigger({ params, query, body: {} })}>
-          {run?.status === "failed" ? "Retry analysis" : report ? "Analyze again" : "Analyze Visual Continuity"}
-        </Button>}
+  return <section className="mt-5 min-w-0 rounded-xl border border-line bg-panel-2 p-4 space-y-4">
+      <div>
+        <h3 className="text-sm font-medium">Visual continuity</h3>
+        <p className="mt-1 text-xs text-fg-3">Review extended camera views in this video</p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-4 py-4 sm:px-5">
-        <label className="flex items-center gap-3 text-sm text-fg-2">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="min-w-0">
+          <label className="mb-1 block text-xs text-fg-2" htmlFor="continuity-warning-duration">Warning duration (seconds)</label>
+          <Input id="continuity-warning-duration" type="number" min="0.001" max="3600" step="0.1" value={duration || String(data?.warning_seconds ?? 4.5)} onChange={event => setDuration(event.target.value)} onBlur={() => void settings(data?.auto_analysis ?? false)} />
+        </div>
+        <label className="flex items-center gap-3 self-end min-h-10 text-sm text-fg-2 sm:col-span-2">
           <Switch checked={data?.auto_analysis ?? false} disabled={!data || save.loading} onChange={value => void settings(value)} />
           Auto analysis after rendering
         </label>
-        <label className="flex items-center gap-3 text-sm text-fg-2">
-          Warning duration
-          <Input className="!w-24" type="number" min="0.001" max="3600" step="0.1" value={duration || String(data?.warning_seconds ?? 4.5)} onChange={event => setDuration(event.target.value)} onBlur={() => void settings(data?.auto_analysis ?? false)} />
-          <span className="text-xs text-fg-3">seconds</span>
-        </label>
       </div>
-      {run && <div className="flex items-center gap-2 border-t border-line px-4 py-3 text-xs text-fg-2 sm:px-5" role="status">
+      {videoUrl && <LoadingButton variant="primary" loading={busy || start.loading} disabled={busy || start.loading || save.loading || !data} onClick={() => void start.trigger({ params, query, body: {} })}>
+        <Activity size={15} /> {run?.status === "failed" ? "Retry analysis" : report ? "Analyze again" : "Analyze Visual Continuity"}
+      </LoadingButton>}
+      {run && <div className="flex items-center gap-2 border-t border-line pt-3 text-xs text-fg-2" role="status">
         {run.status === "done" ? <CheckCircle2 size={14} className="text-accent" /> : <Clock3 size={14} />}
         <span>{run.status === "done" ? "Analysis complete" : run.stage}{run.progress !== null && busy ? ` · ${Math.round(run.progress * 100)}%` : busy ? " · Processing…" : ""}</span>
       </div>}
       {(error || start.error || save.error || run?.error) && <p role="alert" className="text-sm text-danger">{run?.error || error?.error || start.error?.error || save.error?.error}</p>}
-      {report && <div className="min-w-0 border-t border-line px-4 py-4 sm:px-5">
+      {report && <div className="min-w-0 border-t border-line pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h4 className="text-sm font-semibold text-fg">Analysis report</h4>
@@ -137,7 +129,7 @@ function VisualContinuityPanel({ variant, projectId, episodeId, videoUrl, childr
             ["Longest view", `${(report.summary.longest_continuity_ms / 1000).toFixed(3)} s`],
             ["Segments", String(report.summary.continuity_segment_count)],
             ["Video duration", timestamp(report.summary.video_duration_ms)],
-          ].map(([label, value]) => <div key={label} className="min-w-0 rounded-lg border border-line bg-panel-2 px-3 py-2.5">
+          ].map(([label, value]) => <div key={label} className="min-w-0 rounded-lg border border-line bg-panel px-3 py-2.5">
             <p className="text-xs text-fg-3">{label}</p>
             <p className="mt-1 truncate text-sm font-semibold tabular-nums text-fg">{value}</p>
           </div>)}
@@ -208,6 +200,5 @@ function VisualContinuityPanel({ variant, projectId, episodeId, videoUrl, childr
           ) : <p className="text-xs text-fg-2" role="status">No warnings match this severity.</p>}
         </div>}
       </div>}
-    </section>
-  </div>;
+    </section>;
 }

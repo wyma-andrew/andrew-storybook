@@ -52,7 +52,7 @@ export function MovieRecapRenderActions({ project }: { project: MovieRecapProjec
 // keeps its own shape and the frame shrinks to fit it.
 export function MovieRecapRenderPlayer({ project }: { project: MovieRecapProject }) {
   return (
-    <div className="mx-auto mt-4 w-fit max-w-full overflow-hidden rounded-lg border border-line-2 bg-black">
+    <div className="mx-auto w-fit max-w-full overflow-hidden rounded-lg border border-line-2 bg-black">
       {/* Not muted: the export carries the synthesized narration now, and a
           muted-by-default player would hide the half of the render that is
           hardest to check. */}

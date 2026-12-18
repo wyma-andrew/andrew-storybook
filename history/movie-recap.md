@@ -7939,3 +7939,7 @@ episode outputs in production too. This reports what Advance actually applied,
 not all detected continuity warnings. Prior exports without a saved report
 are shown as unavailable; an exact matching baseline cache may be used to
 recover a report with a reconstructed marker.
+
+Desktop Review places the Advance freeze report in a compact scrollable list
+beside the player; narrow screens stack it underneath. Narrative text is
+clamped to two lines with the full text available on hover.

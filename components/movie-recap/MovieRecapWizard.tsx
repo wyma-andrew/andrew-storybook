@@ -1494,6 +1494,7 @@ function Review({
     }
   }
 
+
   async function downloadEpisode(episodeId: string) {
     const result = await apiClient("movie-recaps/:id/episodes/:episodeId/download").GET({
       params: { id: project.id, episodeId },
@@ -1566,10 +1567,12 @@ function Review({
     <div ref={fullVideoSection} className={`mt-5 rounded-xl border border-line bg-panel-2 p-4 ${episode ? "hidden" : ""}`}>
       <div className="flex items-center gap-2"><Clapperboard size={16} className="text-accent" /><span className="text-sm font-medium">{project.renderIsMock ? "Mock preview" : "Full video"}</span>{project.renderOutputUrl && <MovieRecapRenderActions project={project} />}</div>
       {project.renderOutputUrl && project.renderWarning && <Alert variant="warning" condensed title="Timeline warning" description={project.renderWarning} className="mt-4" />}
-      <VisualContinuity variant="v1" projectId={project.id} videoUrl={project.renderOutputUrl}>
-      {project.renderOutputUrl ? <MovieRecapRenderPlayer project={project} /> : <p className="mt-4 rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No full video yet.</p>}
-      </VisualContinuity>
-      {project.renderOutputUrl && <MovieRecapFreezeReport key={project.renderOutputUrl} projectId={project.id} videoUrl={project.renderOutputUrl} videoSection={fullVideoSection} advance={project.timingMode === "advance"} />}
+      <div className="mt-4 flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-center lg:gap-4">
+        <div className="min-w-0 flex-1 lg:w-fit lg:flex-initial">
+          {project.renderOutputUrl ? <MovieRecapRenderPlayer project={project} /> : <p className="rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No full video yet.</p>}
+        </div>
+        {project.renderOutputUrl && <MovieRecapFreezeReport key={project.renderOutputUrl} projectId={project.id} videoUrl={project.renderOutputUrl} videoSection={fullVideoSection} advance={project.timingMode === "advance"} />}
+      </div>
       <MovieRecapSocialPosts project={project} />
     </div>
 
@@ -1588,16 +1591,19 @@ function Review({
         </div>
         {episode.renderStatus === "failed" && episode.renderError && <p className="mt-3 text-sm text-danger">{episode.renderError}</p>}
         {episode.outputUrl && episode.renderWarning && <Alert variant="warning" condensed title="Timeline warning" description={episode.renderWarning} className="mt-4" />}
-        <VisualContinuity key={episode.id} variant="v1" projectId={project.id} episodeId={episode.id} videoUrl={episode.outputUrl}>
-        {episode.outputUrl
-          ? <video key={episode.outputUrl} controls preload="metadata" src={episode.outputUrl} className="mt-4 max-h-[70vh] w-full rounded-md bg-panel" />
-          : <p className="mt-4 rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No video for this episode yet.</p>}
-        </VisualContinuity>
-        {episode.outputUrl && <MovieRecapFreezeReport key={episode.outputUrl} projectId={project.id} episodeId={episode.id} videoUrl={episode.outputUrl} videoSection={episodeSection} advance={project.timingMode === "advance"} />}
+        <div className="mt-4 flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-center lg:gap-4">
+          <div className="min-w-0 flex-1 lg:w-fit lg:flex-initial">
+            {episode.outputUrl
+              ? <video key={episode.outputUrl} controls preload="metadata" src={episode.outputUrl} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full rounded-md bg-panel" />
+              : <p className="rounded-lg border border-dashed border-line px-3 py-5 text-center text-sm text-fg-3">No video for this episode yet.</p>}
+          </div>
+          {episode.outputUrl && <MovieRecapFreezeReport key={episode.outputUrl} projectId={project.id} episodeId={episode.id} videoUrl={episode.outputUrl} videoSection={episodeSection} advance={project.timingMode === "advance"} />}
+        </div>
         <MovieRecapSocialPosts key={episode.id} project={project} episode={episode} />
       </>}
     </div>
 
+    <VisualContinuity key={episode?.id ?? project.id} variant="v1" projectId={project.id} episodeId={episode?.id} videoUrl={episode ? episode.outputUrl : project.renderOutputUrl} videoSection={episode ? episodeSection : fullVideoSection} />
     {process.env.NODE_ENV === "development" && <FreezeFrameLab key={episode?.id ?? project.id} projectId={project.id} episode={episode} beats={episode ? episode.renderScript ?? [] : project.renderScript ?? []} />}
     <MovieRecapRenderHistory projectId={project.id} />
 

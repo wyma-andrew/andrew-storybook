@@ -113,3 +113,6 @@ active severity also appears on the trigger while a filter is applied.
 **Decision, by the user:** the Review Visual Continuity panel only mounts in
 development. The production player remains present and the independent
 Advance render continuity pipeline is unaffected.
+
+The development panel is a sibling of the video card, alongside Freeze Frame
+Lab. Warning clicks still seek the active full or episode player via its ref.
