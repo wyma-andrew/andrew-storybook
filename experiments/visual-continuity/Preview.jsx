@@ -10,11 +10,11 @@ import { flowPrompt, keyframeState } from './prompt.js';
 import { effectiveDirector, FRAME_STRATEGIES, VISUAL_TYPES, requiredFrames } from './director.js';
 import { characterReferencePrompt } from './characters.js';
 import { locationReferencePrompt } from './location-prompt.js';
-import { blockingReferenceFilename, characterReferenceFilename, LOCATION_REFERENCE_FILENAME, realisticStartFilename, referenceAttachments } from './reference-filenames.js';
+import { blockingReferenceFilename, characterReferenceFilename, ENVIRONMENT_MATERIAL_REFERENCE_FILENAME, effectiveEnvironmentReference, realisticStartFilename, referenceAttachments } from './reference-filenames.js';
 
 function settingsFor(shot, settings, camera = shot.defaultCamera) {
   const saved = settings?.[shot.id];
-  return { frame: requiredFrames(effectiveDirector(shot, saved).frameStrategy)[0], camera, environmentReferenceAttached: false, ...saved };
+  return { frame: requiredFrames(effectiveDirector(shot, saved).frameStrategy)[0], camera, ...saved };
 }
 
 function renderFrame(preview, shot, settings) {
@@ -49,7 +49,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
   const defaultState = initialState ?? { script: TEST_SCRIPT, extractedScript: null, characters: [], beats: [], provider: null, selected: 0, preset: 'front', shotSettings: {} };
   const initial = useRef(defaultState);
   const [draft, setDraft] = useState(defaultState);
-  const { script, extractedScript, characters, provider, selected, shotSettings } = draft;
+  const { script, extractedScript, characters, provider, selected, shotSettings, environmentMaterialApproved = false } = draft;
   const [saved, setSaved] = useState(defaultState);
   const [result, setResult] = useState(null);
   const [section, setSection] = useState(defaultState.beats.length ? 'shots' : defaultState.characters.length && defaultState.extractedScript === defaultState.script.trim() ? 'assets' : 'script');
@@ -75,7 +75,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
     }
   });
   const selectedItem = plan?.shots[selected];
-  const currentSettings = selectedItem ? settingsFor(selectedItem, shotSettings, draft.preset) : null;
+  const currentSettings = selectedItem ? { ...settingsFor(selectedItem, shotSettings, draft.preset), ...effectiveEnvironmentReference(shotSettings?.[selectedItem.id], environmentMaterialApproved) } : null;
   const framePhase = currentSettings?.frame;
   const preset = currentSettings?.camera;
   const candidate = result?.frames[selected];
@@ -84,7 +84,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
   const director = selectedItem ? effectiveDirector(selectedItem, currentSettings) : null;
   const optionsFor = (item) => ({
     characterReferenceAttached: referenceModes[item.characterId] !== false,
-    environmentReferenceAttached: shotSettings?.[item.id]?.environmentReferenceAttached ?? false,
+    ...effectiveEnvironmentReference(shotSettings?.[item.id], environmentMaterialApproved),
     startReferenceAttached: effectiveDirector(item, shotSettings?.[item.id]).frameStrategy === 'START_END' && Boolean(shotSettings?.[item.id]?.startReferenceAttached)
   });
   const attachmentsFor = (item) => referenceAttachments(item, characters, item.cameraPreset, optionsFor(item));
@@ -241,7 +241,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
     try {
       const groups = plan.shots.map((item, index) => {
         const cached = result.frames[index];
-        const settings = settingsFor(item, shotSettings, cached.cameraPreset);
+        const settings = { ...settingsFor(item, shotSettings, cached.cameraPreset), ...effectiveEnvironmentReference(shotSettings?.[item.id], environmentMaterialApproved) };
         const strategy = effectiveDirector(item, settings);
         const frames = requiredFrames(strategy.frameStrategy).map((phase) => {
           const frame = cached.keyframePhase === phase && cached.cameraPreset === settings.camera
@@ -328,7 +328,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
         <div className="space-y-2">
           {[
             ...characters.map((character) => ({ id: character.id, name: character.name, kind: 'Character', filename: characterReferenceFilename(character, characters), prompt: characterReferencePrompt(character) })),
-            { id: 'location', name: 'Forest path', kind: 'Optional location', filename: LOCATION_REFERENCE_FILENAME, prompt: locationReferencePrompt() }
+            { id: 'location', name: 'Forest path', kind: 'Environment Material Reference (optional)', filename: ENVIRONMENT_MATERIAL_REFERENCE_FILENAME, prompt: locationReferencePrompt() }
           ].map((asset) => (
             <article key={asset.id} className="rounded-lg border border-line bg-panel p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -343,6 +343,13 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
                   <Button size="sm" onClick={() => copyPrompt(asset.prompt, asset.id)}><Copy size={14} />{copied === asset.id ? 'Copied' : 'Copy Prompt'}</Button>
                 </div>
               </div>
+              {asset.id === 'location' && <label className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
+                <span>Approved {ENVIRONMENT_MATERIAL_REFERENCE_FILENAME}</span>
+                <Switch checked={environmentMaterialApproved} disabled={busy} onChange={(checked) => {
+                  setDraft((previous) => ({ ...previous, environmentMaterialApproved: checked }));
+                  setCopied('');
+                }} />
+              </label>}
               {expandedPrompt === asset.id && <Textarea className="mt-3" aria-label={`${asset.name} reference prompt`} readOnly rows={6} value={asset.prompt} />}
             </article>
           ))}
@@ -462,8 +469,8 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
                 }} />
               </label>
               <label className="mb-3 flex items-center justify-between gap-3 text-sm">
-                <span>Environment reference</span>
-                <Switch checked={currentSettings.environmentReferenceAttached} disabled={busy} onChange={(checked) => updateShotSettings({ environmentReferenceAttached: checked })} />
+                <span>Environment Material Reference</span>
+                <Switch checked={currentSettings.environmentReferenceAttached} disabled={busy} onChange={(checked) => updateShotSettings({ environmentReferenceAttached: checked, environmentReferenceFilename: currentSettings.environmentReferenceFilename })} />
               </label>
               {director.frameStrategy === 'START_END' && <div className="mb-3 rounded-lg border border-line p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-2">

@@ -1,3 +1,5 @@
+import { FOREST_APPEARANCE } from './location-prompt.js';
+
 function safeName(name) {
   const cleaned = String(name ?? '').normalize('NFC').replace(/[<>:"/\\|?*\u0000-\u001f\s]+/g, '-').replace(/^[.-]+|[.-]+$/g, '');
   return Array.from(cleaned || 'Unnamed').slice(0, 50).join('').replace(/[.-]+$/g, '') || 'Unnamed';
@@ -24,25 +26,42 @@ export function blockingReferenceFilename(shot, preset = shot.defaultCamera) {
   return `Shot-${index}-Blocking-${shot.keyframePhase === 'start' ? 'Start' : 'End'}${alternateCamera}.png`;
 }
 
-export const LOCATION_REFERENCE_FILENAME = 'Location-Forest.png';
+export const LEGACY_LOCATION_REFERENCE_FILENAME = 'Location-Forest.png';
+export const LEGACY_APPEARANCE_REFERENCE_FILENAME = 'Environment-Forest.png';
+
+export function environmentMaterialReferenceFilename(locationName) {
+  return `Environment-Materials-${safeName(locationName)}.png`;
+}
+
+export const ENVIRONMENT_MATERIAL_REFERENCE_FILENAME = environmentMaterialReferenceFilename(FOREST_APPEARANCE.name);
+
+export function effectiveEnvironmentReference(settings, materialApproved = false) {
+  const materialPreference = settings?.environmentReferenceFilename === ENVIRONMENT_MATERIAL_REFERENCE_FILENAME;
+  return {
+    environmentReferenceFilename: ENVIRONMENT_MATERIAL_REFERENCE_FILENAME,
+    environmentReferenceAttached: settings?.environmentReferenceAttached === false
+      ? false
+      : materialPreference ? settings?.environmentReferenceAttached ?? materialApproved : materialApproved
+  };
+}
 
 export function realisticStartFilename(shot) {
   return `Shot-${String(shot.id).padStart(2, '0')}-Realistic-Start.png`;
 }
 
-export function referenceFilenames(shot, characters = [], preset = shot.defaultCamera) {
+export function referenceFilenames(shot, characters = [], preset = shot.defaultCamera, environmentReferenceFilename = ENVIRONMENT_MATERIAL_REFERENCE_FILENAME) {
   return {
     blocking: blockingReferenceFilename(shot, preset),
     character: characterReferenceFilename(shot.identity, characters),
-    location: LOCATION_REFERENCE_FILENAME
+    location: environmentReferenceFilename
   };
 }
 
-export function referenceAttachments(shot, characters = [], preset = shot.defaultCamera, { characterReferenceAttached = true, environmentReferenceAttached = false, startReferenceAttached = false } = {}) {
-  const files = referenceFilenames(shot, characters, preset);
+export function referenceAttachments(shot, characters = [], preset = shot.defaultCamera, { characterReferenceAttached = true, environmentReferenceAttached = false, environmentReferenceFilename = ENVIRONMENT_MATERIAL_REFERENCE_FILENAME, startReferenceAttached = false } = {}) {
+  const files = referenceFilenames(shot, characters, preset, environmentReferenceFilename);
   const attachments = [{ role: 'blocking', filename: files.blocking, label: '3D Blocking' }];
   if (characterReferenceAttached) attachments.push({ role: 'character', filename: files.character, label: 'Approved Character' });
-  if (environmentReferenceAttached) attachments.push({ role: 'location', filename: files.location, label: 'Approved Environment' });
+  if (environmentReferenceAttached && files.location === ENVIRONMENT_MATERIAL_REFERENCE_FILENAME) attachments.push({ role: 'location', filename: files.location, label: 'Environment Material Reference' });
   if (startReferenceAttached && shot.keyframePhase === 'end') attachments.push({ role: 'start', filename: realisticStartFilename(shot), label: 'Approved Realistic Start Frame' });
   return attachments.map((item, index) => ({ ...item, number: index + 1 }));
 }

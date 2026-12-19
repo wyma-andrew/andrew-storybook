@@ -1,6 +1,6 @@
 import { landmark, location, waypoint } from './location.js';
 import originalShots from './shots.json';
-import { directorRecommendation } from './director.js';
+import { directorRecommendation, SHOT_SIZES } from './director.js';
 
 export const TEST_SCRIPT = 'A man walks along the forest path, approaches a large rock, passes it, continues toward a tree, and stops beneath the tree.';
 
@@ -32,6 +32,22 @@ function camerasFor(point, facing) {
   };
 }
 
+function frameCameras(cameras, point, shotSize) {
+  if (!shotSize || shotSize === 'WIDE') return cameras;
+  const { height, distance } = {
+    FULL: { height: 0.98, distance: 3.2 },
+    MEDIUM: { height: 1.48, distance: 1.65 },
+    CLOSE_UP: { height: 1.79, distance: 0.68 }
+  }[shotSize];
+  const target = add(point.position, [0, height, 0]);
+  return Object.fromEntries(Object.entries(cameras).map(([name, view]) => {
+    const offset = subtract(view.position, point.position);
+    const direction = unit([offset[0], 0, offset[2]]);
+    const position = add(target, [direction[0] * distance, distance * 0.08, direction[2] * distance]);
+    return [name, { position, target, fov: view.fov }];
+  }));
+}
+
 export function buildPlan(script, beats, provider, characters = []) {
   if (!Array.isArray(beats) || !beats.length || beats.length > 4) throw new Error('Expected one to four shot beats.');
   const positions = new Map();
@@ -47,6 +63,7 @@ export function buildPlan(script, beats, provider, characters = []) {
     if (!point || !object?.major || !['walking', 'standing'].includes(beat.pose) || !['front', 'side', 'rear'].includes(beat.camera) || !beat.action?.trim()) {
       throw new Error('Planner returned a beat outside the location registry.');
     }
+    if (beat.shotSize !== undefined && !SHOT_SIZES.includes(beat.shotSize)) throw new Error('Invalid director shot size.');
     const end = point.position;
     const travel = unit(subtract(end, start));
     const facing = travel.some(Boolean) ? travel : previousFacing;
@@ -64,7 +81,7 @@ export function buildPlan(script, beats, provider, characters = []) {
         stride: endPose === 'standing' ? 0 : stride, startPose, startStride
       },
       waypointId: point.id, landmarkId: object.id,
-      defaultCamera: beat.camera, cameras: camerasFor(point, facing)
+      shotSize: beat.shotSize, defaultCamera: beat.camera, cameras: frameCameras(camerasFor(point, facing), point, beat.shotSize)
     };
     positions.set(characterKey, { position: end, facing, pose: endPose, stride: shot.character.stride });
     return shot;

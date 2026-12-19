@@ -1,4 +1,5 @@
 export const FRAME_STRATEGIES = ['START_ONLY', 'END_ONLY', 'START_END'];
+export const SHOT_SIZES = ['WIDE', 'FULL', 'MEDIUM', 'CLOSE_UP'];
 export const VISUAL_TYPES = ['MICRO_MOTION', 'AI_VIDEO'];
 
 export function validDirectorRecommendation(beat) {

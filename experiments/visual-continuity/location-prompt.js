@@ -1,19 +1,18 @@
 import { withAssetContext } from '../../lib/prompt-copy.ts';
-import { landmark, waypoint } from './location.js';
 
-export function locationReferencePrompt() {
-  const entrance = waypoint('entrance').position;
-  const rock = landmark('rock');
-  const tree = landmark('destination-tree');
-  const path = landmark('path');
-  const meters = (value) => Math.round(value * 10) / 10;
-  const frameSide = (object) => object.position[0] > entrance[0] ? 'frame left' : 'frame right';
-  const style = 'Ultra photorealistic live-action historical drama still, believable ancient South Asian woodland, natural foliage and rough stone textures, realistic soft daylight and shadows, restrained cinematic color grading. Uncropped full frame, textless, no letterboxing.';
-  const preset = 'Location reference image: one eye-level exterior establishing view from the entrance, looking forward along the forest path. Natural perspective with the path, landmark rock and destination tree readable. Preserve fixed object placement, surface appearance, color palette and natural light direction for subsequent images. Empty environment, no people, no text, labels or watermarks.';
+export const FOREST_APPEARANCE = {
+  name: 'Forest',
+  setting: 'Historical South Asian Buddhist-era forest',
+  style: 'Ultra photorealistic live-action historical drama still, authentic ancient South Asian woodland, natural textures, realistic soft daylight and shadows, restrained cinematic color grading.',
+  description: 'A quiet, open woodland with mature South Asian broadleaf trees, irregular natural undergrowth, layered green foliage, dark brown bark, muted olive-green grasses and scattered moss. Warm beige and brown compacted earth, leaf litter, rough gray stone, organic bark and moss textures. Soft warm daylight filtered through foliage, grounded shadows, subtle atmospheric depth and a restrained natural color palette. Maintain believable native species, density, seasonal appearance and historical and regional authenticity; this forest contains no buildings or modern structures.'
+};
+
+export function locationReferencePrompt(location = FOREST_APPEARANCE) {
+  const preset = 'Environment Material Reference: generate one reusable photorealistic 3×2 sheet of six equally sized close-up environment material and appearance samples, arranged in three columns and two rows. All six samples must belong to the same location, historical setting, region, season, lighting conditions and color palette. Select five distinct representative materials or environmental details from the location description, such as native vegetation, ground, stone, wood, architectural materials or surface textures where relevant. Use the sixth sample for natural lighting, color palette and atmosphere through a close-up of illuminated local surfaces. Adapt every sample to the actual location; do not introduce unrelated materials, architecture or biomes.';
   const facts = [
-    'LOCATION: Forest path',
-    `FIXED LAYOUT:\n- A straight compacted earth walking path, approximately ${meters(path.dimensions[0])} m wide, running from the foreground toward the far woodland.\n- One large faceted grey rock with a recognizable patch of green moss, roughly ${meters(rock.dimensions[0])} m wide, on ${frameSide(rock)}, about ${meters(rock.position[2] - entrance[2])} m along the path from the entrance.\n- A distinctive tall green broadleaf destination tree with a sturdy trunk and spreading canopy on ${frameSide(tree)}, roughly ${meters(tree.position[2] - rock.position[2])} m farther along the path than the rock. Other mature trees stand irregularly among the surrounding woodland on both sides.`,
-    'SURFACES AND ATMOSPHERE:\n- Natural warm beige earth, muted olive-green ground vegetation, dark brown tree bark, layered green foliage, textured stone and moss, warm gentle daylight and grounded shadows. A quiet, open forest with natural depth and clear landmarks. No modern structures, artificial decorations or stylized primitive geometry.'
+    `LOCATION: ${location.setting}`,
+    `ENVIRONMENT APPEARANCE:\n${location.description}`,
+    'COMPOSITION CONSTRAINTS:\n- Every panel must be a close-up material or appearance sample with no recognizable spatial layout, characters, prominent paths, story landmarks, horizons, strong vanishing points or wide establishing views. No dominant focal point, text, labels or watermarks.'
   ].join('\n\n');
-  return withAssetContext(facts, preset, style);
+  return withAssetContext(facts, preset, location.style);
 }

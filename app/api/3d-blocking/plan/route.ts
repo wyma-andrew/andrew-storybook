@@ -3,7 +3,7 @@ import { requireFeature } from "@/lib/api/auth-guard";
 import { dhammaCodexConfig, planBlockingWithCodex } from "@/lib/dhamma-codex";
 import { BLOCKING_SCRIPT_LIMIT, validCharacters, type BlockingBeat } from "@/lib/3d-blocking-planner";
 import { buildPlan } from "@/experiments/visual-continuity/planner";
-import { validDirectorRecommendation } from "@/experiments/visual-continuity/director";
+import { SHOT_SIZES, validDirectorRecommendation } from "@/experiments/visual-continuity/director";
 
 export const maxDuration = 300;
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   try {
     const output = await planBlockingWithCodex(config, script, characters, request.signal);
     const beats = output && typeof output === "object" && "beats" in output ? output.beats as BlockingBeat[] : [];
-    if (!Array.isArray(beats) || !beats.every(validDirectorRecommendation)) throw Error("Invalid director recommendations.");
+    if (!Array.isArray(beats) || !beats.every((beat) => validDirectorRecommendation(beat) && SHOT_SIZES.includes(beat.shotSize ?? ""))) throw Error("Invalid director recommendations.");
     buildPlan(script, beats, "codex", characters);
     return NextResponse.json({ beats });
   } catch (error) {
