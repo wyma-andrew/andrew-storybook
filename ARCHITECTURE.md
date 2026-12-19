@@ -51,9 +51,6 @@ app/
     (movie-recap)/movie-recaps/ Recap CRUD, source/logo upload, episodes, default and episode render
     (dhamma-video)/dhamma-video/ Transcript-to-visual planning, Codex connection controls, image generation
     3d-blocking/                Project CRUD, admin-gated Codex CLI character extraction and semantic shot planning
-    (translate)/translate-projects/ Translate CRUD, multipart source upload, MP4 render
-    (splitter)/splitter-projects/ Splitter CRUD, upload, check cuts, split into parts, part download
-    (transcript)/transcript-projects/ Burmese video upload and speech-to-text
     labs/voice/                Authenticated proxy to the VoxCPM2 lab worker
     labs/prompt/               Admin-only: storyboard / asset-extraction preview, sandbox runs
     (app)/                       Shared layout.tsx keeps Sidebar, mobile nav, and the Codex CLI panel
@@ -64,14 +61,8 @@ app/
       movie-recap/             Recap project list + five-step editor (URL: /movie-recap)
     (dhamma-video)/
       dhamma-video/            Sermon visual editor, preview, and MP4 export (URL: /dhamma-video)
-    (translate)/
-      translate/               Translate project list, upload and editor (URL: /translate)
-    (splitter)/
-      splitter/                Splitter project list, upload and editor (URL: /splitter)
-    (transcript)/
-      transcript/              Burmese transcript list, upload and viewer (URL: /transcript)
     account/                   Email display and password change
-    tools/                     Grid of secondary tools (Transcript, Translate, Splitter, Video Cutter); visual-continuity/ lists saved 3D blocking projects and /:id opens the editor
+    tools/                     Grid of secondary tools; visual-continuity/ lists saved 3D blocking projects and /:id opens the editor
     admin/                     User manager: accounts and per-user feature access
     no-access/                 Shown when a feature is not enabled for the account
     labs/voice/                Burmese narration test bench: project list + per-project line editor
@@ -81,7 +72,7 @@ app/
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Dhamma Video, Tools (`/tools`: Transcript, Translate, Splitter, Voices, Video Cutter, 3D Visual Continuity via `components/other-tools.ts`), Admin.
+  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Dhamma Video, Tools (`/tools`: Voices, Video Cutter, 3D Visual Continuity via `components/other-tools.ts`), Admin.
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)
@@ -158,10 +149,10 @@ when they have no feature), and sign-in returns there after authentication.
 
 ### Feature access
 
-Stories, Movie Recap, Translate, and Voice Lab are granted per user. The flags live on
+Stories, Movie Recap, and Voice Lab are granted per user. The flags live on
 `profiles` (one row per auth user, created by trigger) and are enforced by the
 `has_feature()` SQL function, applied as a restrictive policy on every gated
-table — `movie_recap_projects`, `translate_projects`, and `stories` with each story-scoped child.
+table — `movie_recap_projects` and `stories` with each story-scoped child.
 `requireFeature()` in `lib/api/auth-guard.ts` adds a 403 that names the feature,
 and is the only boundary for Voice Lab, which owns no table. A
 `layout.tsx` per feature route group redirects to `/no-access`, and the sidebar
@@ -422,57 +413,6 @@ the split pass and transcription, and runs TTS and ffmpeg on the words as
 written. Only the text is patchable — the shots under a beat are already the
 finished cut.
 
-### Translate
-
-- UI: `app/(app)/(translate)/translate/` and `components/translate/`
-- API: `app/api/(translate)/translate-projects/`
-- Storage: `translate_projects` and project-scoped Cloudflare R2 objects
-
-Each user owns Translate projects under their own per-user feature gate.
-A project stores the original video in R2 through resumable multipart upload,
-a small JPEG cover captured from its first frame or the editor's current playhead frame,
-the supplied original-language SRT in Postgres, optional speech-aligned subtitle parts,
-an optional imported translated SRT, the active timing mode (original, synced, or translated), and up to eight normalized blur regions plus subtitle
-vertical position and size. Video replacement uploads to a separate R2 object
-and switches the source only after completion; saved subtitle work is retained.
-The cover is stored in project-scoped R2 and shown on list cards; cards without one show an icon.
-The Customize preview follows the uploaded video's dimensions. Users drag or
-resize blur areas and adjust subtitle height with a slider; subtitles stay
-centered. Auto sync transcribes source audio with word timestamps, splits
-original-language SRT cues into sentences or short clauses, and matches each part
-to nearby transcript words even when the supplied cue is early or late. A local
-pause and punctuation fallback can time a cue when text matching fails. The timed
-speech transcript is cached in project-scoped R2 per source video; unmatched cues retain
-their original timing. Users can switch between original and synced timing without
-discarding either; an explicit delete removes synced timing. The server downloads the original video, burns the blur
-and selected subtitle timing with ffmpeg/libass, and saves an MP4 back to R2.
-The editor follows a render through `GET translate-projects/:id/progress`.
-
-### Splitter
-
-- UI: `app/(app)/(splitter)/splitter/` and `components/splitter/SplitterEditor.tsx`
-- API: `app/api/(splitter)/splitter-projects/`
-- Storage: `splitter_projects` (gated by `movie_recap`) and `splitter/<id>/` in R2
-
-Cuts an uploaded video into parts of N minutes (`lib/splitter-render.ts`); a
-smart cut moves each cut to the next pause in the sound (`lib/splitter.ts`).
-Each part is re-encoded with the chosen frame, text box and part number, and
-uploaded to R2. Check cuts plans without rendering. Plan and split share one
-job slot (`job_*` columns, `lib/splitter-job.ts`).
-
-### Transcript
-
-- UI: `app/(app)/(transcript)/transcript/` and `components/transcript/TranscriptEditor.tsx`
-- API: `app/api/(transcript)/transcript-projects/`
-- Storage: `transcript_projects` (gated by `movie_recap`) and `transcripts/<id>/` in R2
-- Worker: `workers/whisper-mm/` (Whisper large-v3 on Modal, `lib/transcript-worker.ts`)
-
-A Burmese video uploads to R2 (same multipart flow as Translate); Transcribe
-extracts Opus audio and sends it to the Whisper worker, while the editor polls
-`GET transcript-projects/:id/progress`; the segments become
-plain text (`transcript_text`), shown in a Transcript tab with copy and .txt
-download. No timestamps are kept.
-
 ### Burmese Voice Lab
 
 - UI: `app/(app)/labs/voice/` (project list, `[id]` editor) and `components/voice-lab/VoiceLabEditor.tsx`
@@ -659,11 +599,10 @@ auth.users
             -> prompt_lab_runs.chapter_id (also owner_id -> auth.users)
 
 auth.users
+  -> blocking_projects.owner_id
   -> movie_recap_projects.owner_id
        -> movie_recap_episodes.project_id
        -> movie_recap_social_posts.project_id
-  -> translate_projects.owner_id
-  -> blocking_projects.owner_id
 
 voice_over_segments.start_shot_id / end_shot_id -> shots.id
 ```
@@ -680,12 +619,11 @@ voice_over_segments.start_shot_id / end_shot_id -> shots.id
 | `shots` | Ordered prompts (image, video, optional sound), overrides, references, beat, framing scale, motion mode, and continuity state |
 | `voice_over_segments` | Anonymous narration snapshots, overrides, and inclusive shot ranges |
 | `prompt_lab_runs` | Prompt Lab sandbox runs (storyboard or asset extraction): prompts as sent, model, context, raw/parsed output, usage, optional source asset run |
+| `blocking_projects` | Owned 3D blocking project, revisioned script/character IDs and descriptors, semantic shot beats and director recommendations, selected shot and per-shot production overrides/frame/camera/reference settings |
 | `movie_recap_projects` | Recap source metadata, resumable upload state, configuration, and readiness |
 | `movie_recap_episodes` | Named beat ranges with their own narration script, run status, and one rendered MP4 |
 | `movie_recap_range_renders` | Legacy: rows from the removed beat-range render; nothing reads it |
 | `movie_recap_social_posts` | Facebook Reels scheduled from the default render or an episode (`episode_id`): video id, caption, publish time, status |
-| `translate_projects` | Owned source upload, SRT, blur/subtitle settings, and rendered MP4 |
-| `blocking_projects` | Owned 3D blocking project, revisioned script/character IDs and descriptors, semantic shot beats and director recommendations, selected shot and per-shot production overrides/frame/camera/reference settings |
 
 All tables have RLS. Deleting a story cascades through its owned hierarchy;
 normal story deletion is soft deletion through `stories.deleted_at`, while the
@@ -732,12 +670,8 @@ for images. Images use Codex's built-in generator with the worker's ChatGPT
 login. The shared CLI panel shows worker state and plan events for the browser
 session and can start native Codex sign-in on the worker.
 
-Translate projects persist a replaceable source video, original-language SRT, selectable
-original, speech-aligned, or imported translated timing, editable blur and subtitle placement, and a
-rendered MP4. A project exports to a JSON file (everything but the video and render) that New project imports alongside a re-uploaded video.
-
 Accounts are created and deleted by an administrator at `/admin`, which also
-grants each account its Stories, Movie Recap, Translate, and Voice Lab access; deleting an
+grants each account its Stories, Movie Recap, and Voice Lab access; deleting an
 account removes its R2 objects before the account itself. Admin is
 `profiles.is_admin`, granted from the same page; `ADMIN_EMAILS` remains as a
 break-glass override.
@@ -769,7 +703,7 @@ location/character reference-image rows remain URL-only and unrelated to it. The
 | Movie Recap phase-one projects and uploads | `history/movie-recap.md` |
 | Standalone post-render continuity analysis | `history/visual-continuity.md` |
 | Removed Recap V2 and V3 | `history/recap-v3.md`, `history/recap-v2.md` |
-| Translated SRT projects and rendering | `history/translate.md` |
+| Retired Translate, Splitter, and Transcript tools | `history/translate.md`, `history/splitter.md`, `history/transcript.md` |
 | Per-user feature access and the admin user manager | `history/admin-users.md` |
 | Story export/import bundle format | `history/story-transfer.md` |
 | Burmese self-hosted narration experiments | `history/voice-lab.md` |

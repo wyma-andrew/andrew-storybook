@@ -14,11 +14,8 @@ import type { StoryBundle } from "@/lib/story-transfer";
 import type { MovieRecapSceneTimingPlan } from "@/lib/movie-recap-scene-plan";
 import type { VoiceLabItem, VoiceLabProject } from "@/lib/voice-lab";
 import type { PromptLabPreview, PromptLabRun, PromptLabRunBody, PromptLabRunSummary, PromptLabSceneRunBody, PromptLabSettings, PromptLabVersion, PromptLabVersionBody } from "@/lib/prompt-lab";
-import type { TranslateProgress, TranslateProject, TranslateProjectListItem, TranslateProjectPatch } from "@/lib/translate";
 import type { CutterListItem, CutterPatch, CutterProgress, CutterProject } from "@/lib/video-cutter";
-import type { SplitterListItem, SplitterPatch, SplitterProgress, SplitterProject } from "@/lib/splitter";
 import type { RecapSource, RecapSourcePatch } from "@/lib/recap-sources";
-import type { TranscriptProgress, TranscriptProject, TranscriptProjectListItem } from "@/lib/transcript-project";
 import type { DhammaPlanProvider, DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
 import type { BlockingBeat, CharacterAsset } from "@/lib/3d-blocking-planner";
@@ -60,60 +57,6 @@ export type ApiSchema = {
     POST: { data: { id: string }; body: Record<string, never>; query: { episode: string; version: string } };
     PATCH: { data: { ok: boolean }; body: { auto_analysis: boolean; warning_seconds: number }; query: { episode: string; version: string } };
   };
-  "transcript-projects": {
-    GET: { data: TranscriptProjectListItem[] };
-    POST: { data: TranscriptProject; body: {
-      fileName: string; contentType: string; sizeBytes: number; durationSeconds: number;
-      width: number; height: number; lastModified: number;
-    } };
-  };
-  "transcript-projects/:id": {
-    GET: { data: TranscriptProject };
-    DELETE: { data: null };
-  };
-  "transcript-projects/:id/progress": {
-    GET: { data: TranscriptProgress };
-  };
-  "transcript-projects/:id/cover": {
-    POST: { data: TranscriptProject; body: { sourceObjectKey: string; imageBase64: string } };
-  };
-  "transcript-projects/:id/source/multipart": {
-    GET: { data: { parts: { partNumber: number; etag: string; size: number }[] } };
-    POST: { data: TranscriptProject };
-  };
-  "transcript-projects/:id/source/multipart/part": {
-    POST: { data: { uploadUrl: string }; body: { partNumber: number } };
-  };
-  "transcript-projects/:id/source/multipart/complete": {
-    POST: { data: TranscriptProject; body: { parts: { partNumber: number; etag: string }[] } };
-  };
-  "transcript-projects/:id/transcribe": { POST: { data: TranscriptProject } };
-  "splitter-projects": {
-    GET: { data: SplitterListItem[] };
-    POST: { data: SplitterProject; body: {
-      fileName: string; contentType: string; sizeBytes: number; durationSeconds: number;
-      width: number; height: number; lastModified: number;
-    } };
-  };
-  "splitter-projects/:id": {
-    GET: { data: SplitterProject };
-    PATCH: { data: SplitterProject; body: SplitterPatch };
-    DELETE: { data: null };
-  };
-  "splitter-projects/:id/progress": { GET: { data: SplitterProgress } };
-  "splitter-projects/:id/source/multipart": {
-    GET: { data: { parts: { partNumber: number; etag: string; size: number }[] } };
-    POST: { data: SplitterProject };
-  };
-  "splitter-projects/:id/source/multipart/part": {
-    POST: { data: { uploadUrl: string }; body: { partNumber: number } };
-  };
-  "splitter-projects/:id/source/multipart/complete": {
-    POST: { data: SplitterProject; body: { parts: { partNumber: number; etag: string }[] } };
-  };
-  "splitter-projects/:id/plan": { POST: { data: SplitterProject } };
-  "splitter-projects/:id/split": { POST: { data: SplitterProject } };
-  "splitter-projects/:id/parts/:n/download": { GET: { data: { url: string } } };
   "cutter-projects": {
     GET: { data: CutterListItem[] };
     POST: { data: CutterProject; body: {
@@ -140,59 +83,6 @@ export type ApiSchema = {
   "cutter-projects/:id/output": { DELETE: { data: CutterProject } };
   "cutter-projects/:id/cancel": { POST: { data: null } };
   "cutter-projects/:id/download": { GET: { data: { url: string } } };
-  "translate-projects": {
-    GET: { data: TranslateProjectListItem[] };
-    POST: { data: TranslateProject; body: {
-      fileName: string; contentType: string; sizeBytes: number; durationSeconds: number;
-      width: number; height: number; lastModified: number;
-    } };
-  };
-  "translate-projects/:id": {
-    GET: { data: TranslateProject };
-    PATCH: { data: TranslateProject; body: TranslateProjectPatch };
-    DELETE: { data: null };
-  };
-  "translate-projects/:id/progress": {
-    GET: { data: TranslateProgress };
-  };
-  "translate-projects/:id/cover": {
-    POST: { data: TranslateProject; body: { sourceObjectKey: string; imageBase64: string } };
-  };
-  "translate-projects/:id/source/multipart": {
-    GET: { data: { parts: { partNumber: number; etag: string; size: number }[] } };
-    POST: { data: TranslateProject };
-  };
-  "translate-projects/:id/source/multipart/part": {
-    POST: { data: { uploadUrl: string }; body: { partNumber: number } };
-  };
-  "translate-projects/:id/source/multipart/complete": {
-    POST: { data: TranslateProject; body: { parts: { partNumber: number; etag: string }[] } };
-  };
-  "translate-projects/:id/source/replacement": {
-    GET: { data: { parts: { partNumber: number; etag: string; size: number }[] } };
-    POST: { data: TranslateProject; body: {
-      fileName: string; contentType: string; sizeBytes: number; durationSeconds: number;
-      width: number; height: number; lastModified: number;
-    } };
-  };
-  "translate-projects/:id/source/replacement/part": {
-    POST: { data: { uploadUrl: string }; body: { partNumber: number } };
-  };
-  "translate-projects/:id/source/replacement/complete": {
-    POST: { data: TranslateProject; body: { parts: { partNumber: number; etag: string }[] } };
-  };
-  "translate-projects/:id/render": {
-    POST: { data: TranslateProject; body: { start?: number; end?: number } };
-  };
-  "translate-projects/:id/align": {
-    POST: { data: TranslateProject };
-  };
-  "translate-projects/:id/generate": {
-    POST: { data: TranslateProject };
-  };
-  "translate-projects/:id/render/download": {
-    GET: { data: { url: string } };
-  };
   "labs/voice/projects": {
     GET: { data: VoiceLabProject[] };
     POST: { data: VoiceLabProject; body: { name: string } };

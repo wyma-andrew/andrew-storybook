@@ -4,6 +4,14 @@ Covers: `app/(app)/(translate)/translate/**`, `components/translate/**`,
 `app/api/(translate)/translate-projects/**`, `lib/translate*.ts` (including `lib/translate-transfer.ts`), the
 `translate_projects` migration, and the Translate sidebar item.
 
+## 2026-12-19 — Retired standalone tool
+
+**Decision, by the user:** remove the standalone Translate tool, including its pages, API, and dedicated implementation. Video metadata, multipart upload, and timeline helpers remain available to Dhamma Video and Video Cutter under video-specific modules.
+
+**Data removal, approved by the user:** permanently remove existing projects and their dedicated R2 objects. The migration drops the retired project table.
+
+**Supersedes:** the earlier decisions to provide this standalone tool.
+
 ## 2026-11-05 — The render poller reads progress columns, not the whole row
 
 **Decision, approved by the user:** the editor's tick reads

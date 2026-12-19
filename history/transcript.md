@@ -4,6 +4,14 @@ Covers: `app/(app)/(transcript)/**`, `app/api/(transcript)/**`,
 `components/transcript/**`, `lib/transcript-*.ts`, `workers/whisper-mm/**`,
 and the `transcript_projects` migration.
 
+## 2026-12-19 — Retired standalone tool
+
+**Decision, by the user:** remove the standalone Transcript tool, including its pages, API, and dedicated implementation. Movie Recap retains the shared Whisper worker and its speech recognition client.
+
+**Data removal, approved by the user:** permanently remove existing projects and their dedicated R2 objects. The migration drops the retired project table.
+
+**Supersedes:** the earlier decisions to provide this standalone tool.
+
 ## 2026-11-13 — whisper-mm takes an optional `language` query
 
 **Decision:** the worker reads `?language=`; absent means `my`, so this feature

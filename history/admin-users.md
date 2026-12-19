@@ -1,5 +1,9 @@
 Covers: app/(app)/admin/**, app/(app)/no-access/**, app/api/admin/**, app/api/auth/me/route.ts, lib/api/auth-guard.ts, lib/api/features.ts, lib/api/feature-page.ts, lib/constants/features.ts, components/Sidebar.tsx (feature filtering), supabase/migrations/20260918100000_user_feature_access.sql
 
+## 2026-12-19 — Retired tools
+
+Translate is retired. Remove its access flag from profiles and the SQL feature gate, along with the retired project tables and their account-deletion cleanup.
+
 ## 2026-09-26 — Translate is independently granted
 
 **Decision:** add `can_use_translate` to profiles and expose it through the

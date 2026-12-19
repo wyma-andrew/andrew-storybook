@@ -1,5 +1,9 @@
 Covers: app/(app)/**, app/page.tsx, app/sign-in/page.tsx, app/sign-up/page.form.tsx, app/api/(story)/**, lib/spoosh.ts (Spoosh keys), lib/supabase/middleware.ts (auth redirects), route.pathname redirects, components/Sidebar.tsx, components/other-tools.ts, components/MobileNav.tsx, components/Frame.tsx, components/ui/Layout.tsx (TopBar), components/ChapterHeader.tsx (header layout only)
 
+## 2026-12-19 — Retired tools
+
+The Tools grid and feature landing order exclude the retired Translate, Transcript, and Splitter tools.
+
 ## 2026-12-10 — Stories have no chapters in the UI
 
 **Decision, requested by the user:** a story is one workspace. Clicking a

@@ -65,9 +65,9 @@ public/movie-recap/voices/narrator.mp3
 
 ## Self-hosted speech recognition (FunASR on Modal)
 
-Movie Recap transcription and Translate Auto Sync use only the FunASR worker in
+Movie Recap Chinese transcription uses the FunASR worker in
 `workers/funasr` (Paraformer-zh + VAD + punctuation, character timestamps).
-Without `ASR_WORKER_URL`, both fail; there is no OpenAI fallback.
+Without `ASR_WORKER_URL`, transcription fails; there is no OpenAI fallback.
 
 ```bash
 modal secret create funasr ASR_WORKER_TOKEN=<random token>
@@ -80,8 +80,7 @@ are cached in the `funasr-cache` volume.
 
 ## Burmese transcription (Whisper large-v3 on Modal)
 
-The Transcript menu uses `workers/whisper-mm` (openai-whisper `large-v3`,
-language fixed to Burmese). Without `WHISPER_MM_WORKER_URL` it fails; there is
+Movie Recap other-language transcription uses `workers/whisper-mm` (openai-whisper `large-v3`, automatic language detection). Without `WHISPER_MM_WORKER_URL` it fails; there is
 no OpenAI fallback.
 
 ```bash

@@ -4,6 +4,14 @@ Covers: `app/(app)/(splitter)/**`, `app/api/(splitter)/**`,
 `components/splitter/**`, `lib/splitter*.ts`, and `splitter_projects` in
 `20261114120000_recap_v2_restore.sql`.
 
+## 2026-12-19 — Retired standalone tool
+
+**Decision, by the user:** remove the standalone Splitter tool, including its pages, API, and dedicated implementation. Video Cutter retains its overlay handle and ASS text style helpers.
+
+**Data removal, approved by the user:** permanently remove existing projects and their dedicated R2 objects. The migration drops the retired project table.
+
+**Supersedes:** the earlier decisions to provide this standalone tool.
+
 ## 2026-11-14 — recap-en-to-mm's Splitter tab, as an Other tool
 
 **Decision, by the user:** port the tool's Splitter with Recap V2. It lives

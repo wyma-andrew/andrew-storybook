@@ -9,7 +9,7 @@ import { Body, TopBar, Wrap } from "@/components/ui/Layout";
 import { useWrite } from "@/lib/spoosh";
 import type { CutterProject } from "@/lib/video-cutter";
 import { uploadCutterVideo } from "@/lib/video-cutter-upload";
-import { readTranslateVideo } from "@/lib/translate-upload";
+import { readVideoMetadata } from "@/lib/video-upload";
 
 export default function NewCutterProjectPage() {
   const router = useRouter();
@@ -25,7 +25,7 @@ export default function NewCutterProjectPage() {
     try {
       let project = active;
       if (!project) {
-        const metadata = await readTranslateVideo(file);
+        const metadata = await readVideoMetadata(file);
         const result = await create({ body: {
           fileName: file.name, contentType: file.type, sizeBytes: file.size,
           durationSeconds: metadata.duration,

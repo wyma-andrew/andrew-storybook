@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { Noto_Sans_Myanmar } from "next/font/google";
 import { ChevronLeft, Download, FolderOpen, Loader2, LocateFixed, Pause, Play, Scissors, Trash2, X } from "lucide-react";
 import { ConfirmDialog, Input, Select, SelectOption, Switch, toast } from "@geckoui/geckoui";
-import { OverlayHandle } from "@/components/splitter/OverlayHandle";
+import { OverlayHandle } from "@/components/video-cutter/OverlayHandle";
 import { MOVIE_RECAP_SUBTITLE_LINE_EM, MOVIE_RECAP_SUBTITLE_PRESETS } from "@/lib/constants/movie-recap";
 import { Button, LinkButton } from "@/components/ui/Button";
-import { TranslateTimeline } from "@/components/translate/TranslateTimeline";
+import { VideoTimeline } from "@/components/video-cutter/VideoTimeline";
 import { Body, TopBar, Wrap } from "@/components/ui/Layout";
 import { formatBytes } from "@/lib/movie-recap";
 import { apiClient, useRead as serverRead, useWrite as serverWrite } from "@/lib/spoosh";
 import { isLocalCutterId, localCutterClient, localCutterHooks } from "@/lib/spoosh-local-cutter";
-import { formatCueTime, formatTimecode, frameIndex, frameTime, nearestFrameRate, parseCueTime } from "@/lib/translate";
+import { formatCueTime, formatTimecode, frameIndex, frameTime, nearestFrameRate, parseCueTime } from "@/lib/video-timing";
 import { CUTTER_STALE_JOB_MS, type CutterPatch, type CutterProject } from "@/lib/video-cutter";
 
 const textFont = Noto_Sans_Myanmar({ subsets: ["myanmar"], weight: ["700"] });
@@ -337,7 +337,7 @@ export function VideoCutterEditor({ projectId }: { projectId: string }) {
         </div>
       </Wrap></Body>
       <div className="shrink-0 border-t border-line bg-panel px-4 pt-1 pb-3 md:px-6">
-  <TranslateTimeline
+  <VideoTimeline
     duration={duration}
     currentTime={currentTime}
     fps={fps}

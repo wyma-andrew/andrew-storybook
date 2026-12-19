@@ -13,7 +13,7 @@ import { exportDhammaVideo, prepareDhammaImage } from "@/lib/dhamma-video-export
 import { buildDhammaImagePrompt } from "@/lib/dhamma-video-prompt";
 import { formatBytes, formatDuration } from "@/lib/movie-recap";
 import { useWrite } from "@/lib/spoosh";
-import { readTranslateVideo } from "@/lib/translate-upload";
+import { readVideoMetadata } from "@/lib/video-upload";
 import { listVisualStyles } from "@/lib/visual-styles";
 import { useDhammaPlan } from "./DhammaCliPanel";
 import { DhammaPreview } from "./DhammaPreview";
@@ -83,7 +83,7 @@ export function DhammaVideoEditor() {
       if (!file || planning) return;
       setSourceError("");
       try {
-        const { duration } = await readTranslateVideo(file);
+        const { duration } = await readVideoMetadata(file);
         releaseUrl(source?.url);
         scenes.forEach((scene) => releaseUrl(scene.imageUrl));
         setSource({ file, url: makeUrl(file), durationS: duration });

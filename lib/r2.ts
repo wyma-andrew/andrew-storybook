@@ -108,38 +108,6 @@ export function movieRecapProjectPrefix(projectId: string) {
   return `movie-recaps/${projectId}/`;
 }
 
-export function translateProjectPrefix(projectId: string) {
-  return `translate-projects/${projectId}/`;
-}
-
-export function translateObjectKey(projectId: string, kind: "source" | "render", fileName: string) {
-  return `${translateProjectPrefix(projectId)}${kind}/${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
-}
-
-export function transcriptProjectPrefix(projectId: string) {
-  return `transcripts/${projectId}/`;
-}
-
-export function transcriptObjectKey(projectId: string, fileName: string) {
-  return `${transcriptProjectPrefix(projectId)}source/${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
-}
-
-export function splitterProjectPrefix(projectId: string) {
-  return `splitter/${projectId}/`;
-}
-
-export function splitterSourceKey(projectId: string, fileName: string) {
-  return `${splitterProjectPrefix(projectId)}source/${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
-}
-
-export function splitterPartsPrefix(projectId: string) {
-  return `${splitterProjectPrefix(projectId)}parts/`;
-}
-
-export function splitterObjectKey(projectId: string, fileName: string) {
-  return `${splitterPartsPrefix(projectId)}${crypto.randomUUID()}-${sanitizeForKey(baseNameOf(fileName))}`;
-}
-
 export function cutterProjectPrefix(projectId: string) {
   return `video-cutter/${projectId}/`;
 }

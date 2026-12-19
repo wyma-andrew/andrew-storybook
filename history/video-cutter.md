@@ -5,6 +5,10 @@ Covers: `app/(app)/(movie-recap)/video-cutter/**`, `app/api/(cutter)/**`,
 `scripts/local-cutter-worker.ts`, `cutter_projects` in
 `20261211130000_cutter_projects.sql`, and the Video Cutter sidebar item.
 
+## 2026-12-19 — Retired tools
+
+The timeline, video upload, overlay handle, and ASS text style helpers now live in video-specific modules following retirement of Translate and Splitter. The existing Cutter behavior is preserved.
+
 ## 2026-12-18 — Local projects cut on this Mac, beside server projects
 
 **Decision, by the user:** the server flow (upload to R2, server download, cut,

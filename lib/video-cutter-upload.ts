@@ -3,7 +3,7 @@
 import { apiClient } from "@/lib/spoosh";
 import { movieRecapPartSize } from "@/lib/movie-recap";
 import type { CutterProject } from "@/lib/video-cutter";
-import { putPart } from "@/lib/translate-upload";
+import { putPart } from "@/lib/video-upload";
 
 export async function uploadCutterVideo(project: CutterProject, file: File, onProgress: (percent: number) => void) {
   if (file.name !== project.sourceFileName || file.size !== project.sourceSizeBytes || file.lastModified !== project.sourceLastModified) {

@@ -3,17 +3,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { formatCueTime, timelineTickStep, type TranslateCue } from "@/lib/translate";
+import { formatCueTime, timelineTickStep, type TimelineCue } from "@/lib/video-timing";
 
 const MAX_PX_PER_FRAME = 14;
 
 type Drag = { index: number; edge: "start" | "end"; value: number; saving?: boolean };
 
-export function TranslateTimeline({ duration, currentTime, fps, cues, activeIndex, editable, toolbar, rangeEdit = false, onSeek, onRetime, onEdit }: {
+export function VideoTimeline({ duration, currentTime, fps, cues, activeIndex, editable, toolbar, rangeEdit = false, onSeek, onRetime, onEdit }: {
   duration: number;
   currentTime: number;
   fps: number;
-  cues: TranslateCue[];
+  cues: TimelineCue[];
   activeIndex: number;
   editable: boolean;
   toolbar?: ReactNode;

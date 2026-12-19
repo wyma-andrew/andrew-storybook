@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { FFMPEG, FFPROBE, run } from "./movie-recap-ffmpeg";
 import { cutterOutputKey, cutterOutputPrefix, deletePrefix, downloadObjectToFile, uploadFileToR2 } from "./r2";
-import { assTime, textStyle } from "./splitter-render";
+import { assTime, textStyle } from "./video-text-style";
 import type { CutterProject } from "./video-cutter";
 
 const execFileAsync = promisify(execFile);
