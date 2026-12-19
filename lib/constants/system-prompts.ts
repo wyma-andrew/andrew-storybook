@@ -5,9 +5,14 @@ import type { SpaceKind } from "@/lib/api/types";
 // `system_prompts` table (kind='character' | 'location') — extracted here
 // verbatim from the live rows. To change these, edit this file directly.
 
+const CHARACTER_CONTINUITY = "Maintain exact facial structure, hairstyle, and wardrobe identically across every view and every future generation of this character. No text, captions, labels, watermarks, or UI overlays anywhere in the image.";
+
+export const CHARACTER_FRONT_REFERENCE_PRESET =
+  "Character reference image: one full-body front view of a single character, neutral standing pose, arms relaxed at the sides, entire head and feet visible, centered composition, plain pure white studio background, soft even neutral studio lighting, no scenery or extra props. " + CHARACTER_CONTINUITY;
+
 export const SYSTEM_PROMPTS = {
   character:
-    "Character reference sheet: full-body turnaround, front view / 3-quarter view / side view / back view, neutral standing pose, arranged left to right, consistent scale and studio lighting across all views, plain neutral background, no props or background elements. Maintain exact facial structure, hairstyle, and wardrobe identically across every view and every future generation of this character. No text, captions, labels, watermarks, or UI overlays anywhere in the image.",
+    "Character reference sheet: full-body turnaround, front view / 3-quarter view / side view / back view, neutral standing pose, arranged left to right, consistent scale and studio lighting across all views, plain neutral background, no props or background elements. " + CHARACTER_CONTINUITY,
   characterGroup:
     "Character group reference sheet: one single wide image of the whole group together — four to six members standing side by side in a loose line-up, full body, all facing the camera in a neutral standing pose, consistent scale and studio lighting, plain neutral background, no props or background elements. Each member is a distinct individual with their own face, age, build, and hair, while the group's shared skin tones, condition, bearing, and the attire of each social stratum are exactly as described below, so a mixed crowd shows plain working clothes beside finer, more colorful garments of the wealthier members. Keep that shared look identical in every future generation of this group. No text, captions, labels, watermarks, or UI overlays anywhere in the image.",
   prop:

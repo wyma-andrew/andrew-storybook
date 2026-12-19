@@ -1,6 +1,6 @@
 # Story regions
 
-Covers: `lib/constants/regions.ts`, `lib/prompts/shared.ts`
+Covers: `lib/constants/regions.ts`, `lib/prompts/buddha-character.ts`, `lib/prompts/shared.ts`
 (`regionAdaptationBlock`), the region branches in `lib/prompts/extract-assets.ts`,
 `lib/prompts/regenerate-asset.ts`, and `lib/prompts/storyboard.ts`, story region
 API/types, region selectors, and the `stories.region` database constraint.
@@ -229,3 +229,7 @@ separate from visual style, which is selected independently.
 Rejected treating `buddha` as an alias of Myanmar or encoding it only inside
 Mythic Fantasy Painting. Region affects content under every visual style, and
 each style still supplies an explicit Buddha entry under the no-fallback rule.
+
+## 2026-12-19 — Share character adaptation with 3D blocking
+
+The ancient South Asian, recognizable Buddha, and deva/Brahma character clauses are shared literals used by Stories and the 3D Blocking Codex extraction. The Story prompt retains its original text, including the multi-look sentence and environment rules. The single-look blocking workflow uses only the character clauses.

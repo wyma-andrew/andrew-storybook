@@ -1,0 +1,1023 @@
+{
+  "provider": "openai",
+  "script": "A man walks along the forest path, approaches a large rock, passes it, continues toward a tree, and stops beneath the tree.",
+  "location": {
+    "id": "forest-path",
+    "axes": "X east/right of path, Y up, +Z forward along path. Units are meters.",
+    "objects": [
+      {
+        "id": "ground",
+        "type": "ground",
+        "name": "Forest floor",
+        "position": [
+          0,
+          -0.12,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          80,
+          0.2,
+          80
+        ],
+        "major": false
+      },
+      {
+        "id": "path",
+        "type": "path",
+        "name": "Earth forest path",
+        "position": [
+          0,
+          -0.01,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          2.8,
+          0.035,
+          74
+        ],
+        "major": true
+      },
+      {
+        "id": "rock",
+        "type": "rock",
+        "name": "Large moss-topped gray rock",
+        "position": [
+          1.9,
+          0.65,
+          0.35
+        ],
+        "rotation": [
+          0.17,
+          0.6,
+          -0.12
+        ],
+        "dimensions": [
+          2.26,
+          1.74,
+          1.68
+        ],
+        "major": true
+      },
+      {
+        "id": "tree-1",
+        "type": "tree",
+        "name": "Forest tree 1",
+        "position": [
+          3.7,
+          0,
+          -7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.050000000000001,
+          3.8
+        ],
+        "trunkHeight": 5.2,
+        "major": false
+      },
+      {
+        "id": "tree-2",
+        "type": "tree",
+        "name": "Forest tree 2",
+        "position": [
+          4.6,
+          0,
+          3.8
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.65,
+          3.8
+        ],
+        "trunkHeight": 5.8,
+        "major": false
+      },
+      {
+        "id": "destination-tree",
+        "type": "tree",
+        "name": "Destination tree (tall green broadleaf tree)",
+        "position": [
+          3.4,
+          0,
+          11.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.15,
+          3.8
+        ],
+        "trunkHeight": 5.3,
+        "major": true
+      },
+      {
+        "id": "tree-4",
+        "type": "tree",
+        "name": "Forest tree 4",
+        "position": [
+          5.2,
+          0,
+          19
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          8.25,
+          3.8
+        ],
+        "trunkHeight": 6.4,
+        "major": false
+      },
+      {
+        "id": "tree-5",
+        "type": "tree",
+        "name": "Forest tree 5",
+        "position": [
+          -4.5,
+          0,
+          -14
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.550000000000001,
+          3.8
+        ],
+        "trunkHeight": 5.7,
+        "major": false
+      },
+      {
+        "id": "tree-6",
+        "type": "tree",
+        "name": "Forest tree 6",
+        "position": [
+          -4.7,
+          0,
+          15
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.35,
+          3.8
+        ],
+        "trunkHeight": 5.5,
+        "major": false
+      },
+      {
+        "id": "tree-7",
+        "type": "tree",
+        "name": "Forest tree 7",
+        "position": [
+          -7.7,
+          0,
+          5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.85,
+          3.8
+        ],
+        "trunkHeight": 6,
+        "major": false
+      },
+      {
+        "id": "tree-8",
+        "type": "tree",
+        "name": "Forest tree 8",
+        "position": [
+          -8.8,
+          0,
+          -5
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.35,
+          3.8
+        ],
+        "trunkHeight": 5.5,
+        "major": false
+      },
+      {
+        "id": "tree-9",
+        "type": "tree",
+        "name": "Forest tree 9",
+        "position": [
+          9,
+          0,
+          -12
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          8.35,
+          3.8
+        ],
+        "trunkHeight": 6.5,
+        "major": false
+      },
+      {
+        "id": "tree-10",
+        "type": "tree",
+        "name": "Forest tree 10",
+        "position": [
+          8.3,
+          0,
+          7
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.85,
+          3.8
+        ],
+        "trunkHeight": 6,
+        "major": false
+      },
+      {
+        "id": "tree-11",
+        "type": "tree",
+        "name": "Forest tree 11",
+        "position": [
+          11,
+          0,
+          17
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          8.55,
+          3.8
+        ],
+        "trunkHeight": 6.7,
+        "major": false
+      },
+      {
+        "id": "tree-12",
+        "type": "tree",
+        "name": "Forest tree 12",
+        "position": [
+          -9,
+          0,
+          22
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          8.15,
+          3.8
+        ],
+        "trunkHeight": 6.3,
+        "major": false
+      },
+      {
+        "id": "tree-13",
+        "type": "tree",
+        "name": "Forest tree 13",
+        "position": [
+          -3.8,
+          0,
+          -23
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          8.15,
+          3.8
+        ],
+        "trunkHeight": 6.3,
+        "major": false
+      },
+      {
+        "id": "tree-14",
+        "type": "tree",
+        "name": "Forest tree 14",
+        "position": [
+          3.8,
+          0,
+          -20
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.550000000000001,
+          3.8
+        ],
+        "trunkHeight": 5.7,
+        "major": false
+      },
+      {
+        "id": "tree-15",
+        "type": "tree",
+        "name": "Forest tree 15",
+        "position": [
+          4,
+          0,
+          27
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.65,
+          3.8
+        ],
+        "trunkHeight": 5.8,
+        "major": false
+      },
+      {
+        "id": "tree-16",
+        "type": "tree",
+        "name": "Forest tree 16",
+        "position": [
+          -5.5,
+          0,
+          31
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          4.46,
+          7.550000000000001,
+          3.8
+        ],
+        "trunkHeight": 5.7,
+        "major": false
+      }
+    ],
+    "walkablePath": {
+      "centerline": [
+        [
+          0,
+          0,
+          -37
+        ],
+        [
+          0,
+          0,
+          37
+        ]
+      ],
+      "width": 2.8,
+      "destinationBranch": [
+        [
+          0,
+          0,
+          7.8
+        ],
+        [
+          1.8,
+          0,
+          11.5
+        ]
+      ]
+    },
+    "waypoints": [
+      {
+        "id": "entrance",
+        "name": "Path before rock",
+        "position": [
+          0,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "approach-rock",
+        "name": "Approaching rock on path",
+        "position": [
+          0,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "pass-rock",
+        "name": "Just past rock on path",
+        "position": [
+          0,
+          0,
+          0.8
+        ]
+      },
+      {
+        "id": "toward-tree",
+        "name": "Path between rock and destination tree",
+        "position": [
+          0,
+          0,
+          7.8
+        ]
+      },
+      {
+        "id": "under-tree",
+        "name": "Under destination canopy beside trunk",
+        "position": [
+          1.8,
+          0,
+          11.5
+        ]
+      }
+    ]
+  },
+  "shots": [
+    {
+      "id": 1,
+      "description": "Walk forward from the entrance along the forest path, approaching the large rock.",
+      "character": {
+        "startPosition": [
+          0,
+          0,
+          -9
+        ],
+        "endPosition": [
+          0,
+          0,
+          -5
+        ],
+        "position": [
+          0,
+          0,
+          -5
+        ],
+        "facing": [
+          0,
+          0,
+          1
+        ],
+        "movementDirection": [
+          0,
+          0,
+          1
+        ],
+        "rotationY": 0,
+        "pose": "walking",
+        "stride": 0.5
+      },
+      "waypointId": "approach-rock",
+      "landmarkId": "rock",
+      "landmarkRelationship": "Large moss-topped gray rock is 5.677 m from the character, ahead of the character.",
+      "defaultCamera": "rear",
+      "cameras": {
+        "front": {
+          "position": [
+            -4.2,
+            2.7,
+            4.2
+          ],
+          "target": [
+            0.85,
+            1,
+            -2
+          ],
+          "fov": 48
+        },
+        "side": {
+          "position": [
+            -7,
+            2.5,
+            -3.5
+          ],
+          "target": [
+            0,
+            1,
+            -3.5
+          ],
+          "fov": 48
+        },
+        "rear": {
+          "position": [
+            -1.2,
+            2.4,
+            -10.2
+          ],
+          "target": [
+            0,
+            1,
+            -2.5
+          ],
+          "fov": 48
+        }
+      },
+      "camera": {
+        "position": [
+          -1.2,
+          2.4,
+          -10.2
+        ],
+        "target": [
+          0,
+          1,
+          -2.5
+        ],
+        "fov": 48
+      },
+      "cameraRelativeFacing": "rear view; faces away from camera",
+      "cameraRelativeMovement": "away from camera",
+      "framing": {
+        "characterHeightPercent": 41,
+        "characterCenterXPercent": 45,
+        "characterCenterYPercent": 59,
+        "cameraDistance": 5.5,
+        "fullBody": true
+      },
+      "majorLandmarks": [
+        {
+          "id": "path",
+          "name": "Earth forest path",
+          "status": "visible",
+          "screenX": 39,
+          "screenY": 68
+        },
+        {
+          "id": "rock",
+          "name": "Large moss-topped gray rock",
+          "status": "visible",
+          "screenX": 41,
+          "screenY": 48
+        },
+        {
+          "id": "destination-tree",
+          "name": "Destination tree (tall green broadleaf tree)",
+          "status": "visible",
+          "screenX": 46,
+          "screenY": 23
+        }
+      ],
+      "visibleMajorLandmarks": [
+        "path",
+        "rock",
+        "destination-tree"
+      ],
+      "outOfFrameLandmarks": [],
+      "prompt": "Generate one hyper-realistic cinematic 16:9 still frame for Shot 1: Walk forward from the entrance along the forest path, approaching the large rock..\n\nREFERENCE IMAGES\nReference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.\nReference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.\nReference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.\n\nSCENE\nA quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Walk forward from the entrance along the forest path, approaching the large rock.. Large moss-topped gray rock is 5.677 m from the character, ahead of the character.\n\nCHARACTER DIRECTION AND POSE\nrear view; faces away from camera. Walking mid-stride, movement away from camera; head, shoulders, torso and feet oriented consistently with travel. Preserve the exact body angle and silhouette visible in Reference Image 1.\n\nCAMERA AND SCALE\nFull-body composition at 5.5 m camera distance, 48° vertical field of view. Character occupies approximately 41% of frame height, centered at 45% from the left and 59% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.\n\nSPATIAL CONTINUITY\nVisible landmarks: Earth forest path at approximately 39% from the left, 68% from the top (visible portion); Large moss-topped gray rock at approximately 41% from the left, 48% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 46% from the left, 23% from the top (visible portion). Keep all shown landmarks in the exact relative positions of the blocking PNG. Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.\n\nVISUAL STYLE\nPhotorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.\n\nNEGATIVE CONSTRAINTS\nNo reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No static standing pose. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not relocate or duplicate visible landmarks. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing."
+    },
+    {
+      "id": 2,
+      "description": "Continue along the path and pass the large rock.",
+      "character": {
+        "startPosition": [
+          0,
+          0,
+          -5
+        ],
+        "endPosition": [
+          0,
+          0,
+          0.8
+        ],
+        "position": [
+          0,
+          0,
+          0.8
+        ],
+        "facing": [
+          0,
+          0,
+          1
+        ],
+        "movementDirection": [
+          0,
+          0,
+          1
+        ],
+        "rotationY": 0,
+        "pose": "walking",
+        "stride": -0.5
+      },
+      "waypointId": "pass-rock",
+      "landmarkId": "rock",
+      "landmarkRelationship": "Large moss-topped gray rock is 1.953 m from the character, beside the character.",
+      "defaultCamera": "side",
+      "cameras": {
+        "front": {
+          "position": [
+            -2.8,
+            2.4,
+            6.2
+          ],
+          "target": [
+            0.5,
+            1,
+            0.8
+          ],
+          "fov": 48
+        },
+        "side": {
+          "position": [
+            -6.5,
+            2.4,
+            -3.2
+          ],
+          "target": [
+            0.5,
+            1,
+            1.2000000000000002
+          ],
+          "fov": 44
+        },
+        "rear": {
+          "position": [
+            -1.2,
+            2.4,
+            -4.7
+          ],
+          "target": [
+            0.5,
+            1,
+            1.8
+          ],
+          "fov": 48
+        }
+      },
+      "camera": {
+        "position": [
+          -6.5,
+          2.4,
+          -3.2
+        ],
+        "target": [
+          0.5,
+          1,
+          1.2
+        ],
+        "fov": 44
+      },
+      "cameraRelativeFacing": "rear three-quarter view; faces screen-right and away from camera",
+      "cameraRelativeMovement": "screen-right and away from camera",
+      "framing": {
+        "characterHeightPercent": 32,
+        "characterCenterXPercent": 49,
+        "characterCenterYPercent": 53,
+        "cameraDistance": 7.8,
+        "fullBody": true
+      },
+      "majorLandmarks": [
+        {
+          "id": "path",
+          "name": "Earth forest path",
+          "status": "visible",
+          "screenX": 50,
+          "screenY": 73
+        },
+        {
+          "id": "rock",
+          "name": "Large moss-topped gray rock",
+          "status": "visible",
+          "screenX": 39,
+          "screenY": 53
+        },
+        {
+          "id": "destination-tree",
+          "name": "Destination tree (tall green broadleaf tree)",
+          "status": "visible",
+          "screenX": 83,
+          "screenY": 24
+        }
+      ],
+      "visibleMajorLandmarks": [
+        "path",
+        "rock",
+        "destination-tree"
+      ],
+      "outOfFrameLandmarks": [],
+      "prompt": "Generate one hyper-realistic cinematic 16:9 still frame for Shot 2: Continue along the path and pass the large rock..\n\nREFERENCE IMAGES\nReference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.\nReference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.\nReference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.\n\nSCENE\nA quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Continue along the path and pass the large rock.. Large moss-topped gray rock is 1.953 m from the character, beside the character.\n\nCHARACTER DIRECTION AND POSE\nrear three-quarter view; faces screen-right and away from camera. Walking mid-stride, movement screen-right and away from camera; head, shoulders, torso and feet oriented consistently with travel. Preserve the exact body angle and silhouette visible in Reference Image 1.\n\nCAMERA AND SCALE\nFull-body composition at 7.8 m camera distance, 44° vertical field of view. Character occupies approximately 32% of frame height, centered at 49% from the left and 53% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.\n\nSPATIAL CONTINUITY\nVisible landmarks: Earth forest path at approximately 50% from the left, 73% from the top (visible portion); Large moss-topped gray rock at approximately 39% from the left, 53% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 83% from the left, 24% from the top (visible portion). Keep all shown landmarks in the exact relative positions of the blocking PNG. Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.\n\nVISUAL STYLE\nPhotorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.\n\nNEGATIVE CONSTRAINTS\nNo reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No static standing pose. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not relocate or duplicate visible landmarks. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing."
+    },
+    {
+      "id": 3,
+      "description": "Walk onward along the path toward the destination tree.",
+      "character": {
+        "startPosition": [
+          0,
+          0,
+          0.8
+        ],
+        "endPosition": [
+          0,
+          0,
+          7.8
+        ],
+        "position": [
+          0,
+          0,
+          7.8
+        ],
+        "facing": [
+          0,
+          0,
+          1
+        ],
+        "movementDirection": [
+          0,
+          0,
+          1
+        ],
+        "rotationY": 0,
+        "pose": "walking",
+        "stride": 0.5
+      },
+      "waypointId": "toward-tree",
+      "landmarkId": "destination-tree",
+      "landmarkRelationship": "Destination tree (tall green broadleaf tree) is 5.025 m from the character, ahead of the character.",
+      "defaultCamera": "rear",
+      "cameras": {
+        "front": {
+          "position": [
+            -2.8,
+            2.4,
+            13.3
+          ],
+          "target": [
+            0.2,
+            1,
+            6.8
+          ],
+          "fov": 48
+        },
+        "side": {
+          "position": [
+            -7,
+            2.5,
+            7.5
+          ],
+          "target": [
+            0,
+            1,
+            7.5
+          ],
+          "fov": 48
+        },
+        "rear": {
+          "position": [
+            -1.5,
+            2.4,
+            2.8
+          ],
+          "target": [
+            0.1,
+            1,
+            8.8
+          ],
+          "fov": 48
+        }
+      },
+      "camera": {
+        "position": [
+          -1.5,
+          2.4,
+          2.8
+        ],
+        "target": [
+          0.1,
+          1,
+          8.8
+        ],
+        "fov": 48
+      },
+      "cameraRelativeFacing": "rear view; faces screen-right and away from camera",
+      "cameraRelativeMovement": "screen-right and away from camera",
+      "framing": {
+        "characterHeightPercent": 41,
+        "characterCenterXPercent": 48,
+        "characterCenterYPercent": 55,
+        "cameraDistance": 5.4,
+        "fullBody": true
+      },
+      "majorLandmarks": [
+        {
+          "id": "path",
+          "name": "Earth forest path",
+          "status": "visible",
+          "screenX": 40,
+          "screenY": 67
+        },
+        {
+          "id": "rock",
+          "name": "Large moss-topped gray rock",
+          "status": "out-of-frame"
+        },
+        {
+          "id": "destination-tree",
+          "name": "Destination tree (tall green broadleaf tree)",
+          "status": "visible",
+          "screenX": 32,
+          "screenY": 27
+        }
+      ],
+      "visibleMajorLandmarks": [
+        "path",
+        "destination-tree"
+      ],
+      "outOfFrameLandmarks": [
+        "rock"
+      ],
+      "prompt": "Generate one hyper-realistic cinematic 16:9 still frame for Shot 3: Walk onward along the path toward the destination tree..\n\nREFERENCE IMAGES\nReference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.\nReference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.\nReference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.\n\nSCENE\nA quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Walk onward along the path toward the destination tree.. Destination tree (tall green broadleaf tree) is 5.025 m from the character, ahead of the character.\n\nCHARACTER DIRECTION AND POSE\nrear view; faces screen-right and away from camera. Walking mid-stride, movement screen-right and away from camera; head, shoulders, torso and feet oriented consistently with travel. Preserve the exact body angle and silhouette visible in Reference Image 1.\n\nCAMERA AND SCALE\nFull-body composition at 5.4 m camera distance, 48° vertical field of view. Character occupies approximately 41% of frame height, centered at 48% from the left and 55% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.\n\nSPATIAL CONTINUITY\nVisible landmarks: Earth forest path at approximately 40% from the left, 67% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 32% from the left, 27% from the top (visible portion). Keep these landmarks at their existing world locations, outside the visible composition or occluded as indicated: Large moss-topped gray rock (out-of-frame). Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.\n\nVISUAL STYLE\nPhotorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.\n\nNEGATIVE CONSTRAINTS\nNo reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No static standing pose. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not introduce Large moss-topped gray rock into the visible frame. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing."
+    },
+    {
+      "id": 4,
+      "description": "Leave the path and stop beneath the destination tree’s canopy beside its trunk.",
+      "character": {
+        "startPosition": [
+          0,
+          0,
+          7.8
+        ],
+        "endPosition": [
+          1.8,
+          0,
+          11.5
+        ],
+        "position": [
+          1.8,
+          0,
+          11.5
+        ],
+        "facing": [
+          0.437,
+          0,
+          0.899
+        ],
+        "movementDirection": [
+          0.437,
+          0,
+          0.899
+        ],
+        "rotationY": 0.4527784718235359,
+        "pose": "standing",
+        "stride": 0
+      },
+      "waypointId": "under-tree",
+      "landmarkId": "destination-tree",
+      "landmarkRelationship": "Destination tree (tall green broadleaf tree) is 1.6 m from the character, ahead of the character; character is under its canopy, beside the trunk.",
+      "defaultCamera": "side",
+      "cameras": {
+        "front": {
+          "position": [
+            1.7270890468584488,
+            2.7,
+            18.207807689022694
+          ],
+          "target": [
+            2.45,
+            1.9,
+            11.5
+          ],
+          "fov": 48
+        },
+        "side": {
+          "position": [
+            -5.369577058919186,
+            2.6,
+            12.76378985445355
+          ],
+          "target": [
+            2.45,
+            1.9,
+            11.5
+          ],
+          "fov": 48
+        },
+        "rear": {
+          "position": [
+            -2.1736469462145314,
+            2.4,
+            6.760788045799183
+          ],
+          "target": [
+            2.45,
+            1.9,
+            11.5
+          ],
+          "fov": 48
+        }
+      },
+      "camera": {
+        "position": [
+          -5.37,
+          2.6,
+          12.764
+        ],
+        "target": [
+          2.45,
+          1.9,
+          11.5
+        ],
+        "fov": 48
+      },
+      "cameraRelativeFacing": "rear three-quarter view; faces screen-right and away from camera",
+      "cameraRelativeMovement": "stationary at keyframe",
+      "framing": {
+        "characterHeightPercent": 31,
+        "characterCenterXPercent": 49,
+        "characterCenterYPercent": 66,
+        "cameraDistance": 7.5,
+        "fullBody": true
+      },
+      "majorLandmarks": [
+        {
+          "id": "path",
+          "name": "Earth forest path",
+          "status": "visible",
+          "screenX": 50,
+          "screenY": 88
+        },
+        {
+          "id": "rock",
+          "name": "Large moss-topped gray rock",
+          "status": "out-of-frame"
+        },
+        {
+          "id": "destination-tree",
+          "name": "Destination tree (tall green broadleaf tree)",
+          "status": "visible",
+          "screenX": 51,
+          "screenY": 37
+        }
+      ],
+      "visibleMajorLandmarks": [
+        "path",
+        "destination-tree"
+      ],
+      "outOfFrameLandmarks": [
+        "rock"
+      ],
+      "prompt": "Generate one hyper-realistic cinematic 16:9 still frame for Shot 4: Leave the path and stop beneath the destination tree’s canopy beside its trunk..\n\nREFERENCE IMAGES\nReference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.\nReference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.\nReference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.\n\nSCENE\nA quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Leave the path and stop beneath the destination tree’s canopy beside its trunk.. Destination tree (tall green broadleaf tree) is 1.6 m from the character, ahead of the character; character is under its canopy, beside the trunk.\n\nCHARACTER DIRECTION AND POSE\nrear three-quarter view; faces screen-right and away from camera. Standing still, relaxed upright stance, feet grounded; no walking motion. Preserve the exact body angle and silhouette visible in Reference Image 1.\n\nCAMERA AND SCALE\nFull-body composition at 7.5 m camera distance, 48° vertical field of view. Character occupies approximately 31% of frame height, centered at 49% from the left and 66% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.\n\nSPATIAL CONTINUITY\nVisible landmarks: Earth forest path at approximately 50% from the left, 88% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 51% from the left, 37% from the top (visible portion). Keep these landmarks at their existing world locations, outside the visible composition or occluded as indicated: Large moss-topped gray rock (out-of-frame). Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.\n\nVISUAL STYLE\nPhotorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.\n\nNEGATIVE CONSTRAINTS\nNo reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No walking stride or raised stepping leg. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not introduce Large moss-topped gray rock into the visible frame. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing."
+    }
+  ]
+}

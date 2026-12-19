@@ -92,3 +92,15 @@ audio requirement.
 The first increment was a landing page at `/dhamma-video` in the shared signed-in shell. The placeholder was visible to signed-in users until generation moved it under the Movie Recap grant.
 
 The planned workflow takes an uploaded sermon video and a manually pasted transcript. Reuse Movie Recap's YouTube transcript site shortcut. The pasted text guides image generation exclusively. Automatic transcription and narration rewriting were ruled out because the output keeps the complete source audio at its original timing. The generated visuals cover that timeline. Effects are deferred.
+
+## 2026-12-19 — Share the Codex worker with 3D blocking
+
+The 3D Visual Continuity tool uses the same signed-in worker and shared CLI panel. Its separate structured blocking job shares the existing single-job lock and admin access. The initial local mock fallback was later removed at the user’s request; see `history/3d-continuity-poc.md`. Dhamma Video retains its established provider selection.
+
+## 2026-12-19 — Label the shared panel Codex CLI
+
+The shared worker now serves multiple features, so use Codex CLI as the visible name. Existing worker configuration and route contracts are retained for compatibility with current installations.
+
+## 2026-12-19 — Character asset extraction job
+
+The 3D blocking workflow uses the shared Codex CLI worker for a structured character extraction pass before shot planning; both job types share its login and single-job lock. Extracted persistent character identities constrain the shot plan.

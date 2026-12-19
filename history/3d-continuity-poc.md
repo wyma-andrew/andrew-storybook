@@ -1,0 +1,91 @@
+# 3D visual continuity proof of concept
+
+Covers: `experiments/visual-continuity/`, `app/(app)/tools/visual-continuity/`, `app/api/3d-blocking/`, `lib/3d-blocking-planner.ts`, `lib/3d-blocking-project.ts`, `supabase/migrations/20261219160000_blocking_projects.sql`, `lib/dhamma-codex.ts` and `scripts/dhamma-codex-worker.mts` (blocking endpoint).
+
+## 2026-12-19 — Test spatial continuity in a standalone scene
+
+Build a fixed Three.js forest and one movable primitive human, driven by JSON shot transforms and camera presets. Use actual camera projection and depth testing to determine visible landmarks. The rock, trees and light are created once. Export only the rendered camera canvas so the reference can be reused independently.
+
+The experiment is isolated from the Stories workflow because the immediate question is whether shared world coordinates produce coherent keyframes. AI generation, production editing and persistence were excluded from the test. Primitive walking poses are sufficient to establish the character's direction and position.
+
+## 2026-12-19 — Open the preview from Tools
+
+Expose the existing scene and controls at `/tools/visual-continuity`, using the Movie Recap access flag already used by other local tools. Reuse the same preview component for the standalone entry so the website and exported keyframes cannot drift. It remains independent of story projects and needs no database schema or API.
+
+## 2026-12-19 — Phase 2 script-driven blocking
+
+The user extended the original experiment to AI-assisted planning. The existing forest transforms are now read from a master location registry. The planner requests semantic waypoint and landmark IDs, pose and camera preset from the existing OpenAI integration, then deterministically resolves coordinates and consecutive shot endpoints. The mock planner offers the same pipeline without credits. A real AI planning call returned all four intended beats.
+
+Measure character framing, camera-relative direction and major landmark visibility using a second object-ID depth render and camera transforms. These measurements drive the Google Flow prompt, including references, visible/off-camera landmarks, and exact scale. Do not ask the LLM to invent world coordinates or visible objects; it cannot know actual camera geometry. Rejected manual landmark hiding and regenerating the forest per shot. The 320×180 mask measures visible pixels; bounding-box frustum intersection conservatively distinguishes occluded from out-of-frame objects. Existing approved visual references can be attached in Flow. No image generation or animation was tested.
+
+## 2026-12-19 — Use Dhamma CLI for script planning
+
+The user requested the signed-in Dhamma CLI instead of direct OpenAI API billing for the 3D blocking planner. Supersedes the Phase 2 API provider decision above. The shared worker runs the existing semantic beat schema as a separate blocking job with the existing admin access, login and single-job lock. The shared CLI panel logs progress. Failure is surfaced, with the local mock planner available; there is no automatic API fallback. Previously exported keyframes retain their original provider provenance.
+
+## 2026-12-19 — Lock the reference camera
+
+The user approved preset-only camera control. Free orbit, zoom and pan are removed so the preview, measured framing and exported reference use the same intentional shot composition. Wheel and touch scrolling belong to the page.
+
+## 2026-12-19 — Navigate shots beside the preview
+
+Previous and next chevrons call the same shot selector as the shot cards, so the selected camera, prompt and frame stay in sync. Disable at the sequence boundaries. The controls sit outside the rendered canvas and therefore do not appear in PNG exports.
+
+## 2026-12-19 — Shot thumbnail carousel
+
+Replace the text-only shot cards with a preview-adjacent rail of low-resolution snapshots from the existing renderer. Center and highlight the selected item as the chevrons or thumbnails change shots. On small screens the rail scrolls horizontally. Thumbnails are transient UI data and never included in the plan JSON or reference PNG. The renderer uses fixed 1280×720 drawing-buffer dimensions while CSS sizes the canvas to its container, preserving full frame composition when the rail reduces available width.
+
+## 2026-12-19 — Use Embla for the thumbnail carousel
+
+The user requested a maintained carousel package. Embla handles snap alignment, pointer dragging and responsive axis changes, replacing custom scroll centering. Thumbnail selection and preview navigation share the same shot state.
+
+## 2026-12-19 — Contain thumbnail scrolling
+
+Use Embla’s built-in `keepSnaps` containment so a short thumbnail list starts at the top without blank leading space. When the list overflows, center when possible while keeping the first and last edges within the viewport. When all slides fit, Embla exposes one snap; the app retains independent shot selection so chevrons still work.
+
+## 2026-12-19 — Saved projects and character identity extraction
+
+The user approved persistence and requested a character asset extraction step before planning. Supersedes the earlier no-persistence constraint. A new owner-scoped `blocking_projects` table uses the same Movie Recap feature gate and revisioned JSON state for the narrative, extracted visual identities, semantic shot beats, selected shot and camera preset. It is separate from the dormant earlier `buddha_projects` schema and its different access flag. Persist the semantic data rather than PNGs or derived prompts; reproduce thumbnails and prompts on open. Extraction and planning autosave, while script edits and camera selection use Save Project. Concurrent edits are detected through the revision.
+
+Codex extracts every distinct character with identity details. Assign persistent UUIDs and reuse prior identity fields for matched IDs/names on re-extraction. Character reference prompts are assembled from the stored descriptors with fixed studio instructions, and every planned shot selects an extracted character ID. One primitive primary actor per keyframe remains the visual scope; track each actor's previous waypoint independently when switching actors. No automatic image or model generation was added. Real Codex extraction and planning returned the same character ID across the four sample shots.
+
+## 2026-12-19 — Share the Stories character prompt conventions
+
+The character reference copy now uses the existing `withAssetContext` injection order, Sacred Historical Drama human-rendering style, and a dedicated single-front-view preset sharing the Stories character continuity sentence. A structured CHARACTER / optional KNOWN IDENTITY / IDENTITY LOCK / WARDROBE LOCK / VARIABLE block is composed from the saved descriptors. Keep the approved single full-body, white-background neutral studio view, so the multi-view Story preset, scene gaze tail and environment styling are inappropriate. Existing stored identities receive the new copy structure without regeneration.
+
+Codex extraction shares the character-only Buddha-era and celestial appearance rules with Stories, plus the structural identity/wardrobe requirements adapted to the existing fields. Canonical English identity is optional metadata, separate from the script name and persistent UUID. Re-extraction preserves matched identity fields. Location/world rules and multi-look modeling are outside the mini PoC scope.
+
+## 2026-12-19 — Separate still keyframe from shot action
+
+Keep the complete narrative beat in structured shot data for future motion prompts. Compose the still-image prompt from the exported pose and position, identify its start/middle/end phase (the current renderer blocks the end), and retain the measured camera geometry, orientation and landmark visibility. The prompt uses the neutral visible placeholder expression and a frozen walking or standing pose, so a temporal narrative cannot introduce contradictory instructions.
+
+The prompt panel lets the operator indicate whether an approved character reference is attached in Flow, per character, because attachments happen outside this app. Attached mode names the character and anchors identity to Reference 2, while fallback mode includes the saved detailed descriptors once. UUIDs remain in the structured plan. Exported prompts use the same selected reference mode.
+
+## 2026-12-19 — Align reference filenames and prompt names
+
+The three reference roles use shared filename generation in prompts and UI. Blocking exports use Shot-NN-Blocking.png for the planned camera and include a camera suffix for an alternate preset. Character Assets suggest a filesystem-safe filename based on the character name (with an ordinal for colliding names), and the optional forest image has a fixed filename. Copy Filename helps the operator name externally generated images. No internal character UUID appears in the filename or Flow prompt.
+
+## 2026-12-19 — Supply the location reference prompt
+
+The optional Location-Forest.png reference needs a reproducible source prompt. Add a Location Asset card derived from the fixed forest registry with a canonical eye-level entrance view, path width, landmark placement and photoreal surfaces. The operator generates the empty forest reference in Flow and saves it under the suggested name. Shot prompts still use it only for appearance and lighting; the exported blocking image determines camera geometry.
+
+## 2026-12-19 — Final start/end workflow and reference priorities
+
+Supersede the end-only preview with Start Frame as the default and End Frame as a per-shot selection. Use existing per-character consecutive waypoints and walking/standing poses: start uses the preceding supported pose when available, and the stop beat starts in a walking pose when it moves before stopping. Start cameras translate the planned end-camera position and target by the endpoint offset, preserving comparable framing for the same preset. No middle frames or trajectory generation. Persist the selected frame, camera and optional environment reference as per-shot JSON settings; old projects default to Start and no environment reference. Re-render and remeasure the affected frame on selection, and export the matching image, filename (including phase) and prompt.
+
+The blocking image is the strict composition authority for characters, path and existing major landmark IDs. Allow natural changes to ordinary vegetation and surface appearance. Still prompts only include the selected visual state, direction, approximate character height and relevant visible/hidden landmark relationships. Keep exact camera geometry, coordinates and distances in exported structured data. The approved character reference defaults on, approved environment reference defaults off per shot, and the same ordered attachment list generates both the UI instructions and prompt numbering. If the character image is omitted, the environment reference becomes Reference 2 when enabled.
+
+## 2026-12-19 — Commit shot selection before rendering
+
+Selection handlers previously changed the imperative WebGL scene before React committed the selected shot/settings and cached observations, creating a window where the canvas and copy/export metadata could disagree. Drive the active render from committed draft selection, cancel superseded renders, and gate the prompt and export until the measured frame matches the selected shot, phase and camera. Programmatic Embla synchronization does not feed selection events back into the project. Reapply the verified frame before PNG export. A targeted Shot 2 Start smoke test with a standing start, visible rock and matching clipboard/export filename passed without AI calls.
+
+## 2026-12-19 — AI Director production strategy
+
+The existing Codex shot-plan schema now recommends START_ONLY, END_ONLY or START_END, an AI_VIDEO or MICRO_MOTION production type, and a concise reason based on surrounding beats and minimum image-generation requirements. START_END requires AI_VIDEO. Recommendations are stored in the original beats; existing saved beats without director fields retain the legacy single-start default. Per-shot settings hold optional strategy and visual-type overrides and preserve manual preview frame selection. New END_ONLY shots open at End while START_ONLY and START_END open at Start. Bulk prompt/JSON exports include the required production frame(s), and the renderer restores the selected preview after measuring missing endpoints. For START_END, an optional approved realistic start image can be attached to the end prompt for identity and material continuity while the end blocking image remains composition authority.
+
+## 2026-12-19 — Separate planning and production controls in the UI
+
+The script, reference assets and shot plan now have separate workflow views. Reopen a saved plan directly at its shot workspace; successful extraction and planning advance to the next view. Asset prompts expand on demand, while filename and prompt copying remain immediately available. The shot workspace groups frame and camera selection with the preview, puts export actions close to their scope, and presents director overrides as an expandable setting. The thumbnail carousel and renderer stay mounted across views to preserve the selected frame and verified render. The recommendation, generation, reference attachment and persistence semantics remain as previously decided.
+
+## 2026-12-19 — Remove local mock extraction and planning
+
+The user confirmed the mock workflow is unused and requested complete removal. Supersedes the local mock fallback in the Phase 2 and Dhamma CLI entries. Both generation operations now require the existing Codex CLI connection; remove the synthetic character generator, rules-based beat generator, mock UI actions and fallback error guidance. Keep the historic provider value accepted in saved project JSON so existing projects can still be opened, edited and exported without re-generation. The standalone Vite entry can no longer generate without the signed-in app.

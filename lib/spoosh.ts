@@ -21,7 +21,22 @@ import type { RecapSource, RecapSourcePatch } from "@/lib/recap-sources";
 import type { TranscriptProgress, TranscriptProject, TranscriptProjectListItem } from "@/lib/transcript-project";
 import type { DhammaPlanProvider, DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
+import type { BlockingBeat, CharacterAsset } from "@/lib/3d-blocking-planner";
+import type { BlockingProject, BlockingProjectSummary, BlockingProjectState } from "@/lib/3d-blocking-project";
+
 export type ApiSchema = {
+  "3d-blocking/characters": { POST: { data: { characters: CharacterAsset[] }; body: { script: string; characters: CharacterAsset[] } } };
+  "3d-blocking/projects": {
+    GET: { data: BlockingProjectSummary[] };
+    POST: { data: BlockingProject; body: { name: string } };
+  };
+  "3d-blocking/projects/:id": {
+    GET: { data: BlockingProject };
+    PATCH: { data: BlockingProject; body: { revision: number; state: BlockingProjectState } };
+  };
+  "3d-blocking/plan": {
+    POST: { data: { beats: BlockingBeat[] }; body: { script: string; characters: CharacterAsset[] } };
+  };
   "dhamma-video/plan": {
     POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };
   };

@@ -1,0 +1,105 @@
+Generate one hyper-realistic cinematic 16:9 still frame for Shot 1: Walk forward from the entrance along the forest path, approaching the large rock..
+
+REFERENCE IMAGES
+Reference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.
+Reference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.
+Reference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.
+
+SCENE
+A quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Walk forward from the entrance along the forest path, approaching the large rock.. Large moss-topped gray rock is 5.677 m from the character, ahead of the character.
+
+CHARACTER DIRECTION AND POSE
+rear view; faces away from camera. Walking mid-stride, movement away from camera; head, shoulders, torso and feet oriented consistently with travel. Preserve the exact body angle and silhouette visible in Reference Image 1.
+
+CAMERA AND SCALE
+Full-body composition at 5.5 m camera distance, 48° vertical field of view. Character occupies approximately 41% of frame height, centered at 45% from the left and 59% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.
+
+SPATIAL CONTINUITY
+Visible landmarks: Earth forest path at approximately 39% from the left, 68% from the top (visible portion); Large moss-topped gray rock at approximately 41% from the left, 48% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 46% from the left, 23% from the top (visible portion). Keep all shown landmarks in the exact relative positions of the blocking PNG. Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.
+
+VISUAL STYLE
+Photorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.
+
+NEGATIVE CONSTRAINTS
+No reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No static standing pose. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not relocate or duplicate visible landmarks. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing.
+
+============================================================
+
+Generate one hyper-realistic cinematic 16:9 still frame for Shot 2: Continue along the path and pass the large rock..
+
+REFERENCE IMAGES
+Reference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.
+Reference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.
+Reference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.
+
+SCENE
+A quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Continue along the path and pass the large rock.. Large moss-topped gray rock is 1.953 m from the character, beside the character.
+
+CHARACTER DIRECTION AND POSE
+rear three-quarter view; faces screen-right and away from camera. Walking mid-stride, movement screen-right and away from camera; head, shoulders, torso and feet oriented consistently with travel. Preserve the exact body angle and silhouette visible in Reference Image 1.
+
+CAMERA AND SCALE
+Full-body composition at 7.8 m camera distance, 44° vertical field of view. Character occupies approximately 32% of frame height, centered at 49% from the left and 53% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.
+
+SPATIAL CONTINUITY
+Visible landmarks: Earth forest path at approximately 50% from the left, 73% from the top (visible portion); Large moss-topped gray rock at approximately 39% from the left, 53% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 83% from the left, 24% from the top (visible portion). Keep all shown landmarks in the exact relative positions of the blocking PNG. Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.
+
+VISUAL STYLE
+Photorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.
+
+NEGATIVE CONSTRAINTS
+No reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No static standing pose. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not relocate or duplicate visible landmarks. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing.
+
+============================================================
+
+Generate one hyper-realistic cinematic 16:9 still frame for Shot 3: Walk onward along the path toward the destination tree..
+
+REFERENCE IMAGES
+Reference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.
+Reference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.
+Reference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.
+
+SCENE
+A quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Walk onward along the path toward the destination tree.. Destination tree (tall green broadleaf tree) is 5.025 m from the character, ahead of the character.
+
+CHARACTER DIRECTION AND POSE
+rear view; faces screen-right and away from camera. Walking mid-stride, movement screen-right and away from camera; head, shoulders, torso and feet oriented consistently with travel. Preserve the exact body angle and silhouette visible in Reference Image 1.
+
+CAMERA AND SCALE
+Full-body composition at 5.4 m camera distance, 48° vertical field of view. Character occupies approximately 41% of frame height, centered at 48% from the left and 55% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.
+
+SPATIAL CONTINUITY
+Visible landmarks: Earth forest path at approximately 40% from the left, 67% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 32% from the left, 27% from the top (visible portion). Keep these landmarks at their existing world locations, outside the visible composition or occluded as indicated: Large moss-topped gray rock (out-of-frame). Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.
+
+VISUAL STYLE
+Photorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.
+
+NEGATIVE CONSTRAINTS
+No reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No static standing pose. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not introduce Large moss-topped gray rock into the visible frame. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing.
+
+============================================================
+
+Generate one hyper-realistic cinematic 16:9 still frame for Shot 4: Leave the path and stop beneath the destination tree’s canopy beside its trunk..
+
+REFERENCE IMAGES
+Reference Image 1 — the exported 3D blocking PNG: exact camera composition, perspective, depth, object placement, pose and character scale. Translate primitive shapes into realistic textures and anatomy while preserving the geometry.
+Reference Image 2 — attach the approved character identity portrait/full-body reference if available. Use it for face, age, build, hair and clothing identity. Without it, retain a single adult man with simple saffron-colored historical clothing.
+Reference Image 3 — attach the approved realistic forest/style reference if available. Use it for lighting, foliage, rock texture, atmosphere and color palette only. Never copy its framing, background arrangement, viewpoint or character placement.
+
+SCENE
+A quiet historical Buddhist-era forest on an earthy walking path, with the same fixed woodland and natural daylight. Leave the path and stop beneath the destination tree’s canopy beside its trunk.. Destination tree (tall green broadleaf tree) is 1.6 m from the character, ahead of the character; character is under its canopy, beside the trunk.
+
+CHARACTER DIRECTION AND POSE
+rear three-quarter view; faces screen-right and away from camera. Standing still, relaxed upright stance, feet grounded; no walking motion. Preserve the exact body angle and silhouette visible in Reference Image 1.
+
+CAMERA AND SCALE
+Full-body composition at 7.5 m camera distance, 48° vertical field of view. Character occupies approximately 31% of frame height, centered at 49% from the left and 66% from the top. Match the supplied reference distance, focal perspective, horizon, camera height, screen direction and negative space; maintain 16:9 framing.
+
+SPATIAL CONTINUITY
+Visible landmarks: Earth forest path at approximately 50% from the left, 88% from the top (visible portion); Destination tree (tall green broadleaf tree) at approximately 51% from the left, 37% from the top (visible portion). Keep these landmarks at their existing world locations, outside the visible composition or occluded as indicated: Large moss-topped gray rock (out-of-frame). Maintain the original path alignment, rock shape and moss, destination tree placement, foreground/background separation and stable daylight direction.
+
+VISUAL STYLE
+Photorealistic cinematic historical Buddhist storytelling; natural skin and fabric texture, realistic forest foliage and stone, subtle atmospheric depth, soft warm daylight and grounded contact shadows, restrained filmic grading, realistic human proportions.
+
+NEGATIVE CONSTRAINTS
+No reversed body orientation or reversed walking direction; preserve the head and gaze angle in the blocking reference. No walking stride or raised stepping leg. No zoom-in, reframing, changing character scale, mirrored composition, or copying the layout of another reference. Do not introduce Large moss-topped gray rock into the visible frame. No extra people, buildings, unrelated objects, CGI or low-poly appearance, text, watermarks, distorted anatomy or modern clothing.

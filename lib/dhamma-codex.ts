@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { isAdminUser } from "@/lib/api/auth-guard";
+import type { CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { DhammaPlanInput, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
 type WorkerConfig = { url: string; token: string };
@@ -80,4 +81,25 @@ export function generateImageWithCodex(config: WorkerConfig, prompt: string, sig
     body: JSON.stringify({ prompt }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
   });
+}
+
+async function requestBlockingJob(config: WorkerConfig, path: "blocking-plan" | "blocking-characters", script: string, characters: CharacterAsset[], signal: AbortSignal): Promise<unknown> {
+  const response = await requestWorker(config, path, {
+    method: "POST",
+    body: JSON.stringify({ script, characters }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
+  });
+  if (response.status === 409) throw Error("Codex worker is already running a job.");
+  if (response.status === 503) throw Error("Sign in with ChatGPT through Codex CLI.");
+  if (response.status === 404) throw Error("Restart the Codex CLI worker to enable 3D blocking.");
+  if (!response.ok) throw Error(`Codex worker returned ${response.status}.`);
+  return response.json();
+}
+
+export function planBlockingWithCodex(config: WorkerConfig, script: string, characters: CharacterAsset[], signal: AbortSignal) {
+  return requestBlockingJob(config, "blocking-plan", script, characters, signal);
+}
+
+export function extractBlockingCharactersWithCodex(config: WorkerConfig, script: string, previous: CharacterAsset[], signal: AbortSignal) {
+  return requestBlockingJob(config, "blocking-characters", script, previous, signal);
 }

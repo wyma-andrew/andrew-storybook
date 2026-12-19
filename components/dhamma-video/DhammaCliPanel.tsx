@@ -5,6 +5,7 @@ import { Drawer } from "@geckoui/geckoui";
 import { PlugZap, RefreshCw, Terminal, X } from "lucide-react";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
+import type { BlockingBeat, CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
 type PlanResult = { scenes: DhammaScene[]; error?: never } | { error: string; scenes?: never };
@@ -14,12 +15,14 @@ type LogEntry = { id: string; time: Date; message: string };
 const PlanContext = createContext<{
   buildPlan: (input: PlanRequest) => Promise<PlanResult>;
   planning: boolean;
+  buildBlockingPlan: (script: string, characters: CharacterAsset[]) => Promise<BlockingBeat[]>;
+  extractBlockingCharacters: (script: string, characters: CharacterAsset[]) => Promise<CharacterAsset[]>;
 } | null>(null);
 
 const TabContext = createContext<{ allowed: boolean; open: boolean; toggle: () => void; press: () => void } | null>(null);
 
 const STATUS_LABEL: Record<DhammaWorkerStatus, string> = {
-  api: "Visual plans use the API",
+  api: "Codex unavailable for this account; Dhamma Video uses the API",
   ready: "Codex connected",
   "sign-in": "Sign in with ChatGPT to connect Codex",
   connecting: "Complete ChatGPT sign-in in the browser on the worker computer.",
@@ -28,7 +31,7 @@ const STATUS_LABEL: Record<DhammaWorkerStatus, string> = {
 
 export function useDhammaPlan() {
   const context = useContext(PlanContext);
-  if (!context) throw Error("Dhamma CLI panel is missing");
+  if (!context) throw Error("Codex CLI panel is missing");
   return context;
 }
 
@@ -40,8 +43,8 @@ export function DhammaCliTab() {
       variant="primary"
       onPointerDown={context.press}
       onClick={context.toggle}
-      title="Dhamma CLI"
-      aria-label={context.open ? "Close Dhamma CLI panel" : "Open Dhamma CLI panel"}
+      title="Codex CLI"
+      aria-label={context.open ? "Close Codex CLI panel" : "Open Codex CLI panel"}
       aria-haspopup="dialog"
       aria-expanded={context.open}
       className="!h-14 !w-7 !rounded-none !p-0"
@@ -64,6 +67,8 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
     pollingInterval: open && allowed ? 4_000 : undefined,
   });
   const { trigger: plan, loading: planning } = useWrite((api) => api("dhamma-video/plan").POST());
+  const { trigger: extractCharacters } = useWrite((api) => api("3d-blocking/characters").POST());
+  const { trigger: blockingPlan } = useWrite((api) => api("3d-blocking/plan").POST());
   const { trigger: connect, loading: connecting } = useWrite((api) => api("dhamma-video/worker").POST());
 
   function log(message: string) {
@@ -90,6 +95,32 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
     }
   }
 
+  async function buildBlockingPlan(script: string, characters: CharacterAsset[]): Promise<BlockingBeat[]> {
+    log("Building 3D blocking plan with Codex");
+    try {
+      const result = await blockingPlan({ body: { script, characters }, invalidate: false });
+      if (!result.data) throw Error(result.error?.error ?? "Could not build the 3D blocking plan.");
+      log(`Codex returned ${result.data.beats.length} shots`);
+      return result.data.beats;
+    } catch (error) {
+      log(error instanceof Error ? error.message : "Could not build the 3D blocking plan.");
+      throw error;
+    }
+  }
+
+  async function extractBlockingCharacters(script: string, characters: CharacterAsset[]): Promise<CharacterAsset[]> {
+    log("Extracting character identities with Codex");
+    try {
+      const result = await extractCharacters({ body: { script, characters }, invalidate: false });
+      if (!result.data) throw Error(result.error?.error ?? "Could not extract characters.");
+      log(`Codex returned ${result.data.characters.length} character identities`);
+      return result.data.characters;
+    } catch (error) {
+      log(error instanceof Error ? error.message : "Could not extract characters.");
+      throw error;
+    }
+  }
+
   async function connectWorker() {
     setConnectionError("");
     const result = await connect();
@@ -101,7 +132,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const canConnect = status === "sign-in" || status === "offline";
 
   return (
-    <PlanContext.Provider value={{ buildPlan, planning }}>
+    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, extractBlockingCharacters }}>
       <TabContext.Provider value={{
         allowed,
         open,
@@ -123,9 +154,9 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
             >
               <div className="flex items-center gap-2">
                 <Terminal size={17} />
-                <h2 className="mr-auto font-medium">Dhamma CLI</h2>
+                <h2 className="mr-auto font-medium">Codex CLI</h2>
                 <Button variant="ghost" size="sm" aria-label="Refresh worker status" disabled={fetching || loading} onClick={() => void refresh()}><RefreshCw size={15} /></Button>
-                <Button variant="ghost" size="sm" aria-label="Close Dhamma CLI panel" onClick={() => setOpen(false)}><X size={17} /></Button>
+                <Button variant="ghost" size="sm" aria-label="Close Codex CLI panel" onClick={() => setOpen(false)}><X size={17} /></Button>
               </div>
               <p className="mt-2 text-sm text-fg-2" role="status">
                 {error ? "Could not check connection" : status ? STATUS_LABEL[status] : "Checking connection…"}

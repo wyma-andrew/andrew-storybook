@@ -50,12 +50,13 @@ app/
     voice-overs/               Edit narration text overrides and shot ranges
     (movie-recap)/movie-recaps/ Recap CRUD, source/logo upload, episodes, default and episode render
     (dhamma-video)/dhamma-video/ Transcript-to-visual planning, Codex connection controls, image generation
+    3d-blocking/                Project CRUD, admin-gated Codex CLI character extraction and semantic shot planning
     (translate)/translate-projects/ Translate CRUD, multipart source upload, MP4 render
     (splitter)/splitter-projects/ Splitter CRUD, upload, check cuts, split into parts, part download
     (transcript)/transcript-projects/ Burmese video upload and speech-to-text
     labs/voice/                Authenticated proxy to the VoxCPM2 lab worker
     labs/prompt/               Admin-only: storyboard / asset-extraction preview, sandbox runs
-    (app)/                       Shared layout.tsx keeps Sidebar, mobile nav, and the Dhamma CLI panel
+    (app)/                       Shared layout.tsx keeps Sidebar, mobile nav, and the Codex CLI panel
                                mounted across client-side navigation
     (story)/
       stories/                 Story list; /stories/:id redirects to (workspace)/script|assets|storyboard|images
@@ -70,7 +71,7 @@ app/
     (transcript)/
       transcript/              Burmese transcript list, upload and viewer (URL: /transcript)
     account/                   Email display and password change
-    other/                     Grid of secondary tools (Transcript, Translate, Splitter, Video Cutter)
+    tools/                     Grid of secondary tools (Transcript, Translate, Splitter, Video Cutter); visual-continuity/ lists saved 3D blocking projects and /:id opens the editor
     admin/                     User manager: accounts and per-user feature access
     no-access/                 Shown when a feature is not enabled for the account
     labs/voice/                Burmese narration test bench: project list + per-project line editor
@@ -80,7 +81,7 @@ app/
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Dhamma Video, Tools (`/tools`: Transcript, Translate, Splitter, Voices, Video Cutter via `components/other-tools.ts`), Admin.
+  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Dhamma Video, Tools (`/tools`: Transcript, Translate, Splitter, Voices, Video Cutter, 3D Visual Continuity via `components/other-tools.ts`), Admin.
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)
@@ -99,7 +100,7 @@ lib/
   constants/                   Styles, motion styles, story formats, system presets, regions, aspect ratios
   prompt-copy.ts               Final copied-prompt composition
   storyboard-inputs.ts         Chapter -> storyboard-pass inputs (Generate route and Prompt Lab)
-  dhamma-codex.ts               Server-side connection to the Codex planning worker
+  dhamma-codex.ts               Server-side connection to the shared Codex planning worker (Dhamma and 3D blocking)
   dhamma-video-export.ts       Browser FFmpeg still-image timeline and original audio stream copy
   prompt-lab.ts                Prompt Lab types, models, row mappers
   story-transfer.ts            Story bundle build/parse/import (cross-account transfer)
@@ -117,6 +118,7 @@ workers/funasr/                FunASR Paraformer-zh speech worker (Chinese, char
 workers/whisper-mm/            Whisper large-v3 speech worker (Burmese; auto language for Movie Recap "Other")
 history/                       Feature decisions and rejected alternatives
 demo/                          Static visual references; not part of the app
+experiments/visual-continuity/  Three.js blocking PoC; location registry, character reference prompts, shot planner, camera geometry, Google Flow prompts and standalone Vite entry
 proxy.ts                       Session refresh and page-route auth redirects
 ```
 
@@ -661,6 +663,7 @@ auth.users
        -> movie_recap_episodes.project_id
        -> movie_recap_social_posts.project_id
   -> translate_projects.owner_id
+  -> blocking_projects.owner_id
 
 voice_over_segments.start_shot_id / end_shot_id -> shots.id
 ```
@@ -682,6 +685,7 @@ voice_over_segments.start_shot_id / end_shot_id -> shots.id
 | `movie_recap_range_renders` | Legacy: rows from the removed beat-range render; nothing reads it |
 | `movie_recap_social_posts` | Facebook Reels scheduled from the default render or an episode (`episode_id`): video id, caption, publish time, status |
 | `translate_projects` | Owned source upload, SRT, blur/subtitle settings, and rendered MP4 |
+| `blocking_projects` | Owned 3D blocking project, revisioned script/character IDs and descriptors, semantic shot beats and director recommendations, selected shot and per-shot production overrides/frame/camera/reference settings |
 
 All tables have RLS. Deleting a story cascades through its owned hierarchy;
 normal story deletion is soft deletion through `stories.deleted_at`, while the

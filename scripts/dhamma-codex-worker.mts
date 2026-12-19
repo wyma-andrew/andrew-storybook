@@ -8,6 +8,8 @@ import {
   DHAMMA_PLAN_SCHEMA, DHAMMA_TRANSCRIPT_LIMIT, dhammaPlanInstructions, type DhammaPlanInput, type DhammaWorkerStatus,
 } from "../lib/dhamma-video.ts";
 
+import { CHARACTER_SCHEMA, BLOCKING_SCRIPT_LIMIT, blockingBeatSchema, blockingPlanInstructions, characterExtractionInstructions, validCharacters } from "../lib/3d-blocking-planner.ts";
+
 const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
 if (!token) throw Error("Set DHAMMA_CODEX_WORKER_TOKEN before starting the worker.");
 
@@ -92,15 +94,15 @@ function validInput(input: DhammaPlanInput | null) {
     Array.isArray(input.startTimes) && input.startTimes.every((start) => Number.isFinite(start) && start >= 0 && start < input.durationS);
 }
 
-async function buildPlan(input: DhammaPlanInput, signal: AbortSignal) {
+async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal) {
   const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-"));
   try {
     const schema = join(cwd, "schema.json");
     const output = join(cwd, "plan.json");
-    await writeFile(schema, JSON.stringify(DHAMMA_PLAN_SCHEMA));
+    await writeFile(schema, JSON.stringify(schemaDefinition));
     await runCodex([
       ...codexJobArgs, "--disable", "image_generation", "--output-schema", schema, "--output-last-message", output, "-",
-    ], signal, cwd, `${dhammaPlanInstructions(input.maxScenes)}\n\nReturn the plan directly from this input.\n${JSON.stringify(input)}`);
+    ], signal, cwd, prompt);
     return JSON.parse(await readFile(output, "utf8"));
   } finally {
     await rm(cwd, { recursive: true, force: true });
@@ -159,7 +161,9 @@ createServer(async (request, response) => {
   }
 
   const imageJob = request.url === "/image";
-  if (request.method !== "POST" || (!imageJob && request.url !== "/plan")) {
+  const blockingJob = request.url === "/blocking-plan";
+  const characterJob = request.url === "/blocking-characters";
+  if (request.method !== "POST" || (!imageJob && !blockingJob && !characterJob && request.url !== "/plan")) {
     send(response, 404, { error: "Not found" });
     return;
   }
@@ -184,21 +188,30 @@ createServer(async (request, response) => {
     try { input = JSON.parse(Buffer.concat(chunks).toString()); } catch {}
     const valid = imageJob
       ? typeof input?.prompt === "string" && input.prompt.trim() && input.prompt.length <= 8_000
-      : validInput(input);
+      : blockingJob || characterJob
+        ? typeof input?.script === "string" && input.script.trim() && input.script.length <= BLOCKING_SCRIPT_LIMIT && validCharacters(input.characters) && (characterJob || input.characters.length > 0)
+        : validInput(input);
     if (!valid) {
-      send(response, 400, { error: imageJob ? "Invalid image prompt" : "Invalid visual plan input" });
+      send(response, 400, { error: imageJob ? "Invalid image prompt" : blockingJob || characterJob ? "Invalid blocking input" : "Invalid visual plan input" });
       return;
     }
     if (await loginStatus(controller.signal) !== "ready") {
       send(response, 503, { error: "Sign in to Codex with ChatGPT on the worker" });
       return;
     }
-    console.log(imageJob ? "Generating Dhamma image" : "Building Dhamma visual plan");
-    const result = imageJob ? await generateImage(input.prompt, controller.signal) : await buildPlan(input, controller.signal);
+    const jobName = imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
+    console.log(`Running ${jobName}`);
+    const result = imageJob
+      ? await generateImage(input.prompt, controller.signal)
+      : blockingJob
+        ? await buildStructuredPlan(blockingBeatSchema(input.characters), blockingPlanInstructions(input.script, input.characters), controller.signal)
+        : characterJob
+          ? await buildStructuredPlan(CHARACTER_SCHEMA, characterExtractionInstructions(input.script, input.characters), controller.signal)
+        : await buildStructuredPlan(DHAMMA_PLAN_SCHEMA, `${dhammaPlanInstructions(input.maxScenes)}\n\nReturn the plan directly from this input.\n${JSON.stringify(input)}`, controller.signal);
     send(response, 200, result);
-    console.log(imageJob ? "Dhamma image completed" : "Dhamma visual plan completed");
+    console.log(`${jobName} completed`);
   } catch {
-    console.error(imageJob ? "Dhamma image failed" : "Dhamma visual plan failed");
+    console.error(imageJob ? "Dhamma image failed" : blockingJob ? "3D blocking plan failed" : characterJob ? "Character extraction failed" : "Dhamma visual plan failed");
     if (!response.destroyed) send(response, 502, { error: imageJob ? "Codex image failed" : "Codex plan failed" });
   } finally {
     running = false;

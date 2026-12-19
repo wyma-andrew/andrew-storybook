@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "description": "Approaches the rock",
+    "character": { "position": [0, 0, -5], "rotationY": 0, "stride": 0.5 },
+    "defaultCamera": "front",
+    "cameras": {
+      "front": { "position": [-4.2, 2.7, 4.2], "target": [0.85, 1, -2], "fov": 48 },
+      "side": { "position": [-7, 2.5, -3.5], "target": [0, 1, -3.5], "fov": 48 },
+      "rear": { "position": [-1.2, 2.4, -10.2], "target": [0, 1, -2.5], "fov": 48 }
+    }
+  },
+  {
+    "id": 2,
+    "description": "Walks past the rock",
+    "character": { "position": [0, 0, 0], "rotationY": 0, "stride": -0.5 },
+    "defaultCamera": "side",
+    "cameras": {
+      "front": { "position": [-2.8, 2.4, 5.4], "target": [0.5, 1, 0], "fov": 48 },
+      "side": { "position": [-6.5, 2.4, -4], "target": [0.5, 1, 0.4], "fov": 44 },
+      "rear": { "position": [-1.2, 2.4, -5.5], "target": [0.5, 1, 1], "fov": 48 }
+    }
+  },
+  {
+    "id": 3,
+    "description": "Leaves the rock behind",
+    "character": { "position": [0, 0, 7.8], "rotationY": 0, "stride": 0.45 },
+    "defaultCamera": "rear",
+    "cameras": {
+      "front": { "position": [-2.8, 2.4, 13.3], "target": [0.2, 1, 6.8], "fov": 48 },
+      "side": { "position": [-7, 2.5, 7.5], "target": [0, 1, 7.5], "fov": 48 },
+      "rear": { "position": [-1.5, 2.4, 2.8], "target": [0.1, 1, 8.8], "fov": 48 }
+    }
+  }
+]

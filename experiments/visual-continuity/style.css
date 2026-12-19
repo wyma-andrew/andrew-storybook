@@ -1,0 +1,14 @@
+@import "tailwindcss" source(none);
+@source "./Preview.jsx";
+@source "./index.html";
+@layer components {
+  @import "@geckoui/geckoui/styles.css";
+}
+@theme {
+  --color-bg: #101512;
+  --color-panel: #191f1b;
+  --color-line: #343d34;
+  --color-fg: #e9ece5;
+  --color-fg-2: #a3ada0;
+  --color-accent: #d3b277;
+}

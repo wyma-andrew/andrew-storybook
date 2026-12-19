@@ -275,3 +275,7 @@ carries the line, rather than justifying a silent shot of its own.
 shots. The silent half is the one that renders invented speech — regenerate that
 scene, or delete the wordless shot and let the one carrying the line cover the
 beat.
+
+## 2026-12-19 — Share character reference injection with 3D blocking
+
+The blocking tool uses `withAssetContext` for style, a single-front-view reference preset, then identity and wardrobe locks. Share the character continuity sentence with the Story turnaround preset. The blocking reference remains a single white-background full-body view.

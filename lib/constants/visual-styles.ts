@@ -66,11 +66,19 @@ const COZY_ANIME_BASE =
 // age, earlobes, gesture, Sarnath grove, and morning light belong to the
 // character asset, the shot, the location, and the scene's [Lighting] line —
 // in the style they would restyle every character as the Buddha.
+const SACRED_HISTORICAL_DRAMA_PERSON =
+  "Ultra photorealistic live-action cinematic still, shot like a premium historical drama film. Every figure is a real human being with natural, realistic skin texture, never a statue, painting, wax figure, or 3D render. ";
+const SACRED_HISTORICAL_DRAMA_NEGATIVES =
+  "Avoid cartoon, anime, painterly or illustrated looks, CGI, plastic or waxy skin, exaggerated halos, fantasy costumes, distorted hands, and extra fingers. ";
+
+export const SACRED_HISTORICAL_CHARACTER_STYLE =
+  SACRED_HISTORICAL_DRAMA_PERSON + "Period-appropriate clothing and robes with realistic woven texture and natural folds. " + SACRED_HISTORICAL_DRAMA_NEGATIVES;
+
 const SACRED_HISTORICAL_DRAMA_BASE =
-  "Ultra photorealistic live-action cinematic still, shot like a premium historical drama film. Every figure is a real human being with natural, realistic skin texture, never a statue, painting, wax figure, or 3D render. " +
+  SACRED_HISTORICAL_DRAMA_PERSON +
   "Ancient South Asian Buddha-era setting, historically grounded, with period-appropriate clothing and robes showing realistic woven texture and natural folds, hand-crafted materials, and natural environments. Sacred, tranquil, reverent atmosphere. " +
   "Render light naturally: soft, believable illumination with gentle highlights and realistic shadows. " +
-  "Avoid cartoon, anime, painterly or illustrated looks, CGI, plastic or waxy skin, exaggerated halos, fantasy costumes, distorted hands, and extra fingers. ";
+  SACRED_HISTORICAL_DRAMA_NEGATIVES;
 
 export const VISUAL_STYLES: VisualStylePreset[] = [
   {

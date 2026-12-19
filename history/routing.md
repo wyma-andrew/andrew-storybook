@@ -421,3 +421,7 @@ a `useSearchParams` consumer, so it needs a Suspense boundary above it or a
 statically prerendered route fails the build — `/movie-recap/new` did exactly
 that. `MovieRecapWizard` wraps its editor in `Suspense`; any future nuqs user on a
 static route needs the same.
+
+## 2026-12-19 — 3D Visual Continuity in Tools
+
+The local Three.js experiment has a card under `/tools` and a page at `/tools/visual-continuity`. It uses the established Movie Recap feature gate for secondary tools and shares the standalone preview component.

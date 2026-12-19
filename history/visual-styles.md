@@ -225,3 +225,7 @@ without reference), and an unset style id.
 Mythic Fantasy Painting's Myanmar text is a duplicate of its English text — the
 style is already Southeast Asian in subject, so there was nothing to adapt yet.
 Editing it is a data change in that block alone.
+
+## 2026-12-19 — Sacred Historical Drama character-only context
+
+Expose the human realism and rendering constraints from Sacred Historical Drama for the blocking tool’s studio character reference. The reference has a fixed white backdrop and neutral front pose, so omit environment and story-scene gaze wording. Existing Story style text is preserved verbatim.
