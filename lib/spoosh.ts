@@ -25,7 +25,7 @@ export type ApiSchema = {
   "3d-blocking/characters": { POST: { data: { characters: CharacterAsset[] }; body: { script: string; characters: CharacterAsset[] } } };
   "3d-blocking/projects": {
     GET: { data: BlockingProjectSummary[] };
-    POST: { data: BlockingProject; body: { name: string } };
+    POST: { data: BlockingProject; body: { name: string; template?: "palace-dialogue" } };
   };
   "3d-blocking/projects/:id": {
     GET: { data: BlockingProject };

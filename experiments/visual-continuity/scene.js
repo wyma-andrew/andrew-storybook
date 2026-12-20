@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { location, landmark } from './location.js';
+import { palaceLighting, forestLighting } from './lighting.js';
+import { palaceKeyObjects } from './palace.js';
 
 const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
 
@@ -79,20 +81,78 @@ function person(scene) {
   };
 }
 
-export function createPreview(container) {
+function palaceActor(scene, actor) {
+  const root = new THREE.Group();
+  root.name = actor.name;
+  root.position.set(...actor.position);
+  root.rotation.y = actor.rotationY;
+  scene.add(root);
+  const cloth = material(actor.color);
+  const skin = material(0xc39a75);
+  const seated = actor.pose === 'seated';
+  const hip = seated ? 0.53 : 0.88;
+  const joint = (a, b, radius, surface) => {
+    const start = new THREE.Vector3(...a);
+    const end = new THREE.Vector3(...b);
+    const direction = end.clone().sub(start);
+    const segment = mesh(root, new THREE.CapsuleGeometry(radius, Math.max(0, direction.length() - 2 * radius), 4, 8), surface, start.clone().lerp(end, 0.5).toArray());
+    segment.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  };
+  mesh(root, new THREE.BoxGeometry(0.34, 0.16, 0.27), cloth, [0, hip, 0]);
+  mesh(root, new THREE.CylinderGeometry(0.21, 0.16, 0.45, 8), cloth, [0, hip + 0.29, 0]);
+  mesh(root, new THREE.CylinderGeometry(0.075, 0.08, 0.12, 8), skin, [0, hip + 0.56, 0]);
+  mesh(root, new THREE.SphereGeometry(0.115, 12, 8), skin, [0, hip + 0.73, 0], [0.86, 1.25, 1]);
+  mesh(root, new THREE.SphereGeometry(0.035, 8, 6), skin, [0, hip + 0.73, 0.115], [0.75, 0.85, 1]);
+  for (const side of [-1, 1]) {
+    const x = side * 0.11;
+    const knee = seated ? [x, 0.46, 0.42] : [x, 0.46, 0];
+    const ankle = [x, 0.08, seated ? 0.44 : 0];
+    joint([x, hip, 0], knee, 0.085, cloth);
+    joint(knee, ankle, 0.065, cloth);
+    mesh(root, new THREE.BoxGeometry(0.15, 0.10, 0.24), skin, [x, 0.05, ankle[2] + 0.06]);
+    const shoulder = [side * 0.22, hip + 0.46, 0];
+    const elbow = [side * 0.27, hip + 0.22, seated ? 0.06 : 0];
+    const hand = [side * 0.24, seated ? hip + 0.08 : hip - 0.03, seated ? 0.32 : 0.04];
+    joint(shoulder, elbow, 0.055, skin);
+    joint(elbow, hand, 0.047, skin);
+    mesh(root, new THREE.SphereGeometry(0.055, 8, 6), skin, hand);
+  }
+  return root;
+}
+
+/** @param {HTMLElement} container @param {typeof import("./palace.js").palaceScene | null} [palace] */
+export function createPreview(container, palace = null) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc6d3bc);
   scene.fog = new THREE.FogExp2(0xc6d3bc, 0.033);
-  const registry = forest(scene);
-  const character = person(scene);
-  registry.set("character", character.root);
-  scene.add(new THREE.HemisphereLight(0xfff4dc, 0x5a6d4c, 2.2));
-  const sun = new THREE.DirectionalLight(0xffe2b2, 2.5);
-  sun.position.set(-9, 15, -7);
+  const registry = palace ? new Map() : forest(scene);
+  const character = palace ? null : person(scene);
+  if (palace) {
+    scene.fog = null;
+    scene.background = new THREE.Color(0xd8b98b);
+    for (const [index, object] of palace.objects.entries()) {
+      const id = palaceKeyObjects.find((item) => item.placeholderNames.includes(object.name))?.id ?? `room-${index}`;
+      let group = registry.get(id);
+      if (!group) {
+        group = new THREE.Group();
+        scene.add(group);
+        registry.set(id, group);
+      }
+      mesh(group, new THREE.BoxGeometry(...object.dimensions), material(object.color), object.position).name = object.name;
+    }
+    for (const actor of palace.actors) registry.set(actor.name, palaceActor(scene, actor));
+  } else {
+    registry.set("character", character.root);
+  }
+  const lighting = palace ? palaceLighting : forestLighting;
+  scene.add(new THREE.HemisphereLight(lighting.ambientSkyColor, lighting.ambientGroundColor, lighting.ambientIntensity));
+  const sun = new THREE.DirectionalLight(lighting.keyColor, lighting.keyIntensity);
+  sun.position.set(...lighting.keyPosition);
+  sun.target.position.set(...lighting.keyTarget);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 0.5, far: 60 });
-  sun.shadow.normalBias = 0.03;
+  sun.shadow.mapSize.set(lighting.shadowMapSize, lighting.shadowMapSize);
+  Object.assign(sun.shadow.camera, lighting.shadowCamera);
+  sun.shadow.normalBias = lighting.shadowNormalBias;
   scene.add(sun);
 
   const camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.1, 100);
@@ -100,14 +160,27 @@ export function createPreview(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(1280, 720, false);
   renderer.domElement.className = 'block w-full h-auto';
-  renderer.domElement.setAttribute('aria-label', 'Forest shot preview');
+  renderer.domElement.setAttribute('aria-label', palace ? 'Palace dialogue wide shot preview' : 'Forest shot preview');
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = lighting.toneMapping;
+  renderer.toneMappingExposure = lighting.exposure;
   container.append(renderer.domElement);
 
   const target = new THREE.Vector3();
   const render = () => renderer.render(scene, camera);
+  function pngDataURL() {
+    render();
+    return renderer.domElement.toDataURL('image/png');
+  }
+  function applyCamera(view) {
+    camera.position.set(...view.position);
+    camera.fov = view.fov;
+    camera.updateProjectionMatrix();
+    target.set(...view.target);
+    camera.lookAt(target);
+    render();
+  }
   const maskWidth = 320;
   const maskHeight = 180;
   const maskTarget = new THREE.WebGLRenderTarget(maskWidth, maskHeight);
@@ -117,7 +190,7 @@ export function createPreview(container) {
     material: new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB((index + 1) / 255, 0, 0), fog: false, toneMapped: false })
   }));
 
-  function inspect(shot) {
+  function visibleBounds() {
     // A flat object-ID render uses the same camera, meshes and depth test as the reference.
     const originalMaterials = [];
     const background = scene.background;
@@ -151,6 +224,44 @@ export function createPreview(container) {
         bounds.set(value, box);
       }
     }
+    return bounds;
+  }
+
+  function inspectPalace() {
+    const bounds = visibleBounds();
+    const visible = (id) => {
+      const entry = maskEntries.find((item) => item.id === id);
+      const box = entry && bounds.get(entry.value);
+      if (!box) return null;
+      const x = (box.minX + box.maxX + 1) / 2 / maskWidth;
+      return {
+        screenPosition: x < 0.5 ? 'screen-left' : 'screen-right',
+        cropped: box.minX === 0 || box.maxX === maskWidth - 1 || box.minY === 0 || box.maxY === maskHeight - 1
+      };
+    };
+    const actors = palace.actors.flatMap((actor) => {
+      const framing = visible(actor.name);
+      if (!framing) return [];
+      const position = new THREE.Vector3(...actor.position);
+      const facing = new THREE.Vector3(Math.sin(actor.rotationY), 0, Math.cos(actor.rotationY));
+      const toCamera = camera.position.clone().sub(position).setY(0).normalize();
+      const facingDot = facing.dot(toCamera);
+      const view = facingDot > 0.85 ? 'front view' : facingDot > 0.25 ? 'front three-quarter view' : facingDot > -0.25 ? 'side profile' : facingDot > -0.85 ? 'rear three-quarter view' : 'rear view';
+      const distance = camera.position.distanceTo(position);
+      return [{ name: actor.name, pose: actor.pose, elevated: actor.position[1] > 0, view, distance, ...framing }];
+    });
+    const farthest = Math.max(0, ...actors.map((actor) => actor.distance));
+    return {
+      actors: actors.map((actor) => ({ ...actor, foreground: actor.distance < farthest * 0.65 })),
+      objects: palaceKeyObjects.flatMap((item) => {
+        const framing = visible(item.id);
+        return framing ? [{ id: item.id, ...framing }] : [];
+      })
+    };
+  }
+
+  function inspect(shot) {
+    const bounds = visibleBounds();
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const majorLandmarks = maskEntries.filter((entry) => landmark(entry.id)?.major).map(({ id, group, value }) => {
       const box = bounds.get(value);
@@ -194,14 +305,11 @@ export function createPreview(container) {
     apply(shot, preset) {
       const view = shot.cameras[preset];
       character.apply(shot.character);
-      camera.position.set(...view.position);
-      camera.fov = view.fov;
-      camera.updateProjectionMatrix();
-      target.set(...view.target);
-      camera.lookAt(target);
-      render();
+      applyCamera(view);
     },
+    applyCamera,
     inspect,
+    inspectPalace,
     thumbnail() {
       const canvas = document.createElement('canvas');
       canvas.width = 256;
@@ -209,11 +317,11 @@ export function createPreview(container) {
       canvas.getContext('2d').drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height);
       return canvas.toDataURL('image/webp', 0.8);
     },
+    pngDataURL,
     exportPNG(filename) {
-      render();
       const link = document.createElement('a');
       link.download = filename;
-      link.href = renderer.domElement.toDataURL('image/png');
+      link.href = pngDataURL();
       link.click();
     },
     dispose() {

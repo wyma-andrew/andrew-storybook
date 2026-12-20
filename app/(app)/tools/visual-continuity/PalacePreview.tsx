@@ -1,0 +1,176 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Button, Switch, Textarea } from "@geckoui/geckoui";
+import { Copy, Download } from "lucide-react";
+import { createPreview } from "@/experiments/visual-continuity/scene";
+import { palaceBlockingFilename, palaceCharacters, palaceReferenceAssets, palaceShotPrompt } from "@/experiments/visual-continuity/palace-references";
+import { palaceDialogueCoverage } from "@/experiments/visual-continuity/palace";
+import { useWrite } from "@/lib/spoosh";
+import type { BlockingProject, BlockingProjectState } from "@/lib/3d-blocking-project";
+
+export function PalacePreview({ project }: { project: BlockingProject }) {
+  const palace = project.state.palace!;
+  const [selected, setSelected] = useState(0);
+  const coverageReady = palace.coverage?.length === palaceDialogueCoverage.length &&
+    palace.coverage.every((item, index) => {
+      const expected = palaceDialogueCoverage[index];
+      return item.name === expected.name && item.camera.fov === expected.camera.fov &&
+        item.camera.position.join() === expected.camera.position.join() &&
+        item.camera.target.join() === expected.camera.target.join();
+    });
+  const shots = [palace.shot, ...(palace.coverage ?? [])];
+  const shot = shots[selected] ?? shots[0];
+  const viewport = useRef<HTMLDivElement>(null);
+  const preview = useRef<ReturnType<typeof createPreview> | null>(null);
+  const [frame, setFrame] = useState<{ shot: typeof shot; png: string; observation: ReturnType<ReturnType<typeof createPreview>["inspectPalace"]> } | null>(null);
+  const currentFrame = frame?.shot === shot ? frame : null;
+  const png = currentFrame?.png;
+  const [error, setError] = useState("");
+  const [section, setSection] = useState<"assets" | "shots">("shots");
+  const [expandedPrompt, setExpandedPrompt] = useState<string | null>(null);
+  const [copied, setCopied] = useState("");
+  const [referenceModes, setReferenceModes] = useState<Record<string, boolean>>({});
+  const [environmentAttached, setEnvironmentAttached] = useState<Record<number, boolean>>({});
+  const characters = project.state.characters;
+  const assets = palaceReferenceAssets(characters);
+  const materialAttached = environmentAttached[selected] ?? (selected === 0 || project.state.environmentMaterialApproved === true);
+  const reference = characters.length === 2 && currentFrame
+    ? palaceShotPrompt(selected, characters, currentFrame.observation, shot.camera, referenceModes, materialAttached, project.state.palaceKeyObjectApprovals)
+    : null;
+  const { trigger, loading: saving } = useWrite((api) => api("3d-blocking/projects/:id").PATCH());
+
+  useEffect(() => {
+    if (!viewport.current) return;
+    const instance = createPreview(viewport.current, palace);
+    preview.current = instance;
+    return () => {
+      preview.current = null;
+      instance.dispose();
+    };
+  }, [palace]);
+
+  useEffect(() => {
+    const instance = preview.current;
+    if (!instance) return;
+    instance.applyCamera(shot.camera);
+    const observation = instance.inspectPalace();
+    setFrame({ shot, observation, png: instance.pngDataURL() });
+  }, [palace, shot]);
+
+  async function saveProject(state: BlockingProjectState) {
+    setError("");
+    const result = await trigger({
+      params: { id: project.id },
+      body: {
+        revision: project.revision,
+        state,
+      },
+      invalidate: ["3d-blocking/projects", `3d-blocking/projects/${project.id}`],
+    });
+    if (!result.data) setError(result.error?.error ?? "Could not save project.");
+  }
+
+  async function copy(text: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+    } catch {
+      setError("Clipboard unavailable. Select and copy the prompt manually.");
+    }
+  }
+
+  const filename = palaceBlockingFilename(selected);
+
+  return <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+    <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-xl font-semibold sm:text-2xl">{project.name}</h1>
+      <span className="text-xs text-fg-2">{saving ? "Saving…" : "Saved"}</span>
+    </header>
+    {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
+    <nav aria-label="Project workflow" className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel p-1">
+      <Button variant={section === "assets" ? "outlined" : "ghost"} onClick={() => setSection("assets")}>Assets ({assets.length})</Button>
+      <Button variant={section === "shots" ? "outlined" : "ghost"} onClick={() => setSection("shots")}>Shot plan ({shots.length})</Button>
+    </nav>
+    {section === "assets" && <section className="space-y-3">
+      <h2 className="text-lg font-semibold">Reference assets</h2>
+      <p className="text-sm text-fg-2">Generate and save your reference images manually in Google Flow.</p>
+      {!characters.length && <Button disabled={saving} onClick={() => void saveProject({ ...project.state, characters: palaceCharacters })}>Prepare Character Assets</Button>}
+      {assets.map((asset) => <article key={asset.id} className="rounded-lg border border-line bg-panel p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs text-fg-2">{asset.kind}</p>
+            <h3 className="font-medium">{asset.name}</h3>
+            <p className="mt-1 break-all font-mono text-xs text-fg-2">{asset.filename}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => copy(asset.filename, asset.id + "-filename")}>{copied === asset.id + "-filename" ? "Copied" : "Copy Filename"}</Button>
+            <Button size="sm" variant="outlined" aria-expanded={expandedPrompt === asset.id} onClick={() => setExpandedPrompt(expandedPrompt === asset.id ? null : asset.id)}>{expandedPrompt === asset.id ? "Hide Prompt" : "View Prompt"}</Button>
+            <Button size="sm" onClick={() => copy(asset.prompt, asset.id)}><Copy size={14} /> {copied === asset.id ? "Copied" : "Copy Prompt"}</Button>
+          </div>
+        </div>
+        {asset.id === "location" && <label className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
+          <span>Approved {asset.filename}</span>
+          <Switch checked={project.state.environmentMaterialApproved ?? false} disabled={saving} onChange={(checked) => void saveProject({ ...project.state, environmentMaterialApproved: checked })} />
+        </label>}
+        {asset.kind === "Key Object" && <label className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
+          <span>Approved {asset.filename}</span>
+          <Switch checked={project.state.palaceKeyObjectApprovals?.[asset.id] ?? false} disabled={saving}
+            onChange={(checked) => void saveProject({ ...project.state, palaceKeyObjectApprovals: { ...project.state.palaceKeyObjectApprovals, [asset.id]: checked } })} />
+        </label>}
+        {expandedPrompt === asset.id && <Textarea className="mt-3" aria-label={asset.name + " reference prompt"} readOnly rows={9} value={asset.prompt} />}
+      </article>)}
+      <Button variant="outlined" onClick={() => setSection("shots")}>View Shot Plan</Button>
+    </section>}
+    <div hidden={section !== "shots"}>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-lg font-semibold">Shot plan · {shots.length} {shots.length === 1 ? "shot" : "shots"}</h2>
+      {!coverageReady && <Button variant="outlined" disabled={saving} onClick={() => void saveProject({ ...project.state, palace: { ...palace, coverage: palaceDialogueCoverage } })}>{palace.coverage ? "Update Dialogue Coverage" : "Add Dialogue Coverage"}</Button>}
+    </div>
+    {shots.length > 1 && <nav aria-label="Shot selection" className="mb-3 flex flex-wrap gap-2">
+      {shots.map((item, index) => <Button key={item.name} variant={selected === index ? "filled" : "outlined"} size="sm"
+        aria-pressed={selected === index} onClick={() => { if (selected !== index) { setFrame(null); setSelected(index); setCopied(""); } }}>Shot {String(index + 1).padStart(2, "0")} · {item.name}</Button>)}
+    </nav>}
+    <section className="overflow-hidden rounded-lg border border-line bg-panel">
+      <div ref={viewport} className="aspect-video w-full overflow-hidden" />
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <p className="text-sm text-fg-2">Shot {selected + 1} / {shots.length} · {shot.name}</p>
+        {png && <a className="GeckoUIButton" data-variant="filled" data-color="primary" data-size="md"
+          href={png} download={filename}><Download size={16} /> Export Reference PNG</a>}
+      </div>
+    </section>
+    <section className="mt-4 rounded-lg border border-line bg-panel p-4">
+      <h2 className="font-semibold">{palace.location}</h2>
+      <p className="mt-2 text-sm text-fg-2">{palace.actors.map((actor) => `${actor.name} · ${actor.pose}`).join(" / ")}</p>
+    </section>
+    {reference ? <section className="mt-4 min-w-0 rounded-lg border border-line bg-panel p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="font-semibold">Google Flow prompt</h2><p className="text-xs text-fg-2">Shot {String(selected + 1).padStart(2, "0")}</p></div>
+        <Button onClick={() => copy(reference.prompt, "shot")}><Copy size={16} /> {copied === "shot" ? "Copied" : "Copy Prompt"}</Button>
+      </div>
+      {characters.map((character) => <label key={character.id} className="mb-3 flex items-center justify-between gap-3 text-sm">
+        <span>{character.name} character reference</span>
+        <Switch checked={referenceModes[character.id] !== false} onChange={(checked) => { setReferenceModes((previous) => ({ ...previous, [character.id]: checked })); setCopied(""); }} />
+      </label>)}
+      <label className="mb-3 flex items-center justify-between gap-3 text-sm">
+        <span>Palace Environment Material Reference</span>
+        <Switch checked={materialAttached} onChange={(checked) => { setEnvironmentAttached((previous) => ({ ...previous, [selected]: checked })); setCopied(""); }} />
+      </label>
+      <div className="mb-3 rounded-lg border border-line p-3">
+        <p className="mb-1 text-xs font-semibold">Attachment order in Google Flow</p>
+        <p className="mb-2 text-xs text-fg-2">Generate the selected images manually, then attach them in this order.</p>
+        {materialAttached && !project.state.environmentMaterialApproved && <p className="mb-2 text-xs text-fg-2">Palace material image is planned for attachment and awaiting manual approval.</p>}
+        <ol className="space-y-1 text-xs text-fg-2">
+          {reference.attachments.map((attachment) => <li key={attachment.role}>{attachment.number}. {attachment.label} · <span className="break-all font-mono">{attachment.filename}</span></li>)}
+        </ol>
+      </div>
+      <Textarea aria-label="Generated Google Flow prompt" readOnly rows={14} value={reference.prompt} />
+    </section> : <section className="mt-4 rounded-lg border border-line bg-panel p-4">
+      {characters.length === 2 ? <p className="text-sm text-fg-2">Updating shot prompt…</p> : <>
+        <p className="mb-2 text-sm text-fg-2">Prepare the King and Minister assets to create the dialogue reference prompt.</p>
+        <Button variant="outlined" onClick={() => setSection("assets")}>View Assets</Button>
+      </>}
+    </section>}
+    </div>
+  </main>;
+}

@@ -29,6 +29,10 @@ export function blockingReferenceFilename(shot, preset = shot.defaultCamera) {
 export const LEGACY_LOCATION_REFERENCE_FILENAME = 'Location-Forest.png';
 export const LEGACY_APPEARANCE_REFERENCE_FILENAME = 'Environment-Forest.png';
 
+export function keyObjectReferenceFilename(locationName, objectName) {
+  return `Key-Object-${safeName(locationName)}-${safeName(objectName)}.png`;
+}
+
 export function environmentMaterialReferenceFilename(locationName) {
   return `Environment-Materials-${safeName(locationName)}.png`;
 }
