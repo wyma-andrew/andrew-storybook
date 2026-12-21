@@ -17,7 +17,7 @@ export function BlockingProjects() {
 
   async function createProject(palace = false) {
     setCreateError("");
-    const result = await trigger({ body: palace ? { name: "Palace Dialogue PoC", template: "palace-dialogue" } : { name: name.trim() || "Forest blocking" } });
+    const result = await trigger({ body: palace ? { name: name.trim() || "Palace Dialogue PoC", template: "palace-dialogue" } : { name: name.trim() || "Forest blocking" } });
     if (result.data) router.push(`/tools/visual-continuity/${result.data.id}`);
     else setCreateError(result.error?.error ?? "Could not create project.");
   }
@@ -28,7 +28,7 @@ export function BlockingProjects() {
       <div className="min-w-40 flex-1"><Input value={name} maxLength={120} placeholder="Project name" onChange={(event) => setName(event.target.value)} /></div>
       <Button variant="primary" disabled={creating} onClick={() => void createProject()}><Plus size={16} /> New project</Button>
     </div>
-    <Button className="mt-3" variant="outlined" disabled={creating} onClick={() => void createProject(true)}><Plus size={16} /> Palace Dialogue PoC</Button>
+    <Button className="mt-3" variant="secondary" disabled={creating} onClick={() => void createProject(true)}><Plus size={16} /> Palace Dialogue PoC</Button>
     {createError && <p className="mt-2 text-sm text-danger" role="alert">{createError}</p>}
     <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {data?.map((project) => <Link key={project.id} href={`/tools/visual-continuity/${project.id}`} className="flex items-center gap-3 rounded-xl border border-line bg-panel-2 p-4 text-fg hover:border-accent">

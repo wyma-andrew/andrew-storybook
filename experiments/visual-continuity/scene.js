@@ -132,6 +132,7 @@ export function createPreview(container, palace = null, locationSpec = null) {
   scene.fog = new THREE.FogExp2(0xc6d3bc, 0.033);
   const registry = palace ? new Map() : forest(scene);
   const character = palace ? null : person(scene);
+  let palaceActors = palace?.actors ?? [];
   if (palace) {
     scene.fog = null;
     scene.background = new THREE.Color(locationSpec?.backgroundColor ?? 0xd8b98b);
@@ -156,7 +157,7 @@ export function createPreview(container, palace = null, locationSpec = null) {
       }
       else mesh(group, new THREE.BoxGeometry(...object.dimensions), material(object.color), object.position).name = object.name;
     }
-    for (const actor of palace.actors) registry.set(actor.name, palaceActor(scene, actor));
+    for (const actor of palaceActors) registry.set(actor.name, palaceActor(scene, actor));
   } else {
     registry.set("character", character.root);
   }
@@ -255,7 +256,7 @@ export function createPreview(container, palace = null, locationSpec = null) {
         cropped: box.minX === 0 || box.maxX === maskWidth - 1 || box.minY === 0 || box.maxY === maskHeight - 1
       };
     };
-    const actors = palace.actors.flatMap((actor) => {
+    const actors = palaceActors.flatMap((actor) => {
       const framing = visible(actor.name);
       if (!framing) return [];
       const position = new THREE.Vector3(...actor.position);
@@ -324,6 +325,16 @@ export function createPreview(container, palace = null, locationSpec = null) {
       applyCamera(view);
     },
     applyCamera,
+    applyPalaceActors(actors) {
+      for (const actor of actors) {
+        const existing = palaceActors.find((item) => item.name === actor.name);
+        const group = registry.get(actor.name);
+        if (!existing || !group || existing.pose !== actor.pose) throw Error('Unsupported Palace actor update.');
+        group.position.set(...actor.position);
+        group.rotation.y = actor.rotationY;
+      }
+      palaceActors = actors;
+    },
     inspect,
     inspectPalace,
     thumbnail() {

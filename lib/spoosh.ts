@@ -32,7 +32,7 @@ export type ApiSchema = {
     PATCH: { data: BlockingProject; body: { revision: number; state: BlockingProjectState } };
   };
   "3d-blocking/plan": {
-    POST: { data: { beats: BlockingBeat[] }; body: { script: string; characters: CharacterAsset[] } };
+    POST: { data: { beats: BlockingBeat[]; palaceProject?: BlockingProject }; body: { script: string; characters: CharacterAsset[] } | { palaceProjectId: string; revision: number } };
   };
   "dhamma-video/plan": {
     POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };

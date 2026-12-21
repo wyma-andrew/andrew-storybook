@@ -6,6 +6,9 @@ import { Copy, Download } from "lucide-react";
 import { createPreview } from "@/experiments/visual-continuity/scene";
 import { palaceBlockingFilename, palaceCharacters, palaceReferenceAssets, palaceShotPrompt } from "@/experiments/visual-continuity/palace-references";
 import { createPalaceLocation } from "@/experiments/visual-continuity/palace-environment";
+import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
+import { resolvePalaceDirectorShots } from "@/experiments/visual-continuity/palace-director";
+import { requiredFrames } from "@/experiments/visual-continuity/director";
 import { palaceDialogueCoverage } from "@/experiments/visual-continuity/palace";
 import { useWrite } from "@/lib/spoosh";
 import type { BlockingProject, BlockingProjectState } from "@/lib/3d-blocking-project";
@@ -15,10 +18,17 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
   const project = savedProject.revision > loadedProject.revision ? savedProject : loadedProject;
   const palace = project.state.palace!;
   const [selected, setSelected] = useState(0);
+  const [directorMode, setDirectorMode] = useState(Boolean(project.state.palaceDirectorPlan));
+  const [keyframe, setKeyframe] = useState<"start" | "end" | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const { buildPalacePlan } = useDhammaPlan();
   const locationSpec = useMemo(() => project.state.locationSpec ?? createPalaceLocation(
     project.state.environmentMaterialApproved, project.state.palaceKeyObjectApprovals
   ), [project.state.locationSpec, project.state.environmentMaterialApproved, project.state.palaceKeyObjectApprovals]);
-  const enhanced = project.state.palaceEnvironment === "enhanced";
+  const directorShots = useMemo(() => project.state.palaceDirectorPlan
+    ? resolvePalaceDirectorShots(project.state.palaceDirectorPlan, locationSpec) : [], [project.state.palaceDirectorPlan, locationSpec]);
+  const directorActive = directorMode && directorShots.length > 0;
+  const enhanced = directorActive || project.state.palaceEnvironment === "enhanced";
   const renderLocation = enhanced ? locationSpec : null;
   const materialApproved = locationSpec.assets.materialReference.approved;
   const keyObjectApprovals = Object.fromEntries(locationSpec.assets.keyObjects.map((asset) => [asset.id, asset.approved]));
@@ -29,12 +39,19 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
         item.camera.position.join() === expected.camera.position.join() &&
         item.camera.target.join() === expected.camera.target.join();
     });
-  const shots = [palace.shot, ...(palace.coverage ?? [])];
-  const shot = shots[selected] ?? shots[0];
+  const legacyShots = [palace.shot, ...(palace.coverage ?? [])];
+  const directorShot = directorActive ? directorShots[selected] : null;
+  const shots = directorActive ? directorShots : legacyShots;
+  const shot = directorActive ? directorShot : legacyShots[selected] ?? legacyShots[0];
+  const phases = directorShot ? requiredFrames(directorShot.frameStrategy) : [];
+  const phase = keyframe && phases.includes(keyframe) ? keyframe : phases[0] ?? "start";
+  const activeView = directorShot ? directorShot[phase] : { camera: legacyShots[selected]?.camera ?? palace.shot.camera, actors: palace.actors };
+  const viewCamera = activeView.camera;
+  const viewActors = activeView.actors;
   const viewport = useRef<HTMLDivElement>(null);
   const preview = useRef<ReturnType<typeof createPreview> | null>(null);
-  const [frame, setFrame] = useState<{ shot: typeof shot; location: typeof renderLocation; png: string; observation: ReturnType<ReturnType<typeof createPreview>["inspectPalace"]> } | null>(null);
-  const currentFrame = frame?.shot === shot && frame.location === renderLocation ? frame : null;
+  const [frame, setFrame] = useState<{ shot: typeof shot; phase: string; location: typeof renderLocation; png: string; observation: ReturnType<ReturnType<typeof createPreview>["inspectPalace"]> } | null>(null);
+  const currentFrame = frame && frame.shot === shot && frame.phase === phase && frame.location === renderLocation ? frame : null;
   const png = currentFrame?.png;
   const [error, setError] = useState("");
   const [section, setSection] = useState<"assets" | "shots">("shots");
@@ -45,8 +62,9 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
   const characters = project.state.characters;
   const assets = palaceReferenceAssets(characters, locationSpec);
   const materialAttached = environmentAttached[selected] ?? (selected === 0 || materialApproved);
+  const filename = directorShot ? `Palace-Director-Shot-${String(selected + 1).padStart(2, "0")}-${phase}-Blocking.png` : palaceBlockingFilename(selected, enhanced);
   const reference = characters.length === 2 && currentFrame
-    ? palaceShotPrompt(selected, characters, currentFrame.observation, shot.camera, referenceModes, materialAttached, keyObjectApprovals, enhanced, locationSpec)
+    ? palaceShotPrompt(selected, characters, currentFrame.observation, viewCamera, referenceModes, materialAttached, keyObjectApprovals, enhanced, locationSpec, filename)
     : null;
   const { trigger, loading: saving } = useWrite((api) => api("3d-blocking/projects/:id").PATCH());
 
@@ -63,10 +81,11 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
   useEffect(() => {
     const instance = preview.current;
     if (!instance) return;
-    instance.applyCamera(shot.camera);
+    instance.applyPalaceActors(viewActors);
+    instance.applyCamera(viewCamera);
     const observation = instance.inspectPalace();
-    setFrame({ shot, location: renderLocation, observation, png: instance.pngDataURL() });
-  }, [palace, shot, renderLocation]);
+    setFrame({ shot, phase, location: renderLocation, observation, png: instance.pngDataURL() });
+  }, [palace, shot, phase, renderLocation, viewCamera, viewActors]);
 
   async function saveProject(state: BlockingProjectState) {
     setError("");
@@ -92,12 +111,28 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
     }
   }
 
-  const filename = palaceBlockingFilename(selected, enhanced);
+  async function planDialogue() {
+    setError("");
+    setPlanning(true);
+    try {
+      const updated = await buildPalacePlan(project.id, project.revision);
+      setSavedProject(updated);
+      setDirectorMode(true);
+      setSelected(0);
+      setKeyframe(null);
+      setFrame(null);
+      setCopied("");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not plan Palace dialogue.");
+    } finally {
+      setPlanning(false);
+    }
+  }
 
   return <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
     <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-xl font-semibold sm:text-2xl">{project.name}</h1>
-      <span className="text-xs text-fg-2">{saving ? "Saving…" : "Saved"}</span>
+      <span className="text-xs text-fg-2">{planning ? "Planning…" : saving ? "Saving…" : "Saved"}</span>
     </header>
     {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
     <nav aria-label="Project workflow" className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel p-1">
@@ -107,7 +142,7 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
     {section === "assets" && <section className="space-y-3">
       <h2 className="text-lg font-semibold">Reference assets</h2>
       <p className="text-sm text-fg-2">Generate and save your reference images manually in Google Flow.</p>
-      {!characters.length && <Button disabled={saving} onClick={() => void saveProject({ ...project.state, characters: palaceCharacters })}>Prepare Character Assets</Button>}
+      {!characters.length && <Button disabled={saving || planning} onClick={() => void saveProject({ ...project.state, characters: palaceCharacters })}>Prepare Character Assets</Button>}
       {assets.map((asset) => <article key={asset.id} className="rounded-lg border border-line bg-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -123,11 +158,11 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
         </div>
         {asset.id === "location" && <label className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
           <span>Approved {asset.filename}</span>
-          <Switch checked={materialApproved} disabled={saving} onChange={(checked) => void saveProject({ ...project.state, locationSpec: { ...locationSpec, assets: { ...locationSpec.assets, materialReference: { ...locationSpec.assets.materialReference, approved: checked } } } })} />
+          <Switch checked={materialApproved} disabled={saving || planning} onChange={(checked) => void saveProject({ ...project.state, locationSpec: { ...locationSpec, assets: { ...locationSpec.assets, materialReference: { ...locationSpec.assets.materialReference, approved: checked } } } })} />
         </label>}
         {asset.kind === "Key Object" && <label className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
           <span>Approved {asset.filename}</span>
-          <Switch checked={keyObjectApprovals[asset.id] ?? false} disabled={saving}
+          <Switch checked={keyObjectApprovals[asset.id] ?? false} disabled={saving || planning}
             onChange={(checked) => void saveProject({ ...project.state, locationSpec: { ...locationSpec, assets: { ...locationSpec.assets, keyObjects: locationSpec.assets.keyObjects.map((item) => item.id === asset.id ? { ...item, approved: checked } : item) } } })} />
         </label>}
         {expandedPrompt === asset.id && <Textarea className="mt-3" aria-label={asset.name + " reference prompt"} readOnly rows={9} value={asset.prompt} />}
@@ -137,17 +172,33 @@ export function PalacePreview({ project: loadedProject }: { project: BlockingPro
     <div hidden={section !== "shots"}>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-lg font-semibold">Shot plan · {shots.length} {shots.length === 1 ? "shot" : "shots"}</h2>
-      {!coverageReady && <Button variant="outlined" disabled={saving} onClick={() => void saveProject({ ...project.state, palace: { ...palace, coverage: palaceDialogueCoverage } })}>{palace.coverage ? "Update Dialogue Coverage" : "Add Dialogue Coverage"}</Button>}
+      {!directorActive && !coverageReady && <Button variant="outlined" disabled={saving || planning} onClick={() => void saveProject({ ...project.state, palace: { ...palace, coverage: palaceDialogueCoverage } })}>{palace.coverage ? "Update Dialogue Coverage" : "Add Dialogue Coverage"}</Button>}
+    </div>
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <Button size="sm" disabled={saving || planning || characters.length !== 2 || !project.state.locationSpec}
+        onClick={() => void planDialogue()}>{planning ? "Planning Palace dialogue…" : directorShots.length ? "Regenerate AI Director Plan" : "Generate AI Director Plan"}</Button>
+      {directorShots.length > 0 && <>
+        <Button size="sm" variant={!directorActive ? "filled" : "outlined"} onClick={() => { setDirectorMode(false); setSelected(0); setKeyframe(null); }}>Original coverage</Button>
+        <Button size="sm" variant={directorActive ? "filled" : "outlined"} onClick={() => { setDirectorMode(true); setSelected(0); setKeyframe(null); }}>AI Director coverage</Button>
+      </>}
     </div>
     {shots.length > 1 && <nav aria-label="Shot selection" className="mb-3 flex flex-wrap gap-2">
       {shots.map((item, index) => <Button key={item.name} variant={selected === index ? "filled" : "outlined"} size="sm"
-        aria-pressed={selected === index} onClick={() => { if (selected !== index) { setFrame(null); setSelected(index); setCopied(""); } }}>Shot {String(index + 1).padStart(2, "0")} · {item.name}</Button>)}
+        aria-pressed={selected === index} onClick={() => { if (selected !== index) { setFrame(null); setSelected(index); setKeyframe(null); setCopied(""); } }}>Shot {String(index + 1).padStart(2, "0")} · {item.name}</Button>)}
     </nav>}
-    <nav aria-label="Environment version" className="mb-3 flex flex-wrap items-center gap-2">
+    {!directorActive && <nav aria-label="Environment version" className="mb-3 flex flex-wrap items-center gap-2">
       <span className="text-sm text-fg-2">Environment</span>
-      <Button size="sm" variant={!enhanced ? "filled" : "outlined"} aria-pressed={!enhanced} disabled={saving} onClick={() => { if (enhanced) { setCopied(""); void saveProject({ ...project.state, palaceEnvironment: "original" }); } }}>Original</Button>
-      <Button size="sm" variant={enhanced ? "filled" : "outlined"} aria-pressed={enhanced} disabled={saving} onClick={() => { if (!enhanced) { setCopied(""); void saveProject({ ...project.state, palaceEnvironment: "enhanced" }); } }}>Enhanced</Button>
-    </nav>
+      <Button size="sm" variant={!enhanced ? "filled" : "outlined"} aria-pressed={!enhanced} disabled={saving || planning} onClick={() => { if (enhanced) { setCopied(""); void saveProject({ ...project.state, palaceEnvironment: "original" }); } }}>Original</Button>
+      <Button size="sm" variant={enhanced ? "filled" : "outlined"} aria-pressed={enhanced} disabled={saving || planning} onClick={() => { if (!enhanced) { setCopied(""); void saveProject({ ...project.state, palaceEnvironment: "enhanced" }); } }}>Enhanced</Button>
+    </nav>}
+    {directorShot && <section className="mb-3 rounded-lg border border-line bg-panel p-3 text-sm">
+      <p className="font-medium">{directorShot.shotSize} · {directorShot.frameStrategy} · {directorShot.visualType}</p>
+      <p className="mt-1 text-fg-2">{directorShot.action}</p>
+      <p className="mt-1 text-fg-2">{directorShot.directorReason}</p>
+      <div className="mt-2 flex gap-2">
+        {phases.map((item) => <Button key={item} size="sm" variant={phase === item ? "filled" : "outlined"} onClick={() => setKeyframe(item as "start" | "end")}>{item === "start" ? "Start frame" : "End frame"}</Button>)}
+      </div>
+    </section>}
     <section className="overflow-hidden rounded-lg border border-line bg-panel">
       <div ref={viewport} className="aspect-video w-full overflow-hidden" />
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">

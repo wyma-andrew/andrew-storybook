@@ -8,6 +8,7 @@ import {
   DHAMMA_PLAN_SCHEMA, DHAMMA_TRANSCRIPT_LIMIT, dhammaPlanInstructions, type DhammaPlanInput, type DhammaWorkerStatus,
 } from "../lib/dhamma-video.ts";
 
+import { palaceDirectorSchema, palaceDirectorInstructions } from "../experiments/visual-continuity/palace-director.js";
 import { CHARACTER_SCHEMA, BLOCKING_SCRIPT_LIMIT, blockingBeatSchema, blockingPlanInstructions, characterExtractionInstructions, validCharacters } from "../lib/3d-blocking-planner.ts";
 
 const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
@@ -199,12 +200,20 @@ createServer(async (request, response) => {
       send(response, 503, { error: "Sign in to Codex with ChatGPT on the worker" });
       return;
     }
-    const jobName = imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
+    const palaceJob = blockingJob && input.palace !== undefined;
+    if (palaceJob && (input.palace?.context?.id !== "palace-hall" || input.palace.context.version !== 1 ||
+      !Array.isArray(input.palace.previousShots) || input.palace.previousShots.length > 3)) {
+      send(response, 400, { error: "Invalid approved Palace context" });
+      return;
+    }
+    const jobName = palaceJob ? "Palace director plan" : imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
     console.log(`Running ${jobName}`);
     const result = imageJob
       ? await generateImage(input.prompt, controller.signal)
       : blockingJob
-        ? await buildStructuredPlan(blockingBeatSchema(input.characters), blockingPlanInstructions(input.script, input.characters), controller.signal)
+        ? palaceJob
+          ? await buildStructuredPlan(palaceDirectorSchema, palaceDirectorInstructions(input.script, input.palace.context, input.palace.previousShots), controller.signal)
+          : await buildStructuredPlan(blockingBeatSchema(input.characters), blockingPlanInstructions(input.script, input.characters), controller.signal)
         : characterJob
           ? await buildStructuredPlan(CHARACTER_SCHEMA, characterExtractionInstructions(input.script, input.characters), controller.signal)
         : await buildStructuredPlan(DHAMMA_PLAN_SCHEMA, `${dhammaPlanInstructions(input.maxScenes)}\n\nReturn the plan directly from this input.\n${JSON.stringify(input)}`, controller.signal);

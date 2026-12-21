@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { isAdminUser } from "@/lib/api/auth-guard";
+import type { PalaceDirectorBeat } from "@/lib/3d-blocking-project";
+import type { palaceDirectorContext } from "@/experiments/visual-continuity/palace-director";
 import type { CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { DhammaPlanInput, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
@@ -83,10 +85,10 @@ export function generateImageWithCodex(config: WorkerConfig, prompt: string, sig
   });
 }
 
-async function requestBlockingJob(config: WorkerConfig, path: "blocking-plan" | "blocking-characters", script: string, characters: CharacterAsset[], signal: AbortSignal): Promise<unknown> {
+async function requestBlockingJob(config: WorkerConfig, path: "blocking-plan" | "blocking-characters", script: string, characters: CharacterAsset[], signal: AbortSignal, palace?: { context: ReturnType<typeof palaceDirectorContext>; previousShots: PalaceDirectorBeat[] }): Promise<unknown> {
   const response = await requestWorker(config, path, {
     method: "POST",
-    body: JSON.stringify({ script, characters }),
+    body: JSON.stringify({ script, characters, ...(palace ? { palace } : {}) }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
   });
   if (response.status === 409) throw Error("Codex worker is already running a job.");
@@ -102,4 +104,8 @@ export function planBlockingWithCodex(config: WorkerConfig, script: string, char
 
 export function extractBlockingCharactersWithCodex(config: WorkerConfig, script: string, previous: CharacterAsset[], signal: AbortSignal) {
   return requestBlockingJob(config, "blocking-characters", script, previous, signal);
+}
+
+export function planPalaceWithCodex(config: WorkerConfig, script: string, characters: CharacterAsset[], context: ReturnType<typeof palaceDirectorContext>, previousShots: PalaceDirectorBeat[], signal: AbortSignal) {
+  return requestBlockingJob(config, "blocking-plan", script, characters, signal, { context, previousShots });
 }

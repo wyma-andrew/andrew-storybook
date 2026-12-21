@@ -62,14 +62,14 @@ function characterPlacement(actor) {
   return `the ${color} ${actor.pose} placeholder ${place}, ${actor.screenPosition}${actor.foreground ? ' foreground' : ''}, ${actor.view}${actor.cropped ? ', cropped as shown' : ''}`;
 }
 
-/** @param {number} index @param {any[]} characters @param {any} observation @param {any} camera @param {Record<string, boolean>} [referenceModes] @param {boolean} [environmentReferenceAttached] @param {Record<string, boolean>} [keyObjectApprovals] @param {boolean} [enhanced] @param {ReturnType<typeof import("./palace-environment.js").createPalaceLocation> | null} [locationSpec] */
-export function palaceShotPrompt(index, characters, observation, camera, referenceModes = {}, environmentReferenceAttached = true, keyObjectApprovals = {}, enhanced = false, locationSpec = null) {
+/** @param {number} index @param {any[]} characters @param {any} observation @param {any} camera @param {Record<string, boolean>} [referenceModes] @param {boolean} [environmentReferenceAttached] @param {Record<string, boolean>} [keyObjectApprovals] @param {boolean} [enhanced] @param {ReturnType<typeof import("./palace-environment.js").createPalaceLocation> | null} [locationSpec] @param {string} [blockingFilename] */
+export function palaceShotPrompt(index, characters, observation, camera, referenceModes = {}, environmentReferenceAttached = true, keyObjectApprovals = {}, enhanced = false, locationSpec = null, blockingFilename = palaceBlockingFilename(index, enhanced)) {
   const visibleCharacters = characters.flatMap((character) => {
     const actor = observation.actors.find((item) => item.name === character.name);
     return actor ? [{ character, actor }] : [];
   });
   const attachments = [
-    { role: 'blocking', filename: palaceBlockingFilename(index, enhanced), label: '3D Blocking',
+    { role: 'blocking', filename: blockingFilename, label: '3D Blocking',
       instruction: 'Controls camera, composition, perspective, relative scale, poses, placement, room geometry, lighting and shadows.' },
     ...visibleCharacters.filter(({ character }) => referenceModes[character.id] !== false).map(({ character }) => ({
       role: character.id, filename: characterReferenceFilename(character, characters), label: character.name + ' character reference',

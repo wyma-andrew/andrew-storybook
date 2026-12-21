@@ -5,6 +5,7 @@ import { Drawer } from "@geckoui/geckoui";
 import { PlugZap, RefreshCw, Terminal, X } from "lucide-react";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
+import type { BlockingProject } from "@/lib/3d-blocking-project";
 import type { BlockingBeat, CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
@@ -16,6 +17,7 @@ const PlanContext = createContext<{
   buildPlan: (input: PlanRequest) => Promise<PlanResult>;
   planning: boolean;
   buildBlockingPlan: (script: string, characters: CharacterAsset[]) => Promise<BlockingBeat[]>;
+  buildPalacePlan: (projectId: string, revision: number) => Promise<BlockingProject>;
   extractBlockingCharacters: (script: string, characters: CharacterAsset[]) => Promise<CharacterAsset[]>;
 } | null>(null);
 
@@ -108,6 +110,19 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
     }
   }
 
+  async function buildPalacePlan(projectId: string, revision: number): Promise<BlockingProject> {
+    log("Planning Palace dialogue with Codex");
+    try {
+      const result = await blockingPlan({ body: { palaceProjectId: projectId, revision }, invalidate: ["3d-blocking/projects", `3d-blocking/projects/${projectId}`] });
+      if (!result.data?.palaceProject) throw Error(result.error?.error ?? "Could not plan Palace dialogue.");
+      log("Codex saved three Palace director shots");
+      return result.data.palaceProject;
+    } catch (error) {
+      log(error instanceof Error ? error.message : "Could not plan Palace dialogue.");
+      throw error;
+    }
+  }
+
   async function extractBlockingCharacters(script: string, characters: CharacterAsset[]): Promise<CharacterAsset[]> {
     log("Extracting character identities with Codex");
     try {
@@ -132,7 +147,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const canConnect = status === "sign-in" || status === "offline";
 
   return (
-    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, extractBlockingCharacters }}>
+    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, buildPalacePlan, extractBlockingCharacters }}>
       <TabContext.Provider value={{
         allowed,
         open,
