@@ -1,32 +1,12 @@
-import { palaceScene, palaceKeyObjects } from './palace.js';
-import { palaceLighting } from './lighting.js';
-import { environmentMaterialReferenceFilename, keyObjectReferenceFilename } from './reference-filenames.js';
+import palaceSemanticPlan from './palace-semantic-plan.json' with { type: 'json' };
 
-const stone = {
-  floor: [0xb4a18b, 0xbba78e, 0xb0a18c, 0xc0ac93, 0xb6a58c, 0xb8a48b],
-  platform: [0xb8a78d, 0xc0ae95, 0xb7a68b, 0xc3b297],
-  grout: 0x8b7c69,
-  shaft: 0xb89572,
-  molding: 0xb08c67,
-  carving: 0xc2a180,
-  groove: 0x927252
-};
-
-const wood = {
-  body: 0x805737,
-  frame: 0x966b47,
-  panel: 0x754c30,
-  inset: 0x68462e,
-  carving: 0xa47b53
-};
-
-function stoneBlocks(box, dimensions, colors, columns, rows, surfaceOnly = false) {
+function stoneBlocks(box, dimensions, colors, grout, columns, rows, surfaceOnly) {
   const [width, height, depth] = dimensions;
   const blockWidth = width / columns;
   const blockDepth = depth / rows;
   const gap = 0.009;
   const blockHeight = surfaceOnly ? 0.025 : height;
-  box([surfaceOnly ? width : width - gap * 2, height - 0.008, surfaceOnly ? depth : depth - gap * 2], stone.grout, [0, -0.004, 0]);
+  box([surfaceOnly ? width : width - gap * 2, height - 0.008, surfaceOnly ? depth : depth - gap * 2], grout, [0, -0.004, 0]);
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const color = colors[(column * 7 + row * 11 + column * row) % colors.length];
@@ -43,7 +23,7 @@ function stoneBlocks(box, dimensions, colors, columns, rows, surfaceOnly = false
   }
 }
 
-function pillar(box, dimensions) {
+function pillar(box, dimensions, stone) {
   const [width, height, depth] = dimensions;
   const bottom = -height / 2;
   const shaft = width * 0.77;
@@ -69,7 +49,7 @@ function pillar(box, dimensions) {
   }
 }
 
-function throneBase(box, dimensions) {
+function throneBase(box, dimensions, wood) {
   const [width, height, depth] = dimensions;
   box([width, height, depth], wood.body, [0, 0, 0]);
   for (const side of [-1, 1]) {
@@ -89,7 +69,7 @@ function throneBase(box, dimensions) {
   }
 }
 
-function throneBack(box, dimensions) {
+function throneBack(box, dimensions, wood) {
   const [depth, height, width] = dimensions;
   const front = depth / 2;
   box([depth, height, width], wood.body, [0, 0, 0]);
@@ -117,7 +97,7 @@ function throneBack(box, dimensions) {
   }
 }
 
-function throneSeat(box, dimensions) {
+function throneSeat(box, dimensions, wood) {
   box(dimensions, wood.frame, [0, 0, 0]);
   const [width, height, depth] = dimensions;
   for (const side of [-1, 1]) {
@@ -129,10 +109,10 @@ function throneSeat(box, dimensions) {
 }
 
 /**
- * @param {typeof palaceScene.objects[number]} object
- * @param {number} index
+ * @param {typeof palaceSemanticPlan.elements[number]} element
+ * @param {typeof palaceSemanticPlan.materials} materials
  */
-function enhancedPalaceObject(object, index) {
+function compileElement(element, materials) {
   /** @type {{ geometry: 'box', dimensions: number[], position: number[], rotation: { x: number, y: number, z: number }, material: { color: number, roughness: number, flatShading: boolean } }[]} */
   const parts = [];
   const box = (dimensions, color, position) => {
@@ -141,61 +121,81 @@ function enhancedPalaceObject(object, index) {
     parts.push(part);
     return part;
   };
-  switch (object.name) {
-    case 'Floor':
-      stoneBlocks(box, object.dimensions, stone.floor, 11, 15, true);
+  switch (element.kind) {
+    case 'floor':
+    case 'platform':
+    case 'step': {
+      const { columns, rows, surfaceOnly, palette } = element.tiles;
+      stoneBlocks(box, element.dimensions, materials.stone[palette], materials.stone.grout, columns, rows, surfaceOnly);
       break;
-    case 'Platform':
-      stoneBlocks(box, object.dimensions, stone.platform, 2, 2);
+    }
+    case 'pillar':
+      pillar(box, element.dimensions, materials.stone);
       break;
-    case 'Step':
-      stoneBlocks(box, object.dimensions, stone.platform, 1, 1);
+    case 'throne-base':
+      throneBase(box, element.dimensions, materials.wood);
       break;
-    case 'Pillar':
-      pillar(box, object.dimensions);
+    case 'throne-seat':
+      throneSeat(box, element.dimensions, materials.wood);
       break;
-    case 'Throne base':
-      throneBase(box, object.dimensions);
+    case 'throne-back':
+      throneBack(box, element.dimensions, materials.wood);
       break;
-    case 'Throne seat':
-      throneSeat(box, object.dimensions);
-      break;
-    case 'Throne back':
-      throneBack(box, object.dimensions);
+    case 'wall':
+      box(element.dimensions, materials.walls[element.material], [0, 0, 0]);
       break;
     default:
-      box(object.dimensions, object.name === 'Back wall' ? 0xc09a70 : 0xb88f65, [0, 0, 0]);
+      throw new Error(`Unsupported Palace element kind: ${element.kind}`);
   }
   return {
-    id: `room-${index}`,
-    name: object.name,
-    visibilityId: palaceKeyObjects.find((item) => item.placeholderNames.includes(object.name))?.id ?? `room-${index}`,
-    position: object.position,
-    rotation: [0, 0, 0],
-    dimensions: object.dimensions,
+    id: element.id,
+    name: element.name,
+    visibilityId: element.visibilityId,
+    position: element.position,
+    rotation: element.rotation,
+    dimensions: element.dimensions,
     parts
+  };
+}
+
+/**
+ * Compile the version 1 Palace semantic plan into the persisted location specification.
+ * @param {typeof palaceSemanticPlan} plan
+ */
+export function compilePalaceLocation(plan) {
+  if (plan.version !== 1 || plan.kind !== 'palace-semantic-location') {
+    throw new Error('Unsupported Palace semantic plan version or kind.');
+  }
+  const ids = new Set();
+  for (const element of plan.elements) {
+    if (!element.id || ids.has(element.id)) throw new Error(`Duplicate or missing Palace element ID: ${element.id}`);
+    ids.add(element.id);
+    if (element.tiles) {
+      const { columns, rows } = element.tiles;
+      if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns < 1 || rows < 1 || columns * rows > 499) {
+        throw new Error(`Invalid tile grid for Palace element: ${element.id}`);
+      }
+    }
+  }
+  const { id, name, roomDimensions, backgroundColor, materials, elements, lighting, assets } = structuredClone(plan);
+  return {
+    version: 1,
+    id,
+    name,
+    roomDimensions,
+    backgroundColor,
+    elements: elements.map((element) => compileElement(element, materials)),
+    lighting,
+    assets
   };
 }
 
 /** @param {boolean} [materialApproved] @param {Record<string, boolean>} [keyObjectApprovals] */
 export function createPalaceLocation(materialApproved = false, keyObjectApprovals = {}) {
-  return {
-    version: 1,
-    id: 'palace-hall',
-    name: 'Palace hall',
-    roomDimensions: [10, 4, 7.2],
-    backgroundColor: 0xd8b98b,
-    elements: palaceScene.objects.map(enhancedPalaceObject),
-    lighting: palaceLighting,
-    assets: {
-      masterLocation: { id: 'palace-master', filename: 'Palace-Approved-Master-Location.png', approved: true },
-      materialReference: { id: 'location', filename: environmentMaterialReferenceFilename('Palace'), approved: materialApproved },
-      keyObjects: palaceKeyObjects.map((object) => ({
-        id: object.id,
-        filename: keyObjectReferenceFilename('Palace', object.name),
-        designSourceFilename: 'Palace-Approved-Throne.png',
-        approved: keyObjectApprovals[object.id] === true
-      }))
-    }
-  };
+  const spec = compilePalaceLocation(palaceSemanticPlan);
+  spec.assets.materialReference.approved = materialApproved;
+  for (const object of spec.assets.keyObjects) {
+    object.approved = keyObjectApprovals[object.id] === true;
+  }
+  return spec;
 }

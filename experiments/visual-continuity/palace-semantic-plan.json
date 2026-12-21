@@ -1,0 +1,391 @@
+{
+  "version": 1,
+  "kind": "palace-semantic-location",
+  "id": "palace-hall",
+  "name": "Palace hall",
+  "roomDimensions": [
+    10,
+    4,
+    7.2
+  ],
+  "backgroundColor": 14203275,
+  "materials": {
+    "stone": {
+      "floor": [
+        11837835,
+        12298126,
+        11575692,
+        12627091,
+        11969932,
+        12100747
+      ],
+      "platform": [
+        12101517,
+        12627605,
+        12035723,
+        12825239
+      ],
+      "grout": 9141353,
+      "shaft": 12096882,
+      "molding": 11570279,
+      "carving": 12755328,
+      "groove": 9597522
+    },
+    "wood": {
+      "body": 8410935,
+      "frame": 9857863,
+      "panel": 7687216,
+      "inset": 6833710,
+      "carving": 10779475
+    },
+    "walls": {
+      "back": 12622448,
+      "side": 12095333
+    }
+  },
+  "elements": [
+    {
+      "id": "room-0",
+      "name": "Floor",
+      "visibilityId": "room-0",
+      "position": [
+        0,
+        -0.1,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        10,
+        0.2,
+        14
+      ],
+      "kind": "floor",
+      "tiles": {
+        "columns": 11,
+        "rows": 15,
+        "surfaceOnly": true,
+        "palette": "floor"
+      }
+    },
+    {
+      "id": "room-1",
+      "name": "Back wall",
+      "visibilityId": "room-1",
+      "position": [
+        0,
+        2,
+        -3.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        10,
+        4,
+        0.2
+      ],
+      "kind": "wall",
+      "material": "back"
+    },
+    {
+      "id": "room-2",
+      "name": "Left wall",
+      "visibilityId": "room-2",
+      "position": [
+        -5,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.2,
+        4,
+        7.2
+      ],
+      "kind": "wall",
+      "material": "side"
+    },
+    {
+      "id": "room-3",
+      "name": "Right wall",
+      "visibilityId": "room-3",
+      "position": [
+        5,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.2,
+        4,
+        7.2
+      ],
+      "kind": "wall",
+      "material": "side"
+    },
+    {
+      "id": "room-4",
+      "name": "Platform",
+      "visibilityId": "room-4",
+      "position": [
+        -2.1,
+        0.225,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        2.4,
+        0.45,
+        2.2
+      ],
+      "kind": "platform",
+      "tiles": {
+        "columns": 2,
+        "rows": 2,
+        "surfaceOnly": false,
+        "palette": "platform"
+      }
+    },
+    {
+      "id": "room-5",
+      "name": "Step",
+      "visibilityId": "room-5",
+      "position": [
+        -0.65,
+        0.1125,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.5,
+        0.225,
+        1.2
+      ],
+      "kind": "step",
+      "tiles": {
+        "columns": 1,
+        "rows": 1,
+        "surfaceOnly": false,
+        "palette": "platform"
+      }
+    },
+    {
+      "id": "room-6",
+      "name": "Throne base",
+      "visibilityId": "throne",
+      "position": [
+        -2.05,
+        0.65,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.76,
+        0.4,
+        0.72
+      ],
+      "kind": "throne-base"
+    },
+    {
+      "id": "room-7",
+      "name": "Throne seat",
+      "visibilityId": "throne",
+      "position": [
+        -2.05,
+        0.88,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.76,
+        0.06,
+        0.76
+      ],
+      "kind": "throne-seat"
+    },
+    {
+      "id": "room-8",
+      "name": "Throne back",
+      "visibilityId": "throne",
+      "position": [
+        -2.4,
+        1.43,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.12,
+        1.1,
+        0.76
+      ],
+      "kind": "throne-back"
+    },
+    {
+      "id": "room-9",
+      "name": "Pillar",
+      "visibilityId": "room-9",
+      "position": [
+        -3.8,
+        2,
+        -3.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.32,
+        4,
+        0.32
+      ],
+      "kind": "pillar"
+    },
+    {
+      "id": "room-10",
+      "name": "Pillar",
+      "visibilityId": "room-10",
+      "position": [
+        -1.3,
+        2,
+        -3.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.32,
+        4,
+        0.32
+      ],
+      "kind": "pillar"
+    },
+    {
+      "id": "room-11",
+      "name": "Pillar",
+      "visibilityId": "room-11",
+      "position": [
+        1.3,
+        2,
+        -3.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.32,
+        4,
+        0.32
+      ],
+      "kind": "pillar"
+    },
+    {
+      "id": "room-12",
+      "name": "Pillar",
+      "visibilityId": "room-12",
+      "position": [
+        3.8,
+        2,
+        -3.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "dimensions": [
+        0.32,
+        4,
+        0.32
+      ],
+      "kind": "pillar"
+    }
+  ],
+  "lighting": {
+    "keyColor": 16769714,
+    "keyIntensity": 2.5,
+    "keyTarget": [
+      0,
+      0,
+      0
+    ],
+    "ambientSkyColor": 16774364,
+    "ambientGroundColor": 5926220,
+    "ambientIntensity": 2.2,
+    "shadowMapSize": 2048,
+    "shadowCamera": {
+      "left": -22,
+      "right": 22,
+      "top": 22,
+      "bottom": -22,
+      "near": 0.5,
+      "far": 60
+    },
+    "shadowNormalBias": 0.03,
+    "toneMapping": 4,
+    "exposure": 1,
+    "keyPosition": [
+      -3,
+      7,
+      5
+    ]
+  },
+  "assets": {
+    "masterLocation": {
+      "id": "palace-master",
+      "filename": "Palace-Approved-Master-Location.png",
+      "approved": true
+    },
+    "materialReference": {
+      "id": "location",
+      "filename": "Environment-Materials-Palace.png",
+      "approved": true
+    },
+    "keyObjects": [
+      {
+        "id": "throne",
+        "filename": "Key-Object-Palace-Throne.png",
+        "designSourceFilename": "Palace-Approved-Throne.png",
+        "approved": true
+      }
+    ]
+  }
+}
