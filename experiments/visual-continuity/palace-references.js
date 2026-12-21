@@ -36,20 +36,21 @@ export const palaceAppearance = {
 
 export const palaceMaterialFilename = environmentMaterialReferenceFilename(palaceAppearance.name);
 
-export function palaceBlockingFilename(index) {
-  return `Palace-Dialogue-Shot-${String(index + 1).padStart(2, '0')}-Blocking.png`;
+export function palaceBlockingFilename(index, enhanced = false) {
+  return `Palace-Dialogue-Shot-${String(index + 1).padStart(2, '0')}-Blocking${enhanced ? "-Enhanced" : ""}.png`;
 }
 
-export function palaceReferenceAssets(characters) {
+/** @param {any[]} characters @param {ReturnType<typeof import("./palace-environment.js").createPalaceLocation> | null} [locationSpec] */
+export function palaceReferenceAssets(characters, locationSpec = null) {
   return [
     ...characters.map((character) => ({
       id: character.id, name: character.name, kind: 'Character',
       filename: characterReferenceFilename(character, characters), prompt: characterReferencePrompt(character)
     })),
-    { id: 'location', name: 'Palace hall', kind: 'Environment Material Reference', filename: palaceMaterialFilename, prompt: locationReferencePrompt(palaceAppearance) },
+    { id: 'location', name: 'Palace hall', kind: 'Environment Material Reference', filename: locationSpec?.assets.materialReference.filename ?? palaceMaterialFilename, prompt: locationReferencePrompt(palaceAppearance) },
     ...palaceKeyObjects.map((object) => ({
       id: object.id, name: object.name, kind: 'Key Object',
-      filename: keyObjectReferenceFilename(palaceAppearance.name, object.name),
+      filename: locationSpec?.assets.keyObjects.find((asset) => asset.id === object.id)?.filename ?? keyObjectReferenceFilename(palaceAppearance.name, object.name),
       prompt: `Create one photorealistic isolated whole-object reference of the ${object.name} for an ancient Indian Buddha-era palace. ${object.description} Use a clear three-quarter view, plain neutral background and even lighting. If a Master Location design image is available, use its object design only. Show only the object, without people, room composition, text or labels.`
     }))
   ];
@@ -61,13 +62,14 @@ function characterPlacement(actor) {
   return `the ${color} ${actor.pose} placeholder ${place}, ${actor.screenPosition}${actor.foreground ? ' foreground' : ''}, ${actor.view}${actor.cropped ? ', cropped as shown' : ''}`;
 }
 
-export function palaceShotPrompt(index, characters, observation, camera, referenceModes = {}, environmentReferenceAttached = true, keyObjectApprovals = {}) {
+/** @param {number} index @param {any[]} characters @param {any} observation @param {any} camera @param {Record<string, boolean>} [referenceModes] @param {boolean} [environmentReferenceAttached] @param {Record<string, boolean>} [keyObjectApprovals] @param {boolean} [enhanced] @param {ReturnType<typeof import("./palace-environment.js").createPalaceLocation> | null} [locationSpec] */
+export function palaceShotPrompt(index, characters, observation, camera, referenceModes = {}, environmentReferenceAttached = true, keyObjectApprovals = {}, enhanced = false, locationSpec = null) {
   const visibleCharacters = characters.flatMap((character) => {
     const actor = observation.actors.find((item) => item.name === character.name);
     return actor ? [{ character, actor }] : [];
   });
   const attachments = [
-    { role: 'blocking', filename: palaceBlockingFilename(index), label: '3D Blocking',
+    { role: 'blocking', filename: palaceBlockingFilename(index, enhanced), label: '3D Blocking',
       instruction: 'Controls camera, composition, perspective, relative scale, poses, placement, room geometry, lighting and shadows.' },
     ...visibleCharacters.filter(({ character }) => referenceModes[character.id] !== false).map(({ character }) => ({
       role: character.id, filename: characterReferenceFilename(character, characters), label: character.name + ' character reference',
@@ -75,14 +77,14 @@ export function palaceShotPrompt(index, characters, observation, camera, referen
     }))
   ];
   if (environmentReferenceAttached) attachments.push({
-    role: 'location', filename: palaceMaterialFilename, label: 'Palace Environment Material Reference',
+    role: 'location', filename: locationSpec?.assets.materialReference.filename ?? palaceMaterialFilename, label: 'Palace Environment Material Reference',
     instruction: 'Surface materials, textures and colors only. Do not copy the sheet layout or lighting.'
   });
   for (const object of palaceKeyObjects) {
     const visible = observation.objects.find((item) => item.id === object.id);
     if (!visible || keyObjectApprovals[object.id] !== true) continue;
     attachments.push({
-      role: object.id, filename: keyObjectReferenceFilename(palaceAppearance.name, object.name), label: object.name + ' key object reference',
+      role: object.id, filename: locationSpec?.assets.keyObjects.find((asset) => asset.id === object.id)?.filename ?? keyObjectReferenceFilename(palaceAppearance.name, object.name), label: object.name + ' key object reference',
       instruction: `Design and appearance only for ${object.placeholderDescription}, ${visible.screenPosition}${visible.cropped ? ', cropped as shown' : ''}. Preserve its position, dimensions and visible silhouette from Reference Image 1.`
     });
   }
@@ -96,7 +98,7 @@ export function palaceShotPrompt(index, characters, observation, camera, referen
     'REFERENCES IN ORDER\n' + numbered.map((item) => `Reference Image ${item.number} — ${item.filename}. ${item.instruction}`).join('\n'),
     'CHARACTERS\n' + identities.join('\n'),
     'Preserve the blocking frame’s visible crop, eyelines and spatial relationships. Keep the visible characters in their assigned positions without swapping identities, copying studio poses, duplicating actors or adding people. Retain the throne, platform, steps, walls and pillars.',
-    palaceLightingPrompt(camera),
+    palaceLightingPrompt(camera, locationSpec?.lighting),
     'Realistic human anatomy, period-appropriate woven clothing and handcrafted surfaces. One continuous cinematic image without labels or watermarks.'
   ].join('\n\n');
   return { attachments: numbered, prompt };

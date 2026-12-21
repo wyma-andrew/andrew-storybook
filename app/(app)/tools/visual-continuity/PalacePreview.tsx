@@ -1,17 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Switch, Textarea } from "@geckoui/geckoui";
 import { Copy, Download } from "lucide-react";
 import { createPreview } from "@/experiments/visual-continuity/scene";
 import { palaceBlockingFilename, palaceCharacters, palaceReferenceAssets, palaceShotPrompt } from "@/experiments/visual-continuity/palace-references";
+import { createPalaceLocation } from "@/experiments/visual-continuity/palace-environment";
 import { palaceDialogueCoverage } from "@/experiments/visual-continuity/palace";
 import { useWrite } from "@/lib/spoosh";
 import type { BlockingProject, BlockingProjectState } from "@/lib/3d-blocking-project";
 
-export function PalacePreview({ project }: { project: BlockingProject }) {
+export function PalacePreview({ project: loadedProject }: { project: BlockingProject }) {
+  const [savedProject, setSavedProject] = useState(loadedProject);
+  const project = savedProject.revision > loadedProject.revision ? savedProject : loadedProject;
   const palace = project.state.palace!;
   const [selected, setSelected] = useState(0);
+  const locationSpec = useMemo(() => project.state.locationSpec ?? createPalaceLocation(
+    project.state.environmentMaterialApproved, project.state.palaceKeyObjectApprovals
+  ), [project.state.locationSpec, project.state.environmentMaterialApproved, project.state.palaceKeyObjectApprovals]);
+  const enhanced = project.state.palaceEnvironment === "enhanced";
+  const renderLocation = enhanced ? locationSpec : null;
+  const materialApproved = locationSpec.assets.materialReference.approved;
+  const keyObjectApprovals = Object.fromEntries(locationSpec.assets.keyObjects.map((asset) => [asset.id, asset.approved]));
   const coverageReady = palace.coverage?.length === palaceDialogueCoverage.length &&
     palace.coverage.every((item, index) => {
       const expected = palaceDialogueCoverage[index];
@@ -23,8 +33,8 @@ export function PalacePreview({ project }: { project: BlockingProject }) {
   const shot = shots[selected] ?? shots[0];
   const viewport = useRef<HTMLDivElement>(null);
   const preview = useRef<ReturnType<typeof createPreview> | null>(null);
-  const [frame, setFrame] = useState<{ shot: typeof shot; png: string; observation: ReturnType<ReturnType<typeof createPreview>["inspectPalace"]> } | null>(null);
-  const currentFrame = frame?.shot === shot ? frame : null;
+  const [frame, setFrame] = useState<{ shot: typeof shot; location: typeof renderLocation; png: string; observation: ReturnType<ReturnType<typeof createPreview>["inspectPalace"]> } | null>(null);
+  const currentFrame = frame?.shot === shot && frame.location === renderLocation ? frame : null;
   const png = currentFrame?.png;
   const [error, setError] = useState("");
   const [section, setSection] = useState<"assets" | "shots">("shots");
@@ -33,42 +43,44 @@ export function PalacePreview({ project }: { project: BlockingProject }) {
   const [referenceModes, setReferenceModes] = useState<Record<string, boolean>>({});
   const [environmentAttached, setEnvironmentAttached] = useState<Record<number, boolean>>({});
   const characters = project.state.characters;
-  const assets = palaceReferenceAssets(characters);
-  const materialAttached = environmentAttached[selected] ?? (selected === 0 || project.state.environmentMaterialApproved === true);
+  const assets = palaceReferenceAssets(characters, locationSpec);
+  const materialAttached = environmentAttached[selected] ?? (selected === 0 || materialApproved);
   const reference = characters.length === 2 && currentFrame
-    ? palaceShotPrompt(selected, characters, currentFrame.observation, shot.camera, referenceModes, materialAttached, project.state.palaceKeyObjectApprovals)
+    ? palaceShotPrompt(selected, characters, currentFrame.observation, shot.camera, referenceModes, materialAttached, keyObjectApprovals, enhanced, locationSpec)
     : null;
   const { trigger, loading: saving } = useWrite((api) => api("3d-blocking/projects/:id").PATCH());
 
   useEffect(() => {
     if (!viewport.current) return;
-    const instance = createPreview(viewport.current, palace);
+    const instance = createPreview(viewport.current, palace, renderLocation);
     preview.current = instance;
     return () => {
       preview.current = null;
       instance.dispose();
     };
-  }, [palace]);
+  }, [palace, renderLocation]);
 
   useEffect(() => {
     const instance = preview.current;
     if (!instance) return;
     instance.applyCamera(shot.camera);
     const observation = instance.inspectPalace();
-    setFrame({ shot, observation, png: instance.pngDataURL() });
-  }, [palace, shot]);
+    setFrame({ shot, location: renderLocation, observation, png: instance.pngDataURL() });
+  }, [palace, shot, renderLocation]);
 
   async function saveProject(state: BlockingProjectState) {
     setError("");
+    const { environmentMaterialApproved, palaceKeyObjectApprovals, ...rest } = state;
     const result = await trigger({
       params: { id: project.id },
       body: {
         revision: project.revision,
-        state,
+        state: { ...rest, locationSpec: state.locationSpec ?? locationSpec, palaceEnvironment: state.palaceEnvironment ?? "original" },
       },
       invalidate: ["3d-blocking/projects", `3d-blocking/projects/${project.id}`],
     });
-    if (!result.data) setError(result.error?.error ?? "Could not save project.");
+    if (result.data) setSavedProject(result.data);
+    else setError(result.error?.error ?? "Could not save project.");
   }
 
   async function copy(text: string, key: string) {
@@ -80,7 +92,7 @@ export function PalacePreview({ project }: { project: BlockingProject }) {
     }
   }
 
-  const filename = palaceBlockingFilename(selected);
+  const filename = palaceBlockingFilename(selected, enhanced);
 
   return <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
     <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -111,12 +123,12 @@ export function PalacePreview({ project }: { project: BlockingProject }) {
         </div>
         {asset.id === "location" && <label className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
           <span>Approved {asset.filename}</span>
-          <Switch checked={project.state.environmentMaterialApproved ?? false} disabled={saving} onChange={(checked) => void saveProject({ ...project.state, environmentMaterialApproved: checked })} />
+          <Switch checked={materialApproved} disabled={saving} onChange={(checked) => void saveProject({ ...project.state, locationSpec: { ...locationSpec, assets: { ...locationSpec.assets, materialReference: { ...locationSpec.assets.materialReference, approved: checked } } } })} />
         </label>}
         {asset.kind === "Key Object" && <label className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
           <span>Approved {asset.filename}</span>
-          <Switch checked={project.state.palaceKeyObjectApprovals?.[asset.id] ?? false} disabled={saving}
-            onChange={(checked) => void saveProject({ ...project.state, palaceKeyObjectApprovals: { ...project.state.palaceKeyObjectApprovals, [asset.id]: checked } })} />
+          <Switch checked={keyObjectApprovals[asset.id] ?? false} disabled={saving}
+            onChange={(checked) => void saveProject({ ...project.state, locationSpec: { ...locationSpec, assets: { ...locationSpec.assets, keyObjects: locationSpec.assets.keyObjects.map((item) => item.id === asset.id ? { ...item, approved: checked } : item) } } })} />
         </label>}
         {expandedPrompt === asset.id && <Textarea className="mt-3" aria-label={asset.name + " reference prompt"} readOnly rows={9} value={asset.prompt} />}
       </article>)}
@@ -131,6 +143,11 @@ export function PalacePreview({ project }: { project: BlockingProject }) {
       {shots.map((item, index) => <Button key={item.name} variant={selected === index ? "filled" : "outlined"} size="sm"
         aria-pressed={selected === index} onClick={() => { if (selected !== index) { setFrame(null); setSelected(index); setCopied(""); } }}>Shot {String(index + 1).padStart(2, "0")} · {item.name}</Button>)}
     </nav>}
+    <nav aria-label="Environment version" className="mb-3 flex flex-wrap items-center gap-2">
+      <span className="text-sm text-fg-2">Environment</span>
+      <Button size="sm" variant={!enhanced ? "filled" : "outlined"} aria-pressed={!enhanced} disabled={saving} onClick={() => { if (enhanced) { setCopied(""); void saveProject({ ...project.state, palaceEnvironment: "original" }); } }}>Original</Button>
+      <Button size="sm" variant={enhanced ? "filled" : "outlined"} aria-pressed={enhanced} disabled={saving} onClick={() => { if (!enhanced) { setCopied(""); void saveProject({ ...project.state, palaceEnvironment: "enhanced" }); } }}>Enhanced</Button>
+    </nav>
     <section className="overflow-hidden rounded-lg border border-line bg-panel">
       <div ref={viewport} className="aspect-video w-full overflow-hidden" />
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -159,7 +176,7 @@ export function PalacePreview({ project }: { project: BlockingProject }) {
       <div className="mb-3 rounded-lg border border-line p-3">
         <p className="mb-1 text-xs font-semibold">Attachment order in Google Flow</p>
         <p className="mb-2 text-xs text-fg-2">Generate the selected images manually, then attach them in this order.</p>
-        {materialAttached && !project.state.environmentMaterialApproved && <p className="mb-2 text-xs text-fg-2">Palace material image is planned for attachment and awaiting manual approval.</p>}
+        {materialAttached && !materialApproved && <p className="mb-2 text-xs text-fg-2">Palace material image is planned for attachment and awaiting manual approval.</p>}
         <ol className="space-y-1 text-xs text-fg-2">
           {reference.attachments.map((attachment) => <li key={attachment.role}>{attachment.number}. {attachment.label} · <span className="break-all font-mono">{attachment.filename}</span></li>)}
         </ol>

@@ -3,6 +3,7 @@ import { location, landmark } from './location.js';
 import { palaceLighting, forestLighting } from './lighting.js';
 import { palaceKeyObjects } from './palace.js';
 
+
 const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
 
 function mesh(parent, geometry, surface, position, scale = [1, 1, 1]) {
@@ -120,8 +121,12 @@ function palaceActor(scene, actor) {
   return root;
 }
 
-/** @param {HTMLElement} container @param {typeof import("./palace.js").palaceScene | null} [palace] */
-export function createPreview(container, palace = null) {
+/**
+ * @param {HTMLElement} container
+ * @param {typeof import("./palace.js").palaceScene | null} [palace]
+ * @param {ReturnType<typeof import("./palace-environment.js").createPalaceLocation> | null} [locationSpec]
+ */
+export function createPreview(container, palace = null, locationSpec = null) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc6d3bc);
   scene.fog = new THREE.FogExp2(0xc6d3bc, 0.033);
@@ -129,22 +134,33 @@ export function createPreview(container, palace = null) {
   const character = palace ? null : person(scene);
   if (palace) {
     scene.fog = null;
-    scene.background = new THREE.Color(0xd8b98b);
-    for (const [index, object] of palace.objects.entries()) {
-      const id = palaceKeyObjects.find((item) => item.placeholderNames.includes(object.name))?.id ?? `room-${index}`;
+    scene.background = new THREE.Color(locationSpec?.backgroundColor ?? 0xd8b98b);
+    for (const [index, object] of (locationSpec?.elements ?? palace.objects).entries()) {
+      const id = object.visibilityId ?? palaceKeyObjects.find((item) => item.placeholderNames.includes(object.name))?.id ?? `room-${index}`;
       let group = registry.get(id);
       if (!group) {
         group = new THREE.Group();
         scene.add(group);
         registry.set(id, group);
       }
-      mesh(group, new THREE.BoxGeometry(...object.dimensions), material(object.color), object.position).name = object.name;
+      if (locationSpec) {
+        const element = new THREE.Group();
+        element.name = object.name;
+        element.position.set(...object.position);
+        element.rotation.set(...object.rotation);
+        group.add(element);
+        for (const part of object.parts) {
+          const detail = mesh(element, new THREE.BoxGeometry(...part.dimensions), new THREE.MeshStandardMaterial({ color: part.material.color, roughness: part.material.roughness, flatShading: part.material.flatShading }), part.position);
+          detail.rotation.set(part.rotation.x, part.rotation.y, part.rotation.z);
+        }
+      }
+      else mesh(group, new THREE.BoxGeometry(...object.dimensions), material(object.color), object.position).name = object.name;
     }
     for (const actor of palace.actors) registry.set(actor.name, palaceActor(scene, actor));
   } else {
     registry.set("character", character.root);
   }
-  const lighting = palace ? palaceLighting : forestLighting;
+  const lighting = palace ? locationSpec?.lighting ?? palaceLighting : forestLighting;
   scene.add(new THREE.HemisphereLight(lighting.ambientSkyColor, lighting.ambientGroundColor, lighting.ambientIntensity));
   const sun = new THREE.DirectionalLight(lighting.keyColor, lighting.keyIntensity);
   sun.position.set(...lighting.keyPosition);

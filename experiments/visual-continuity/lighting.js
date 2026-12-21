@@ -17,8 +17,7 @@ const fixedLighting = {
 export const palaceLighting = { ...fixedLighting, keyPosition: [-3, 7, 5] };
 export const forestLighting = { ...fixedLighting, keyPosition: [-9, 15, -7] };
 
-export function palaceLightingPrompt(camera) {
-  const lighting = palaceLighting;
+export function palaceLightingPrompt(camera, lighting = palaceLighting) {
   const source = new Vector3(...lighting.keyPosition).sub(new Vector3(...lighting.keyTarget));
   const forward = new Vector3(...camera.target).sub(new Vector3(...camera.position)).setY(0).normalize();
   const right = forward.clone().cross(new Vector3(0, 1, 0));

@@ -1,3 +1,4 @@
+import { createPalaceLocation } from "@/experiments/visual-continuity/palace-environment";
 import { isDeepStrictEqual } from "node:util";
 import { palaceCharacters } from "@/experiments/visual-continuity/palace-references";
 import { palaceScene, palaceDialogueCoverage, palaceKeyObjects } from "@/experiments/visual-continuity/palace";
@@ -16,6 +17,8 @@ export type BlockingShotSettings = {
   startReferenceAttached?: boolean;
 };
 export type BlockingProjectState = {
+  locationSpec?: ReturnType<typeof createPalaceLocation>;
+  palaceEnvironment?: "original" | "enhanced";
   palace?: typeof palaceScene & { coverage?: typeof palaceDialogueCoverage };
   script: string;
   extractedScript: string | null;
@@ -33,7 +36,33 @@ export type BlockingProjectSummary = { id: string; name: string; updated_at: str
 export type BlockingProject = BlockingProjectSummary & { revision: number; state: BlockingProjectState };
 export const EMPTY_BLOCKING_STATE: BlockingProjectState = { script: TEST_SCRIPT, extractedScript: null, characters: [], beats: [], provider: null, selected: 0, preset: "front" };
 
-export const PALACE_BLOCKING_STATE: BlockingProjectState = { ...EMPTY_BLOCKING_STATE, script: "The king sits on his throne and speaks with the standing minister.", palace: palaceScene };
+export const PALACE_BLOCKING_STATE: BlockingProjectState = { ...EMPTY_BLOCKING_STATE, script: "The king sits on his throne and speaks with the standing minister.", palace: palaceScene, locationSpec: createPalaceLocation(), palaceEnvironment: "original" };
+
+function validLocationSpec(spec: BlockingProjectState["locationSpec"]) {
+  if (!spec || spec.version !== 1 || spec.id !== "palace-hall" || typeof spec.name !== "string") return false;
+  const seed = createPalaceLocation();
+  const vector = (value: unknown, positive = false) => Array.isArray(value) && value.length === 3 &&
+    value.every((number) => typeof number === "number" && Number.isFinite(number) && (!positive || number > 0));
+  const color = (value: unknown) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 0xffffff;
+  const approved = (asset: unknown, expected: { id: string; filename: string }) => Boolean(asset && typeof asset === "object" &&
+    "id" in asset && asset.id === expected.id && "filename" in asset && asset.filename === expected.filename &&
+    "approved" in asset && typeof asset.approved === "boolean");
+  return vector(spec.roomDimensions, true) && color(spec.backgroundColor) &&
+    isDeepStrictEqual(spec.lighting, seed.lighting) &&
+    approved(spec.assets?.masterLocation, seed.assets.masterLocation) &&
+    approved(spec.assets?.materialReference, seed.assets.materialReference) &&
+    Array.isArray(spec.assets?.keyObjects) && spec.assets.keyObjects.length === seed.assets.keyObjects.length &&
+    spec.assets.keyObjects.every((asset, index) => approved(asset, seed.assets.keyObjects[index]) &&
+      asset.designSourceFilename === seed.assets.keyObjects[index].designSourceFilename) &&
+    Array.isArray(spec.elements) && spec.elements.length === seed.elements.length &&
+    spec.elements.every((element, index) => element && element.id === seed.elements[index].id &&
+      element.name === seed.elements[index].name && element.visibilityId === seed.elements[index].visibilityId &&
+      vector(element.position) && vector(element.rotation) && vector(element.dimensions, true) &&
+      Array.isArray(element.parts) && element.parts.length > 0 && element.parts.length <= 500 &&
+      element.parts.every((part) => part && part.geometry === "box" && vector(part.position) && vector(part.dimensions, true) &&
+        part.rotation && vector([part.rotation.x, part.rotation.y, part.rotation.z]) &&
+        part.material && color(part.material.color) && part.material.roughness === 1 && part.material.flatShading === true));
+}
 
 export function validBlockingState(value: unknown): value is BlockingProjectState {
   if (!value || typeof value !== "object") return false;
@@ -42,16 +71,19 @@ export function validBlockingState(value: unknown): value is BlockingProjectStat
     const expected = state.palace?.coverage === undefined
       ? PALACE_BLOCKING_STATE
       : { ...PALACE_BLOCKING_STATE, palace: { ...palaceScene, coverage: palaceDialogueCoverage } };
-    const { characters, environmentMaterialApproved, palaceKeyObjectApprovals, ...rest } = state;
-    const { characters: _characters, ...expectedRest } = expected;
-    return (isDeepStrictEqual(characters, []) || isDeepStrictEqual(characters, palaceCharacters)) &&
+    const { characters, environmentMaterialApproved, palaceKeyObjectApprovals, locationSpec, palaceEnvironment, ...rest } = state;
+    const { characters: _characters, locationSpec: _location, palaceEnvironment: _environment, ...expectedRest } = expected;
+    return (locationSpec === undefined ? palaceEnvironment === undefined : validLocationSpec(locationSpec) &&
+      (palaceEnvironment === "original" || palaceEnvironment === "enhanced") &&
+      environmentMaterialApproved === undefined && palaceKeyObjectApprovals === undefined) &&
+      (isDeepStrictEqual(characters, []) || isDeepStrictEqual(characters, palaceCharacters)) &&
       (environmentMaterialApproved === undefined || typeof environmentMaterialApproved === "boolean") &&
       (palaceKeyObjectApprovals === undefined || Boolean(palaceKeyObjectApprovals && typeof palaceKeyObjectApprovals === "object" &&
         !Array.isArray(palaceKeyObjectApprovals) && Object.entries(palaceKeyObjectApprovals).every(([id, approved]) =>
           palaceKeyObjects.some((object) => object.id === id) && typeof approved === "boolean"))) &&
       isDeepStrictEqual(rest, expectedRest);
   }
-  if (state.palaceKeyObjectApprovals !== undefined || typeof state.script !== "string" || state.script.length > BLOCKING_SCRIPT_LIMIT ||
+  if (state.locationSpec !== undefined || state.palaceEnvironment !== undefined || state.palaceKeyObjectApprovals !== undefined || typeof state.script !== "string" || state.script.length > BLOCKING_SCRIPT_LIMIT ||
     !(state.extractedScript === null || typeof state.extractedScript === "string" && state.extractedScript.length <= BLOCKING_SCRIPT_LIMIT) ||
     !validCharacters(state.characters) || !Array.isArray(state.beats) || state.beats.length > 4 ||
     !Number.isInteger(state.selected) || state.selected < 0 || state.selected >= Math.max(1, state.beats.length) ||
