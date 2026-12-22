@@ -30,14 +30,15 @@ export type ApiSchema = {
   };
   "3d-blocking/projects/:id": {
     GET: { data: BlockingProject };
-    PATCH: { data: BlockingProject; body: { revision: number; state: BlockingProjectState } | { revision: number; approvedDialogueLocation: NonNullable<BlockingProjectState["locationSpec"]> } };
+    PATCH: { data: BlockingProject; body: { revision: number; state: BlockingProjectState } | { revision: number; approvedDialogueLocation: NonNullable<BlockingProjectState["locationSpec"]> } | { revision: number; approvedStudioLocation: { locationId: string; locationSpec: NonNullable<BlockingProjectState["locationSpec"]> } } };
   };
   "3d-blocking/plan": {
-    POST: { data: { beats: BlockingBeat[]; palaceProject?: BlockingProject }; body: { script: string; characters: CharacterAsset[] } | { palaceProjectId: string; revision: number } };
+    POST: { data: { beats: BlockingBeat[]; palaceProject?: BlockingProject }; body: { script: string; characters: CharacterAsset[] } | { palaceProjectId: string; revision: number } | { studioProjectId: string; locationId: string; revision: number } };
   };
   "visual-continuity/projects": ApiSchema["3d-blocking/projects"];
   "visual-continuity/projects/:id": ApiSchema["3d-blocking/projects/:id"];
   "visual-continuity/plan": ApiSchema["3d-blocking/plan"];
+  "visual-continuity/assets": { POST: { data: BlockingProject; body: { projectId: string; revision: number } } };
   "dhamma-video/plan": {
     POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };
   };

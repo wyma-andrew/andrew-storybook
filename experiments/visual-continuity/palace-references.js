@@ -68,8 +68,8 @@ function characterPlacement(actor) {
 
 /** @param {number} index @param {any[]} characters @param {any} observation @param {any} camera @param {Record<string, boolean>} [referenceModes] @param {boolean} [environmentReferenceAttached] @param {Record<string, boolean>} [keyObjectApprovals] @param {boolean} [enhanced] @param {ReturnType<typeof import("./palace-environment.js").createPalaceLocation> | null} [locationSpec] @param {string} [blockingFilename] */
 export function palaceShotPrompt(index, characters, observation, camera, referenceModes = {}, environmentReferenceAttached = true, keyObjectApprovals = {}, enhanced = false, locationSpec = null, blockingFilename = palaceBlockingFilename(index, enhanced)) {
-  const visibleCharacters = characters.flatMap((character) => {
-    const actor = observation.actors.find((item) => item.name === character.name);
+  const visibleCharacters = characters.flatMap((character, roleIndex) => {
+    const actor = observation.actors.find((item) => item.name === ['King', 'Minister'][roleIndex]);
     return actor ? [{ character, actor }] : [];
   });
   const attachments = [

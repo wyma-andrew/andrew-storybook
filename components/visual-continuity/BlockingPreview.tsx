@@ -1,28 +1,14 @@
 "use client";
 
 import { PalacePreview } from "./PalacePreview";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, useFilePicker } from "@geckoui/geckoui";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { useRead, useWrite } from "@/lib/spoosh";
 import { VisualContinuityPreview } from "./ForestPreview";
 import type { BlockingProject, BlockingProjectState, LocationCandidate } from "@/lib/3d-blocking-project";
-
-import { createPreview } from "@/experiments/visual-continuity/scene";
-
-function CandidatePreview({ candidate }: { candidate: LocationCandidate }) {
-  const viewport = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!viewport.current) return;
-    const instance = createPreview(viewport.current, { location: candidate.locationSpec.name, actors: [], objects: [], shot: { name: "Location candidate", camera: candidate.camera } }, candidate.locationSpec);
-    instance.applyCamera(candidate.camera);
-    return () => instance.dispose();
-  }, [candidate]);
-  return <div className="space-y-2">
-    <div ref={viewport} className="aspect-video overflow-hidden" />
-    <ul className="list-disc pl-5 text-sm text-fg-2">{candidate.assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul>
-  </div>;
-}
+import { CandidatePreview } from "./CandidatePreview";
+import { StudioEditor } from "./StudioEditor";
 
 function ProjectEditor({ project, onImported, lab }: { project: BlockingProject; onImported: (project: BlockingProject) => void; lab: boolean }) {
   const { buildBlockingPlan, extractBlockingCharacters, analyzeLocation } = useDhammaPlan();
@@ -120,10 +106,15 @@ function ProjectEditor({ project, onImported, lab }: { project: BlockingProject;
 
 export function BlockingPreview({ id, lab = false }: { id: string; lab?: boolean }) {
   const [imported, setImported] = useState<BlockingProject | null>(null);
+  const [forestTemplate, setForestTemplate] = useState(false);
   const { data, loading, error } = useRead((api) => api(lab ? "3d-blocking/projects/:id" : "visual-continuity/projects/:id").GET({ params: { id } }));
   if (loading && !data) return <p className="p-6 text-fg-2">Loading project…</p>;
   if (!data) return <p role="alert" className="p-6 text-danger">{error?.error ?? "Project not found."}</p>;
   const project = imported?.id === data.id && imported.revision > data.revision ? imported : data;
   if (project.state.palace) return <PalacePreview key={project.id} project={project} lab={lab} />;
+  const { state } = project;
+  if (!lab && (state.studio || (!forestTemplate && !state.characters.length && !state.beats.length && !state.locationSpec))) {
+    return <StudioEditor key={project.id} project={project} onUseForestTemplate={state.studio ? undefined : () => setForestTemplate(true)} />;
+  }
   return <ProjectEditor key={project.id} project={project} onImported={setImported} lab={lab} />;
 }

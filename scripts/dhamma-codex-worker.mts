@@ -10,6 +10,7 @@ import {
 
 import { bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt } from "../experiments/visual-continuity/bimbisara-location-analyzer.mjs";
 import { palaceDirectorSchema, palaceDirectorInstructions } from "../experiments/visual-continuity/palace-director.js";
+import { SCRIPT_ASSET_SCHEMA, STUDIO_KEY_OBJECT_LIMIT, STUDIO_LOCATION_LIMIT, scriptAssetInstructions } from "../lib/visual-continuity-studio.ts";
 import { CHARACTER_SCHEMA, BLOCKING_SCRIPT_LIMIT, blockingBeatSchema, blockingPlanInstructions, characterExtractionInstructions, validCharacters } from "../lib/3d-blocking-planner.ts";
 
 const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
@@ -214,7 +215,13 @@ createServer(async (request, response) => {
       send(response, 400, { error: "Invalid approved Palace context" });
       return;
     }
-    const jobName = locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
+    const assetJob = characterJob && input.scriptAssets !== undefined;
+    if (assetJob && (!Array.isArray(input.scriptAssets?.locations) || input.scriptAssets.locations.length > STUDIO_LOCATION_LIMIT ||
+      !Array.isArray(input.scriptAssets.keyObjects) || input.scriptAssets.keyObjects.length > STUDIO_KEY_OBJECT_LIMIT)) {
+      send(response, 400, { error: "Invalid script asset context" });
+      return;
+    }
+    const jobName = assetJob ? "Script asset extraction" : locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
     console.log(`Running ${jobName}`);
     const result = locationJob
       ? await buildStructuredPlan(bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt, controller.signal, locationImage)
@@ -224,6 +231,8 @@ createServer(async (request, response) => {
         ? palaceJob
           ? await buildStructuredPlan(palaceDirectorSchema, palaceDirectorInstructions(input.script, input.palace.context, input.palace.previousShots), controller.signal)
           : await buildStructuredPlan(blockingBeatSchema(input.characters), blockingPlanInstructions(input.script, input.characters), controller.signal)
+        : assetJob
+          ? await buildStructuredPlan(SCRIPT_ASSET_SCHEMA, scriptAssetInstructions(input.script, input.characters, input.scriptAssets), controller.signal)
         : characterJob
           ? await buildStructuredPlan(CHARACTER_SCHEMA, characterExtractionInstructions(input.script, input.characters), controller.signal)
         : await buildStructuredPlan(DHAMMA_PLAN_SCHEMA, `${dhammaPlanInstructions(input.maxScenes)}\n\nReturn the plan directly from this input.\n${JSON.stringify(input)}`, controller.signal);

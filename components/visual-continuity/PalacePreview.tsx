@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Switch, Textarea } from "@geckoui/geckoui";
 import { Copy, Download } from "lucide-react";
 import { createPreview } from "@/experiments/visual-continuity/scene";
@@ -13,7 +13,14 @@ import { palaceDialogueCoverage } from "@/experiments/visual-continuity/palace";
 import { useWrite } from "@/lib/spoosh";
 import type { BlockingProject, BlockingProjectState } from "@/lib/3d-blocking-project";
 
-export function PalacePreview({ project: loadedProject, lab = false }: { project: BlockingProject; lab?: boolean }) {
+export type PalacePreviewAdapter = {
+  save: (state: BlockingProjectState) => Promise<string | null>;
+  plan: () => Promise<void>;
+  header?: ReactNode;
+  missingCharacters: string;
+};
+
+export function PalacePreview({ project: loadedProject, lab = false, adapter }: { project: BlockingProject; lab?: boolean; adapter?: PalacePreviewAdapter }) {
   const [savedProject, setSavedProject] = useState(loadedProject);
   const project = savedProject.revision > loadedProject.revision ? savedProject : loadedProject;
   const palace = project.state.palace!;
@@ -69,7 +76,9 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
     ? palaceShotPrompt(selected, characters, currentFrame.observation, viewCamera, referenceModes, materialAttached, keyObjectApprovals, enhanced, locationSpec, filename)
     : null;
   const projectsPath = lab ? "3d-blocking/projects" : "visual-continuity/projects";
-  const { trigger, loading: saving } = useWrite((api) => api(lab ? "3d-blocking/projects/:id" : "visual-continuity/projects/:id").PATCH());
+  const { trigger, loading: projectSaving } = useWrite((api) => api(lab ? "3d-blocking/projects/:id" : "visual-continuity/projects/:id").PATCH());
+  const [adapterSaving, setAdapterSaving] = useState(false);
+  const saving = projectSaving || adapterSaving;
 
   useEffect(() => {
     if (!viewport.current) return;
@@ -93,6 +102,13 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
   async function saveProject(state: BlockingProjectState) {
     setError("");
     const { environmentMaterialApproved, palaceKeyObjectApprovals, ...rest } = state;
+    if (adapter) {
+      setAdapterSaving(true);
+      const message = await adapter.save({ ...rest, locationSpec: state.locationSpec ?? locationSpec });
+      setAdapterSaving(false);
+      if (message) setError(message);
+      return;
+    }
     const result = await trigger({
       params: { id: project.id },
       body: {
@@ -118,8 +134,8 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
     setError("");
     setPlanning(true);
     try {
-      const updated = await buildPalacePlan(project.id, project.revision, lab);
-      setSavedProject(updated);
+      if (adapter) await adapter.plan();
+      else setSavedProject(await buildPalacePlan(project.id, project.revision, lab));
       setDirectorMode(true);
       setSelected(0);
       setKeyframe(null);
@@ -133,6 +149,7 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
   }
 
   return <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+    {adapter?.header}
     <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-xl font-semibold sm:text-2xl">{project.name}</h1>
       <span className="text-xs text-fg-2">{planning ? "Planning…" : saving ? "Saving…" : "Saved"}</span>
@@ -142,11 +159,11 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
       <Button variant={section === "assets" ? "outlined" : "ghost"} onClick={() => setSection("assets")}>Assets ({assets.length})</Button>
       <Button variant={section === "shots" ? "outlined" : "ghost"} onClick={() => setSection("shots")}>Shot plan ({locationReview ? 0 : shots.length})</Button>
     </nav>
-    {spatialOnly && <p className="mb-4 text-sm text-fg-2">Approved audience chamber · King and Minister reference stand-ins</p>}
+    {spatialOnly && !adapter && <p className="mb-4 text-sm text-fg-2">Approved audience chamber · King and Minister reference stand-ins</p>}
     {section === "assets" && <section className="space-y-3">
       <h2 className="text-lg font-semibold">Reference assets</h2>
       <p className="text-sm text-fg-2">Generate and save your reference images manually in Google Flow.</p>
-      {!characters.length && <Button disabled={saving || planning} onClick={() => void saveProject({ ...project.state, characters: palaceCharacters })}>Prepare Character Assets</Button>}
+      {!adapter && !characters.length && <Button disabled={saving || planning} onClick={() => void saveProject({ ...project.state, characters: palaceCharacters })}>Prepare Character Assets</Button>}
       {assets.map((asset) => <article key={asset.id} className="rounded-lg border border-line bg-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -213,7 +230,7 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
     </section>
     <section className="mt-4 rounded-lg border border-line bg-panel p-4">
       <h2 className="font-semibold">{palace.location}</h2>
-      <p className="mt-2 text-sm text-fg-2">{palace.actors.map((actor) => `${actor.name} · ${actor.pose}`).join(" / ")}</p>
+      <p className="mt-2 text-sm text-fg-2">{palace.actors.map((actor, index) => `${adapter ? characters[index]?.name ?? actor.name : actor.name} · ${actor.pose}`).join(" / ")}</p>
     </section>
     {!locationReview && (reference ? <section className="mt-4 min-w-0 rounded-lg border border-line bg-panel p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -239,8 +256,8 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
       <Textarea aria-label="Generated Google Flow prompt" readOnly rows={14} value={reference.prompt} />
     </section> : <section className="mt-4 rounded-lg border border-line bg-panel p-4">
       {characters.length === 2 ? <p className="text-sm text-fg-2">Updating shot prompt…</p> : <>
-        <p className="mb-2 text-sm text-fg-2">Prepare the King and Minister assets to create the dialogue reference prompt.</p>
-        <Button variant="outlined" onClick={() => setSection("assets")}>View Assets</Button>
+        <p className="mb-2 text-sm text-fg-2">{adapter?.missingCharacters ?? "Prepare the King and Minister assets to create the dialogue reference prompt."}</p>
+        {!adapter && <Button variant="outlined" onClick={() => setSection("assets")}>View Assets</Button>}
       </>}
     </section>)}
     </div>

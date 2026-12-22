@@ -4,6 +4,7 @@ import { isAdminUser } from "@/lib/api/auth-guard";
 import type { PalaceDirectorBeat } from "@/lib/3d-blocking-project";
 import type { palaceDirectorContext } from "@/experiments/visual-continuity/palace-director";
 import type { CharacterAsset } from "@/lib/3d-blocking-planner";
+import type { StudioState } from "@/lib/visual-continuity-studio";
 import type { DhammaPlanInput, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
 type WorkerConfig = { url: string; token: string };
@@ -85,10 +86,10 @@ export function generateImageWithCodex(config: WorkerConfig, prompt: string, sig
   });
 }
 
-async function requestBlockingJob(config: WorkerConfig, path: "blocking-plan" | "blocking-characters", script: string, characters: CharacterAsset[], signal: AbortSignal, palace?: { context: ReturnType<typeof palaceDirectorContext>; previousShots: PalaceDirectorBeat[] }): Promise<unknown> {
+async function requestBlockingJob(config: WorkerConfig, path: "blocking-plan" | "blocking-characters", script: string, characters: CharacterAsset[], signal: AbortSignal, extra: Record<string, unknown> = {}): Promise<unknown> {
   const response = await requestWorker(config, path, {
     method: "POST",
-    body: JSON.stringify({ script, characters, ...(palace ? { palace } : {}) }),
+    body: JSON.stringify({ script, characters, ...extra }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
   });
   if (response.status === 409) throw Error("Codex worker is already running a job.");
@@ -107,7 +108,15 @@ export function extractBlockingCharactersWithCodex(config: WorkerConfig, script:
 }
 
 export function planPalaceWithCodex(config: WorkerConfig, script: string, characters: CharacterAsset[], context: ReturnType<typeof palaceDirectorContext>, previousShots: PalaceDirectorBeat[], signal: AbortSignal) {
-  return requestBlockingJob(config, "blocking-plan", script, characters, signal, { context, previousShots });
+  return requestBlockingJob(config, "blocking-plan", script, characters, signal, { palace: { context, previousShots } });
+}
+
+export function extractScriptAssetsWithCodex(config: WorkerConfig, script: string, previous: CharacterAsset[], studio: Pick<StudioState, "locations" | "keyObjects">, signal: AbortSignal) {
+  const scriptAssets = {
+    locations: studio.locations.map(({ id, name, description, support }) => ({ id, name, description, support })),
+    keyObjects: studio.keyObjects.map(({ id, name, description }) => ({ id, name, description })),
+  };
+  return requestBlockingJob(config, "blocking-characters", script, previous, signal, { scriptAssets });
 }
 
 export async function analyzeLocationWithCodex(config: WorkerConfig, imageBase64: string, signal: AbortSignal) {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireFeature } from "@/lib/api/auth-guard";
 import { supabaseRoute } from "@/lib/supabase/route";
-import { EMPTY_BLOCKING_STATE, PALACE_BLOCKING_STATE, createApprovedDialogueState, preservesApprovedLocation, validBlockingState } from "@/lib/3d-blocking-project";
+import { EMPTY_BLOCKING_STATE, PALACE_BLOCKING_STATE, createApprovedDialogueState, createApprovedStudioLocation, preservesApprovedLocation, validBlockingState } from "@/lib/3d-blocking-project";
 
 export type BlockingProjectTable = "blocking_projects" | "visual_continuity_projects";
 
@@ -51,13 +51,16 @@ export async function updateBlockingProject(request: Request, id: string, table:
   if (existing.revision !== body.revision) return NextResponse.json({ error: "Project changed in another session. Reload before saving." }, { status: 409 });
   if (!validBlockingState(existing.state)) return NextResponse.json({ error: "Invalid saved project." }, { status: 400 });
   let state = body.state;
-  if (body.approvedDialogueLocation !== undefined) {
+  if (body.approvedStudioLocation !== undefined) {
+    try { state = createApprovedStudioLocation(existing.state, body.approvedStudioLocation?.locationId, body.approvedStudioLocation?.locationSpec); }
+    catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid approved location." }, { status: 400 }); }
+  } else if (body.approvedDialogueLocation !== undefined) {
     try { state = createApprovedDialogueState(existing.state, body.approvedDialogueLocation); }
     catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid approved dialogue location." }, { status: 400 }); }
   } else if (!existing.state.spatialDialogueApproved && state?.spatialDialogueApproved) {
     return NextResponse.json({ error: "Use the approved location import." }, { status: 400 });
   }
-  if (!validBlockingState(state) || !preservesApprovedLocation(existing.state, state) ||
+  if (!validBlockingState(state) || !preservesApprovedLocation(existing.state, state, body.approvedStudioLocation?.locationId) ||
     (table === "visual_continuity_projects" && state.palace && !state.spatialDialogueApproved)) return NextResponse.json({ error: "Invalid state or protected approved location." }, { status: 400 });
   const { data, error } = await db.from(table).update({ state, revision: body.revision + 1, updated_at: new Date().toISOString() })
     .eq("id", id).eq("revision", body.revision).select(columns).maybeSingle();

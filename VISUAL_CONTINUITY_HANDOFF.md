@@ -4,6 +4,18 @@ Updated 2026-12-22. Read AGENTS.md, ARCHITECTURE.md and history/3d-continuity-po
 
 ## Website workflow
 
+Script-driven production workflow (new or empty Studio projects):
+
+1. Write the narrative and select **Save narrative**.
+2. Select **Extract characters, locations and key objects**. The existing Codex Worker/Terminal returns characters, script locations (each classified as supported royal audience chamber or unsupported, with a reason) and key objects. Restart the worker after pulling this change so it accepts the asset job input.
+3. Reference assets list character and key-object prompts and filenames for manual Flow generation.
+4. For each supported location: check the seated/standing characters, upload its Master Location JPEG, select **Approve Master Location and analyze**, inspect the 3D candidate and select **Approve and save 3D environment**. An approved location JSON can be imported instead. Unsupported locations show why and receive no environment; Forest and Palace are never substituted.
+5. **Review environment and plan shots** opens that location's shot workspace. Generate the three-shot Director plan, approve the material/throne references when ready, export blocking PNGs and copy the ordered Flow prompts. Regeneration rewrites only that location's plan.
+
+Forest is available only through **Use Forest template instead** on an empty project; the Palace template remains in the Lab. Existing projects open in their original editors.
+
+Earlier single-location workflow (still used by existing projects):
+
 - Open **Buddha Story Studio** in the main menu ([production project list](http://localhost:3000/visual-continuity)). Production uses a separate initially empty `visual_continuity_projects` table. Original test project URLs redirect to the Lab; no test project records were copied. New projects start with a blank narrative, no characters and no approved location. The Tools grid contains Video Cutter and Voices.
 - The [Visual Continuity Lab](http://localhost:3000/labs/visual-continuity) preserves the Palace PoC template and comparison controls, using separate `blocking_projects` records and shared stable components. Open directly when testing. Existing saved Palace and Bimbisara projects remain accessible in the Lab.
 - Forest retains the existing script, character extraction, Director and predefined environment.
@@ -22,6 +34,7 @@ Updated 2026-12-22. Read AGENTS.md, ARCHITECTURE.md and history/3d-continuity-po
 
 | Files | Responsibility |
 |---|---|
+| lib/visual-continuity-studio.ts, app/api/visual-continuity/assets/route.ts, components/visual-continuity/StudioEditor.tsx | Script asset schema and merge, per-location approval, roles and plans, Studio UI |
 | app/api/3d-blocking/location/route.ts, lib/dhamma-codex.ts, scripts/dhamma-codex-worker.mts | Existing worker analysis through authenticated website route |
 | experiments/visual-continuity/palace-location-analyzer.mjs, bimbisara-location-analyzer.mjs | Semantic schema, hex normalization, bounded validation, isolated compilation |
 | experiments/visual-continuity/palace-environment.js, scene.js, lighting.js | Deterministic box geometry, renderer, fixed shared lighting and visibility |
@@ -43,8 +56,11 @@ The approved location snapshot is stored in `visual_continuity_projects.state` f
 - Website Bimbisara revision 3 → 6: both reference approvals saved and retained after reload; one successful Director regeneration through existing Codex worker after starting the offline worker. Location and remaining-state fingerprints match the earlier saved snapshot after normalizing reference approval flags. Regenerated shot categories, sizes, marks and frame strategies match the approved choices.
 - Website Shot 03 Flow prompt lists five ordered references, with correct screen positions and camera-relative lighting. Export link has the proper PNG header, filename and 1280×720 dimensions. The in-app browser disallowed downloading the data URL, so local file saving was not independently confirmed.
 
+- Script-driven workflow: `lib/visual-continuity-studio.test.ts` drives the production routes end to end with a mocked database and worker — save narrative, asset extraction, Master Location analysis (cached Phase 4D analyzer response), rejected approval of an unsupported location, approval, rejected geometry tampering and plan injection, approval flags, Director planning and regeneration (cached Phase 4D Director response) with unchanged geometry, locked roles, ordered Flow prompt with real character names, and re-extraction preserving approved geometry and plans. All 48 test files passed with TypeScript. No live AI request, database record or browser session was used; the Studio UI was not exercised in a browser.
+
 ## Known limitations
 
+- Script-driven projects support only royal audience chamber dialogue between one seated and one standing character, three shots per location. Every other location type is reported as unsupported. Master Location images are not stored; an approved environment cannot be replaced in the app. Location classification and role assignment come from the AI and can be corrected only for roles.
 - New locations are restricted to supported royal audience chambers: one floor, one raised dais, one inward-facing throne aligned along X, clear central floor and compatible camera bounds. Camera choices are a two-shot and two reverse OTS views. Two fixed dialogue roles/poses; Bimbisara seated placeholder leaves 11 cm foot clearance. No unrestricted 3D reconstruction or modeling.
 - Box-based recipes approximate stone tiled floors, walls, pillars, steps, platforms and throne. Windows, ceilings, curved architecture and detailed carvings are omitted. Directional lighting and dimensions are inferred. The user must visually approve each candidate; one rejected analysis does not alter the project.
 - The Studio and Lab retain the existing Movie Recap access gate; AI analysis and Director jobs additionally require the existing configured admin Codex worker.

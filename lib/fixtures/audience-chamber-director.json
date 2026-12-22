@@ -1,0 +1,52 @@
+{
+  "shots": [
+    {
+      "name": "Establish the audience",
+      "angle": "two-shot",
+      "action": "King Bimbisara and the minister begin their conversation.",
+      "kingPose": "seated",
+      "shotSize": "FULL",
+      "kingFacing": "minister",
+      "visualType": "MICRO_MOTION",
+      "ministerEnd": "center",
+      "ministerPose": "standing",
+      "frameStrategy": "START_ONLY",
+      "kingPlacement": "throne",
+      "ministerStart": "center",
+      "directorReason": "Establishes both speakers and their positions in the chamber.",
+      "ministerFacing": "king"
+    },
+    {
+      "name": "Minister's side of the conversation",
+      "angle": "king-ots",
+      "action": "The minister addresses the king.",
+      "kingPose": "seated",
+      "shotSize": "MEDIUM",
+      "kingFacing": "minister",
+      "visualType": "MICRO_MOTION",
+      "ministerEnd": "center",
+      "ministerPose": "standing",
+      "frameStrategy": "START_ONLY",
+      "kingPlacement": "throne",
+      "ministerStart": "center",
+      "directorReason": "Keeps the king present while focusing on the minister.",
+      "ministerFacing": "king"
+    },
+    {
+      "name": "King's response",
+      "angle": "minister-ots",
+      "action": "King Bimbisara responds to the minister.",
+      "kingPose": "seated",
+      "shotSize": "MEDIUM",
+      "kingFacing": "minister",
+      "visualType": "MICRO_MOTION",
+      "ministerEnd": "center",
+      "ministerPose": "standing",
+      "frameStrategy": "START_ONLY",
+      "kingPlacement": "throne",
+      "ministerStart": "center",
+      "directorReason": "Reverses the view to focus on the king while maintaining the conversation axis.",
+      "ministerFacing": "king"
+    }
+  ]
+}

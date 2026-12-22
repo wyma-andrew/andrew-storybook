@@ -1,0 +1,415 @@
+{
+  "plan": {
+    "roomDimensions": [
+      10,
+      4.5,
+      10
+    ],
+    "backgroundColor": "#B29A82",
+    "materials": {
+      "stone": {
+        "floor": [
+          "#A98F79",
+          "#B39B85",
+          "#9F8570",
+          "#BDA58F"
+        ],
+        "platform": [
+          "#B49A83",
+          "#A88C75",
+          "#C0A890"
+        ],
+        "grout": "#806C5D",
+        "shaft": "#A47F66",
+        "molding": "#94715B",
+        "carving": "#B18D72",
+        "groove": "#795D4D"
+      },
+      "wood": {
+        "body": "#3C2920",
+        "frame": "#302019",
+        "panel": "#493126",
+        "inset": "#38251D",
+        "carving": "#5A3E2F"
+      },
+      "walls": {
+        "back": "#96745F",
+        "side": "#A3816A"
+      }
+    },
+    "elements": [
+      {
+        "id": "floor",
+        "name": "Sandstone hall floor",
+        "kind": "floor",
+        "position": [
+          0,
+          -0.12,
+          1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          12,
+          0.24,
+          12
+        ],
+        "material": null,
+        "tiles": {
+          "columns": 14,
+          "rows": 14,
+          "surfaceOnly": true,
+          "palette": "floor"
+        }
+      },
+      {
+        "id": "back-wall",
+        "name": "Rear sandstone wall",
+        "kind": "wall",
+        "position": [
+          0,
+          2.25,
+          -4.1
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          10,
+          4.5,
+          0.3
+        ],
+        "material": "back",
+        "tiles": null
+      },
+      {
+        "id": "right-wall",
+        "name": "Right sandstone wall",
+        "kind": "wall",
+        "position": [
+          5.1,
+          2.25,
+          0.9
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          0.3,
+          4.5,
+          10
+        ],
+        "material": "side",
+        "tiles": null
+      },
+      {
+        "id": "left-sill",
+        "name": "Low left wall below openings",
+        "kind": "wall",
+        "position": [
+          -5.1,
+          1.05,
+          0.9
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          0.3,
+          2.1,
+          10
+        ],
+        "material": "side",
+        "tiles": null
+      },
+      {
+        "id": "left-rear-pier",
+        "name": "Left rear corner pier",
+        "kind": "wall",
+        "position": [
+          -4.85,
+          2.25,
+          -3.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          0.5,
+          4.5,
+          0.6
+        ],
+        "material": "back",
+        "tiles": null
+      },
+      {
+        "id": "right-rear-pier",
+        "name": "Right rear corner pier",
+        "kind": "wall",
+        "position": [
+          4.85,
+          2.25,
+          -3.75
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          0.5,
+          4.5,
+          0.6
+        ],
+        "material": "back",
+        "tiles": null
+      },
+      {
+        "id": "rear-pillar-left",
+        "name": "Left freestanding rear pillar",
+        "kind": "pillar",
+        "position": [
+          -2.5,
+          2,
+          -3.15
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          0.65,
+          4,
+          0.65
+        ],
+        "material": null,
+        "tiles": null
+      },
+      {
+        "id": "rear-pillar-center",
+        "name": "Center freestanding rear pillar",
+        "kind": "pillar",
+        "position": [
+          0,
+          2,
+          -3.15
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          0.65,
+          4,
+          0.65
+        ],
+        "material": null,
+        "tiles": null
+      },
+      {
+        "id": "rear-pillar-right",
+        "name": "Right freestanding rear pillar",
+        "kind": "pillar",
+        "position": [
+          2.5,
+          2,
+          -3.15
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          0.65,
+          4,
+          0.65
+        ],
+        "material": null,
+        "tiles": null
+      },
+      {
+        "id": "dais-platform",
+        "name": "Raised throne platform",
+        "kind": "platform",
+        "position": [
+          3.4,
+          0.3,
+          -0.25
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          3.4,
+          0.6,
+          4.9
+        ],
+        "material": null,
+        "tiles": {
+          "columns": 5,
+          "rows": 7,
+          "surfaceOnly": false,
+          "palette": "platform"
+        }
+      },
+      {
+        "id": "dais-step",
+        "name": "Lower approach step",
+        "kind": "step",
+        "position": [
+          3.15,
+          0.15,
+          2.45
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "dimensions": [
+          3.9,
+          0.3,
+          0.5
+        ],
+        "material": null,
+        "tiles": {
+          "columns": 6,
+          "rows": 1,
+          "surfaceOnly": false,
+          "palette": "platform"
+        }
+      },
+      {
+        "id": "throne-base",
+        "name": "Throne base",
+        "kind": "throne-base",
+        "position": [
+          3.65,
+          0.82,
+          -0.75
+        ],
+        "rotation": [
+          0,
+          3.141593,
+          0
+        ],
+        "dimensions": [
+          0.95,
+          0.44,
+          0.85
+        ],
+        "material": null,
+        "tiles": null
+      },
+      {
+        "id": "throne-seat",
+        "name": "Throne seat",
+        "kind": "throne-seat",
+        "position": [
+          3.58,
+          1.1,
+          -0.75
+        ],
+        "rotation": [
+          0,
+          3.141593,
+          0
+        ],
+        "dimensions": [
+          0.79,
+          0.12,
+          0.8
+        ],
+        "material": null,
+        "tiles": null
+      },
+      {
+        "id": "throne-back",
+        "name": "Throne back",
+        "kind": "throne-back",
+        "position": [
+          4.055,
+          1.67,
+          -0.75
+        ],
+        "rotation": [
+          0,
+          3.141593,
+          0
+        ],
+        "dimensions": [
+          0.16,
+          1.26,
+          0.8
+        ],
+        "material": null,
+        "tiles": null
+      }
+    ],
+    "lighting": {
+      "keyColor": "#FFE4C5",
+      "keyIntensity": 2.2,
+      "keyPosition": [
+        -7,
+        7,
+        4
+      ],
+      "keyTarget": [
+        0,
+        0,
+        -1
+      ],
+      "ambientSkyColor": "#E5D4C2",
+      "ambientGroundColor": "#8B7667",
+      "ambientIntensity": 0.8
+    }
+  },
+  "camera": {
+    "position": [
+      0,
+      1.7,
+      8.5
+    ],
+    "target": [
+      0.2,
+      1.65,
+      -1.5
+    ],
+    "fov": 58
+  },
+  "inferredDimensions": [
+    "The hall is estimated at approximately 10 m wide and 4.5 m high; its depth and absolute scale are uncertain.",
+    "The floor extends toward and beyond the camera to cover the visible foreground; its full extent is inferred.",
+    "The platform top is approximately 0.6 m above the floor. The throne base rests on it, and the seat and back rest on the base.",
+    "The camera position, field of view, and lighting intensities are approximate estimates from a single image."
+  ],
+  "hiddenGeometryAssumptions": [
+    "The rear and right walls continue as simple solid boxes where their full extents are not visible.",
+    "The low left wall represents the sill beneath the openings; no unseen front wall is included.",
+    "The step is represented as one rectangular block adjoining the front edge of the platform.",
+    "The throne faces world -X; its back is at the +X end of the base."
+  ],
+  "unsupportedDetails": [
+    "The upper-left windows and their individual openings are not modeled; the low wall leaves that area open.",
+    "The ceiling and overhead beams are visible but unsupported and omitted.",
+    "Sculptural capitals, medallions, masonry joints, and other carved details are approximated by the fixed pillar recipe and material colors.",
+    "The directional key and hemisphere fill approximate daylight from the upper left; they cannot reproduce the image's exact window-shaped light and shadows.",
+    "Stone and wood textures, weathering, and fine throne ornament are not represented."
+  ]
+}

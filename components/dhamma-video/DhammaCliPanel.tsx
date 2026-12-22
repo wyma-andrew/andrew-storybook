@@ -20,6 +20,8 @@ const PlanContext = createContext<{
   analyzeLocation: (input: { imageBase64: string; filename: string; name: string }) => Promise<LocationCandidate>;
   buildPalacePlan: (projectId: string, revision: number, lab?: boolean) => Promise<BlockingProject>;
   extractBlockingCharacters: (script: string, characters: CharacterAsset[]) => Promise<CharacterAsset[]>;
+  extractScriptAssets: (projectId: string, revision: number) => Promise<BlockingProject>;
+  buildStudioLocationPlan: (projectId: string, revision: number, locationId: string) => Promise<BlockingProject>;
 } | null>(null);
 
 const TabContext = createContext<{ allowed: boolean; open: boolean; toggle: () => void; press: () => void } | null>(null);
@@ -74,6 +76,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const { trigger: locationAnalysis } = useWrite((api) => api("3d-blocking/location").POST());
   const { trigger: blockingPlan } = useWrite((api) => api("3d-blocking/plan").POST());
   const { trigger: studioPlan } = useWrite((api) => api("visual-continuity/plan").POST());
+  const { trigger: scriptAssets } = useWrite((api) => api("visual-continuity/assets").POST());
   const { trigger: connect, loading: connecting } = useWrite((api) => api("dhamma-video/worker").POST());
 
   function log(message: string) {
@@ -140,6 +143,33 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
     }
   }
 
+  async function extractScriptAssets(projectId: string, revision: number): Promise<BlockingProject> {
+    log("Extracting characters, locations and key objects with Codex");
+    try {
+      const result = await scriptAssets({ body: { projectId, revision }, invalidate: ["visual-continuity/projects", `visual-continuity/projects/${projectId}`] });
+      if (!result.data) throw Error(result.error?.error ?? "Could not extract script assets.");
+      const studio = result.data.state.studio;
+      log(`Codex returned ${result.data.state.characters.length} characters, ${studio?.locations.length ?? 0} locations and ${studio?.keyObjects.length ?? 0} key objects`);
+      return result.data;
+    } catch (error) {
+      log(error instanceof Error ? error.message : "Could not extract script assets.");
+      throw error;
+    }
+  }
+
+  async function buildStudioLocationPlan(projectId: string, revision: number, locationId: string): Promise<BlockingProject> {
+    log("Planning location shots with Codex");
+    try {
+      const result = await studioPlan({ body: { studioProjectId: projectId, locationId, revision }, invalidate: ["visual-continuity/projects", `visual-continuity/projects/${projectId}`] });
+      if (!result.data?.palaceProject) throw Error(result.error?.error ?? "Could not plan location shots.");
+      log("Codex saved three location director shots");
+      return result.data.palaceProject;
+    } catch (error) {
+      log(error instanceof Error ? error.message : "Could not plan location shots.");
+      throw error;
+    }
+  }
+
   async function extractBlockingCharacters(script: string, characters: CharacterAsset[]): Promise<CharacterAsset[]> {
     log("Extracting character identities with Codex");
     try {
@@ -164,7 +194,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const canConnect = status === "sign-in" || status === "offline";
 
   return (
-    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters }}>
+    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters, extractScriptAssets, buildStudioLocationPlan }}>
       <TabContext.Provider value={{
         allowed,
         open,
