@@ -3,7 +3,7 @@ import { requireFeature } from "@/lib/api/auth-guard";
 import { dhammaCodexConfig, planBlockingWithCodex, planPalaceWithCodex } from "@/lib/dhamma-codex";
 import { BLOCKING_SCRIPT_LIMIT, validCharacters, type BlockingBeat } from "@/lib/3d-blocking-planner";
 import { supabaseRoute } from "@/lib/supabase/route";
-import { isApprovedPalaceLocation, validBlockingState, type BlockingProject, type PalaceDirectorBeat } from "@/lib/3d-blocking-project";
+import { isApprovedDialogueLocation, validBlockingState, type BlockingProject, type PalaceDirectorBeat } from "@/lib/3d-blocking-project";
 import { palaceDirectorContext, resolvePalaceDirectorShots } from "@/experiments/visual-continuity/palace-director";
 import { buildPlan } from "@/experiments/visual-continuity/planner";
 import { SHOT_SIZES, validDirectorRecommendation } from "@/experiments/visual-continuity/director";
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const project = data as BlockingProject;
     if (project.revision !== body.revision) return NextResponse.json({ error: "Project changed. Reload before planning." }, { status: 409 });
     const state = project.state;
-    if (!validBlockingState(state) || !state.palace || !isApprovedPalaceLocation(state.locationSpec) || state.characters.length !== 2) {
+    if (!validBlockingState(state) || !state.palace || !isApprovedDialogueLocation(state) || state.characters.length !== 2) {
       return NextResponse.json({ error: "Prepare the two character assets and save the approved Palace location first." }, { status: 400 });
     }
     try {

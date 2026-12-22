@@ -1,7 +1,6 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import openaiModule from '../../lib/openai.ts';
 import { compilePalaceLocation } from './palace-environment.js';
 import { palaceLighting } from './lighting.js';
 import samplePlan from './palace-semantic-plan.json' with { type: 'json' };
@@ -41,7 +40,7 @@ export const analyzerSchema = object({
   unsupportedDetails: array(string)
 });
 
-const prompt = `Analyze the single supplied empty historic palace image into a compact semantic 3D location plan and an approximate matching camera. Use the image as evidence; estimate options where scale or unseen geometry cannot be recovered. Do not invent people or unrelated props.
+export const analyzerPrompt = `Analyze the single supplied empty historic palace image into a compact semantic 3D location plan and an approximate matching camera. Use the image as evidence; estimate options where scale or unseen geometry cannot be recovered. Do not invent people or unrelated props.
 Coordinates: meters, right-handed Y-up; +X screen-right, +Z toward the viewer, camera looks generally along -Z. Use a consistent world origin near the horizontal center of the hall and floor top at Y=0. All positions are world-space box centers, rotations Euler XYZ in radians; dimensions [world-local width X, height Y, depth Z]. Camera position and target are world coordinates, vertical fov in degrees. Estimate camera independently of any existing shot.
 Supported geometry kinds:
 - floor: tiled slab. tiles.columns along X, tiles.rows along Z, surfaceOnly=true. Floor can extend beyond visible wall span to cover the camera foreground; infer this explicitly.
@@ -58,7 +57,7 @@ const requireCheck = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-export function validateAndCompileAnalysis(analysis) {
+export function validateAndCompileAnalysis(analysis, location) {
   const plan = analysis?.plan;
   requireCheck(plan && isVector(plan.roomDimensions, 0.5, 40), 'Invalid room dimensions');
   requireCheck(isColor(plan.backgroundColor), 'Invalid background color');
@@ -110,11 +109,11 @@ export function validateAndCompileAnalysis(analysis) {
   });
   requireCheck(estimatedParts <= 1500, 'Geometry exceeds safe part budget');
   for (const kind of kinds) requireCheck(elements.some((element) => element.kind === kind), `Missing required Palace kind: ${kind}`);
-  const assets = structuredClone(samplePlan.assets);
+  const assets = structuredClone(location?.assets ?? samplePlan.assets);
   assets.materialReference.approved = false;
   assets.keyObjects.forEach((asset) => { asset.approved = false; });
   const semanticPlan = {
-    version: 1, kind: 'palace-semantic-location', id: 'palace-ai-candidate', name: 'Palace AI analyzed location',
+    version: 1, kind: 'palace-semantic-location', id: location?.id ?? 'palace-ai-candidate', name: location?.name ?? 'Palace AI analyzed location',
     roomDimensions: plan.roomDimensions, backgroundColor: plan.backgroundColor, materials: plan.materials,
     elements, lighting: { ...palaceLighting, ...lighting }, assets
   };
@@ -126,7 +125,7 @@ export function validateAndCompileAnalysis(analysis) {
   return { semanticPlan, compiled, validation: { passed: true, elements: elements.length, parts: parts.length, estimatedPartUpperBound: estimatedParts } };
 }
 
-export function compileAnalysisCandidate(analysis) {
+export function compileAnalysisCandidate(analysis, location) {
   const candidate = structuredClone(analysis);
   const corrections = [];
   for (const element of candidate.plan.elements) {
@@ -135,7 +134,7 @@ export function compileAnalysisCandidate(analysis) {
       corrections.push({ elementId: element.id, field: 'tiles', reason: 'Missing tile parameters; use one solid stone step block.', value: element.tiles });
     }
   }
-  const result = validateAndCompileAnalysis(candidate);
+  const result = validateAndCompileAnalysis(candidate, location);
   return { ...result, validation: { ...result.validation, corrections } };
 }
 
@@ -146,10 +145,11 @@ async function run(imagePath, outputDirectory) {
   const model = process.env.MOVIE_RECAP_VISION_MODEL || 'gpt-5.4-mini';
   const save = (filename, value) => writeFile(join(directory, filename), JSON.stringify(value, null, 2) + '\n', { flag: 'wx' });
   await save('request-attempt.json', { model, image: resolve(imagePath), maxRetries: 0 });
+  const { default: openaiModule } = await import('../../lib/openai.ts');
   const response = await openaiModule.openai().chat.completions.create({
     model, reasoning_effort: 'medium', max_completion_tokens: 12000,
     messages: [
-      { role: 'system', content: prompt },
+      { role: 'system', content: analyzerPrompt },
       { role: 'user', content: [{ type: 'text', text: 'Analyze this approved empty Master Location.' }, { type: 'image_url', image_url: { url: `data:image/png;base64,${input.toString('base64')}`, detail: 'high' } }] }
     ],
     response_format: { type: 'json_schema', json_schema: { name: 'palace_location_analysis', schema: analyzerSchema, strict: true } }

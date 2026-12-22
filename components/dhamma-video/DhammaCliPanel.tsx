@@ -5,7 +5,7 @@ import { Drawer } from "@geckoui/geckoui";
 import { PlugZap, RefreshCw, Terminal, X } from "lucide-react";
 import { Button, LoadingButton } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
-import type { BlockingProject } from "@/lib/3d-blocking-project";
+import type { BlockingProject, LocationCandidate } from "@/lib/3d-blocking-project";
 import type { BlockingBeat, CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
@@ -17,6 +17,7 @@ const PlanContext = createContext<{
   buildPlan: (input: PlanRequest) => Promise<PlanResult>;
   planning: boolean;
   buildBlockingPlan: (script: string, characters: CharacterAsset[]) => Promise<BlockingBeat[]>;
+  analyzeLocation: (input: { imageBase64: string; filename: string; name: string }) => Promise<LocationCandidate>;
   buildPalacePlan: (projectId: string, revision: number) => Promise<BlockingProject>;
   extractBlockingCharacters: (script: string, characters: CharacterAsset[]) => Promise<CharacterAsset[]>;
 } | null>(null);
@@ -70,6 +71,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   });
   const { trigger: plan, loading: planning } = useWrite((api) => api("dhamma-video/plan").POST());
   const { trigger: extractCharacters } = useWrite((api) => api("3d-blocking/characters").POST());
+  const { trigger: locationAnalysis } = useWrite((api) => api("3d-blocking/location").POST());
   const { trigger: blockingPlan } = useWrite((api) => api("3d-blocking/plan").POST());
   const { trigger: connect, loading: connecting } = useWrite((api) => api("dhamma-video/worker").POST());
 
@@ -106,6 +108,19 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
       return result.data.beats;
     } catch (error) {
       log(error instanceof Error ? error.message : "Could not build the 3D blocking plan.");
+      throw error;
+    }
+  }
+
+  async function analyzeLocation(input: { imageBase64: string; filename: string; name: string }) {
+    log("Analyzing approved Master Location with Codex");
+    try {
+      const result = await locationAnalysis({ body: input, invalidate: false });
+      if (!result.data) throw Error(result.error?.error ?? "Could not analyze location.");
+      log("Location candidate compiled for visual approval");
+      return result.data;
+    } catch (error) {
+      log(error instanceof Error ? error.message : "Location analysis failed.");
       throw error;
     }
   }
@@ -147,7 +162,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const canConnect = status === "sign-in" || status === "offline";
 
   return (
-    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, buildPalacePlan, extractBlockingCharacters }}>
+    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters }}>
       <TabContext.Provider value={{
         allowed,
         open,

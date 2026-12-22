@@ -42,12 +42,16 @@ export function palaceBlockingFilename(index, enhanced = false) {
 
 /** @param {any[]} characters @param {ReturnType<typeof import("./palace-environment.js").createPalaceLocation> | null} [locationSpec] */
 export function palaceReferenceAssets(characters, locationSpec = null) {
+  const appearance = locationSpec && locationSpec.id !== 'palace-hall' ? {
+    ...palaceAppearance, name: locationSpec.name, setting: locationSpec.name,
+    description: 'Match the approved Master Location surface samples: floor stone, walls, pillars, throne wood, platform stone and local daylight. Preserve the material palette and visible craftsmanship without copying room composition.'
+  } : palaceAppearance;
   return [
     ...characters.map((character) => ({
       id: character.id, name: character.name, kind: 'Character',
       filename: characterReferenceFilename(character, characters), prompt: characterReferencePrompt(character)
     })),
-    { id: 'location', name: 'Palace hall', kind: 'Environment Material Reference', filename: locationSpec?.assets.materialReference.filename ?? palaceMaterialFilename, prompt: locationReferencePrompt(palaceAppearance) },
+    { id: 'location', name: locationSpec && locationSpec.id !== 'palace-hall' ? locationSpec.name : 'Palace hall', kind: 'Environment Material Reference', filename: locationSpec?.assets.materialReference.filename ?? palaceMaterialFilename, prompt: locationReferencePrompt(appearance) },
     ...palaceKeyObjects.map((object) => ({
       id: object.id, name: object.name, kind: 'Key Object',
       filename: locationSpec?.assets.keyObjects.find((asset) => asset.id === object.id)?.filename ?? keyObjectReferenceFilename(palaceAppearance.name, object.name),
@@ -77,7 +81,7 @@ export function palaceShotPrompt(index, characters, observation, camera, referen
     }))
   ];
   if (environmentReferenceAttached) attachments.push({
-    role: 'location', filename: locationSpec?.assets.materialReference.filename ?? palaceMaterialFilename, label: 'Palace Environment Material Reference',
+    role: 'location', filename: locationSpec?.assets.materialReference.filename ?? palaceMaterialFilename, label: (locationSpec && locationSpec.id !== 'palace-hall' ? locationSpec.name : 'Palace') + ' Environment Material Reference',
     instruction: 'Surface materials, textures and colors only. Do not copy the sheet layout or lighting.'
   });
   for (const object of palaceKeyObjects) {
@@ -94,7 +98,7 @@ export function palaceShotPrompt(index, characters, observation, camera, referen
     return `- ${character.name}: ${characterPlacement(actor)}. ${character.age}, ${character.skinTone}; ${character.facialFeatures}; ${character.hairstyle}; ${character.clothing}.${reference ? ` Match identity and wardrobe from Reference Image ${reference.number}.` : ''}`;
   });
   const prompt = [
-    `Generate a single photorealistic 16:9 historical Buddhist-era palace still, Shot ${String(index + 1).padStart(2, '0')}.`,
+    `Generate a single photorealistic 16:9 historical Buddhist-era ${locationSpec && locationSpec.id !== "palace-hall" ? locationSpec.name : "palace"} still, Shot ${String(index + 1).padStart(2, '0')}.`,
     'REFERENCES IN ORDER\n' + numbered.map((item) => `Reference Image ${item.number} — ${item.filename}. ${item.instruction}`).join('\n'),
     'CHARACTERS\n' + identities.join('\n'),
     'Preserve the blocking frame’s visible crop, eyelines and spatial relationships. Keep the visible characters in their assigned positions without swapping identities, copying studio poses, duplicating actors or adding people. Retain the throne, platform, steps, walls and pillars.',

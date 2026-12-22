@@ -3,6 +3,7 @@ import { FRAME_STRATEGIES, SHOT_SIZES, VISUAL_TYPES, validDirectorRecommendation
 
 const ministerMarks = { near: [1, 0, 0], center: [1.35, 0, 0], far: [1.75, 0, 0] };
 const angles = ['two-shot', 'king-ots', 'minister-ots'];
+export const BIMBISARA_DIALOGUE_LOCATION_ID = 'bimbisara-royal-audience-chamber-candidate';
 const allowedSizes = { 'two-shot': ['WIDE', 'FULL'], 'king-ots': ['MEDIUM', 'CLOSE_UP'], 'minister-ots': ['MEDIUM', 'CLOSE_UP'] };
 const choice = (values) => ({ type: 'string', enum: values });
 const text = { type: 'string' };
@@ -23,11 +24,12 @@ export const palaceDirectorSchema = {
 };
 
 export function palaceDirectorContext(spec) {
+  const dialogue = spec.id !== 'palace-hall' ? audienceChamberBlocking(spec) : { actors: palaceScene.actors, ministerMarks };
   return {
     id: spec.id, version: spec.version, name: spec.name, roomDimensions: spec.roomDimensions,
     elements: spec.elements.map(({ id, name, position, dimensions, visibilityId }) => ({ id, name, position, dimensions, visibilityId })),
-    actors: palaceScene.actors.map(({ name, position, pose, rotationY }) => ({ name, position, pose, rotationY })),
-    ministerMarks, allowedSizes
+    actors: dialogue.actors.map(({ name, position, pose, rotationY }) => ({ name, position, pose, rotationY })),
+    ministerMarks: dialogue.ministerMarks, allowedSizes
   };
 }
 
@@ -40,7 +42,85 @@ function containsXZ(element, [x, , z], margin = 0) {
     Math.abs(z - element.position[2]) <= element.dimensions[2] / 2 - margin;
 }
 
+function audienceChamberBlocking(spec) {
+  const get = (id) => spec.elements.find((element) => element.id === id);
+  const floor = get('floor'), platform = get('dais-platform'), seat = get('throne-seat'), base = get('throne-base'), back = get('throne-back');
+  const side = Math.sign(seat?.position[0] ?? 0);
+  const facing = side > 0 ? Math.PI : 0;
+  if (!floor || !platform || !seat || !base || !back || !side ||
+    Math.sign(platform.position[0]) !== side ||
+    [floor, platform].some(element => element.rotation.some(value => Math.abs(value) > 0.001)) ||
+    [base, seat, back].some((element) => Math.abs(element.rotation[1] - facing) > 0.001 ||
+      Math.abs(element.rotation[0]) > 0.001 || Math.abs(element.rotation[2]) > 0.001)) {
+    throw Error('Approved chamber requires a side-mounted inward-facing throne.');
+  }
+  const floorTop = floor.position[1] + floor.dimensions[1] / 2;
+  const platformTop = platform.position[1] + platform.dimensions[1] / 2;
+  const seatTop = seat.position[1] + seat.dimensions[1] / 2;
+  const kingPosition = [seat.position[0], seatTop - 0.45, seat.position[2]];
+  const center = platform.position[0] - side * platform.dimensions[0] / 2 - side * 1.35;
+  const marks = { near: [center + side * 0.45, floorTop, seat.position[2]], center: [center, floorTop, seat.position[2]], far: [center - side * 0.45, floorTop, seat.position[2]] };
+  const seatGap = kingPosition[1] - platformTop;
+  if (!containsXZ(platform, base.position, 0) ||
+    base.dimensions[0] / 2 + Math.abs(base.position[0] - platform.position[0]) > platform.dimensions[0] / 2 + 0.01 ||
+    base.dimensions[2] / 2 + Math.abs(base.position[2] - platform.position[2]) > platform.dimensions[2] / 2 + 0.01 ||
+    seat.dimensions[0] + back.dimensions[0] > base.dimensions[0] + 0.01 ||
+    seat.dimensions[2] > base.dimensions[2] + 0.01 || back.dimensions[2] > base.dimensions[2] + 0.01 ||
+    !containsXZ(base, seat.position) || !containsXZ(base, back.position) ||
+    !containsXZ(seat, kingPosition, 0.1) || !containsXZ(platform, kingPosition, 0.1) ||
+    Math.abs(base.position[1] - base.dimensions[1] / 2 - platformTop) > 0.01 ||
+    Math.abs(seat.position[1] - seat.dimensions[1] / 2 - (base.position[1] + base.dimensions[1] / 2)) > 0.01 ||
+    Math.abs(back.position[1] - back.dimensions[1] / 2 - (base.position[1] + base.dimensions[1] / 2)) > 0.01 ||
+    Math.abs(seat.position[0] + side * seat.dimensions[0] / 2 - (back.position[0] - side * back.dimensions[0] / 2)) > 0.01 ||
+    Math.abs(back.position[2] - seat.position[2]) > 0.01 || seatGap < -0.03 || seatGap > 0.20 ||
+    Object.values(marks).some((mark) => !containsXZ(floor, mark, 0.4) ||
+      spec.elements.some((element) => element !== floor && containsXZ(element, mark, -0.35) && element.position[1] + element.dimensions[1] / 2 > floorTop + 0.05))) {
+    throw Error('Audience chamber seating or standing marks do not fit the approved geometry.');
+  }
+  const actors = [
+    { ...palaceScene.actors[0], position: kingPosition, rotationY: -side * Math.PI / 2 },
+    { ...palaceScene.actors[1], position: marks.center, rotationY: side * Math.PI / 2 }
+  ];
+  return { floor, actors, ministerMarks: marks, seatedFootClearance: seatGap };
+}
+
+export function bimbisaraPlacementInspection(spec) {
+  const { seatedFootClearance, ministerMarks } = audienceChamberBlocking(spec);
+  return { seatedFootClearance, ministerMarks };
+}
+
+function resolveAudienceChamberFrame(beat, mark, spec) {
+  const { floor, actors: defaults, ministerMarks: marks } = audienceChamberBlocking(spec);
+  const king = defaults[0];
+  const minister = { ...defaults[1], position: marks[mark] };
+  const [kx, ky, kz] = king.position;
+  const [mx, my, mz] = minister.position;
+  const distance = Math.abs(kx - mx);
+  const side = Math.sign(kx - mx);
+  const centerX = (kx + mx) / 2;
+  const camera = beat.angle === 'two-shot'
+    ? { position: [centerX, (ky + my) / 2 + 1.85, kz + Math.max(3.8, distance * 1.55)], target: [centerX, 1.1, kz], fov: beat.shotSize === 'FULL' ? 38 : 46 }
+    : beat.angle === 'king-ots'
+      ? { position: [kx + side * 0.86, ky + 1.37, kz + 0.87], target: [mx, my + 1.34, mz - 0.45], fov: beat.shotSize === 'CLOSE_UP' ? 32 : 42 }
+      : { position: [mx - side * 0.86, my + 1.75, mz + 0.87], target: [kx, ky + 1.05, kz - 0.35], fov: beat.shotSize === 'CLOSE_UP' ? 32 : 42 };
+  if (camera.position[2] <= kz || !containsXZ(floor, camera.position, 0.1) ||
+    camera.position[1] <= floor.position[1] + floor.dimensions[1] / 2 || camera.position[1] >= spec.roomDimensions[1] ||
+    spec.elements.some((element) => containsXZ(element, camera.position, -0.02) &&
+      Math.abs(camera.position[1] - element.position[1]) <= element.dimensions[1] / 2 + 0.02)) {
+    throw Error('Audience chamber camera intersects the approved location.');
+  }
+  return { actors: [king, minister], camera };
+}
+
+export function createAudienceChamberDialogueScene(spec) {
+  const view = resolveAudienceChamberFrame({ angle: 'two-shot', shotSize: 'WIDE' }, 'center', spec);
+  return { location: spec.name, objects: [], actors: view.actors, shot: { name: 'Dialogue blocking', camera: view.camera } };
+}
+
+export const createBimbisaraDialogueScene = createAudienceChamberDialogueScene;
+
 function resolveFrame(beat, mark, spec) {
+  if (spec.id !== 'palace-hall') return resolveAudienceChamberFrame(beat, mark, spec);
   const floor = spec.elements.find((element) => element.name === 'Floor');
   const platform = spec.elements.find((element) => element.name === 'Platform');
   const seat = spec.elements.find((element) => element.name === 'Throne seat');

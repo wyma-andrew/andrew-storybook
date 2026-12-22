@@ -1,30 +1,50 @@
-# Visual Continuity PoC — session handoff
+# Visual Continuity V1 — session handoff
 
-Latest completed change: Codex-only planning and UI workflow (2026-12-19).
+Updated 2026-12-22. Read AGENTS.md, ARCHITECTURE.md and history/3d-continuity-poc.md before editing. V1 ends at manually generated realistic Google Flow keyframes.
 
-## Decisions to preserve
+## Website workflow
 
-- Isolated Three.js PoC at `/tools/visual-continuity`. Fixed forest registry, character extraction, existing Codex CLI planner and Supabase `blocking_projects` JSON persistence.
-- One existing planner call returns `frameStrategy` (`START_ONLY`, `END_ONLY`, `START_END`), `visualType` (`MICRO_MOTION`, `AI_VIDEO`) and `directorReason`. Prefer single frames, consider neighboring shots and avoid redundant action. Character movement alone does not justify both. `START_END` requires `AI_VIDEO`.
-- Recommended default preview is End for `END_ONLY`, Start otherwise. Both manual frame selection and strategy/type overrides are supported and saved separately. Legacy projects without recommendations default to `START_ONLY` / `AI_VIDEO`; regenerate a plan to receive new AI recommendations.
-- Still prompts describe only the selected keyframe. Full narrative action remains in the plan for future motion prompts. Blocking PNG is the composition authority; approved character reference preserves identity, optional environment reference preserves appearance. For `START_END`, the approved realistic Start image (`Shot-NN-Realistic-Start.png`) can optionally guide the End image, whose own 3D blocking determines composition and geometry.
-- React's committed shot/frame/camera selection drives the renderer, measured visibility, prompt, copy and PNG filename. Avoid imperative pre-commit rendering that caused stale Shot 1 prompts. Do not manually hide landmarks. Bulk prompt/JSON exports contain only required production frames and restore the selected preview afterward.
+- Open [3D Visual Continuity](http://localhost:3000/tools/visual-continuity).
+- Forest retains the existing script, character extraction, Director and predefined environment.
+- For a new royal audience chamber, create a separate narrative-only project and save its script. Select **Analyze approved Master Location** with an approved JPEG (up to 8 MiB). The existing authenticated Worker/Terminal performs one structured analysis and the compiler creates an isolated candidate. Inspect its 3D preview and assumptions before selecting **Approve and save location**. An already approved compiled JSON may be imported instead.
+- Use the existing King/Minister character reference stand-ins, location material and throne asset controls. Prepare references manually in Google Flow, then mark the material and key object approved. These flags and filenames are project-local.
+- Generate three Director shots against the approved location. Select a required blocking frame, export its PNG and copy the ordered Flow prompt. Attach the blocking PNG, visible character references and selected approved material/visible throne reference. The full Master Location image and prior realistic shot are excluded. Generate the realistic shot image manually in Flow.
 
-- Character extraction and shot planning run through Codex CLI only. Previously stored mock projects remain readable and editable, with original provenance.
+## Saved checkpoints
 
-## Key implementation files
+- [Original Palace Dialogue](http://localhost:3000/tools/visual-continuity/24151b03-76fd-43a9-a101-1776dd610dc6): original/Enhanced geometry and saved coverage remain compatible. Legacy Palace migration uses the deterministic Phase 4A snapshot.
+- [Bimbisara Royal Audience Chamber](http://localhost:3000/tools/visual-continuity/4039ce1c-9535-4102-b819-aa7302b7782e): approved right-side inward-facing throne, three rear pillars, open floor and upper-left light. Both location reference approvals saved. Revision 6 contains the regenerated three START_ONLY/MICRO_MOTION shots with unchanged camera choices and actor marks. Use the existing approved King and Minister references as temporary identity stand-ins.
+- Bimbisara reference filenames: Character-King.png, Character-Minister.png, Environment-Materials-Bimbisara-Audience-Chamber.png, Key-Object-Bimbisara-Audience-Chamber-Throne.png. The physical reference images and realistic keyframes are manually managed outside the app.
+- Approved original Palace and Forest projects were not edited during finalization.
 
-- `lib/3d-blocking-planner.ts` — structured schema and existing Codex planner prompt.
-- `app/api/3d-blocking/plan/route.ts` — validate planner output.
-- `lib/3d-blocking-project.ts` — backward-compatible saved settings.
-- `experiments/visual-continuity/director.js` — recommendation/default/override logic.
-- `experiments/visual-continuity/planner.js` — deterministic shot construction.
-- `experiments/visual-continuity/Preview.jsx` — shot selection, Director UI, preview and export.
-- `experiments/visual-continuity/prompt.js`, `reference-filenames.js` — Flow prompts and attachment order/names.
-- `history/3d-continuity-poc.md` — authoritative feature decisions; read before changing the feature.
+## Implementation map
 
-## Verification and scope
+| Files | Responsibility |
+|---|---|
+| app/api/3d-blocking/location/route.ts, lib/dhamma-codex.ts, scripts/dhamma-codex-worker.mts | Existing worker analysis through authenticated website route |
+| experiments/visual-continuity/palace-location-analyzer.mjs, bimbisara-location-analyzer.mjs | Semantic schema, hex normalization, bounded validation, isolated compilation |
+| experiments/visual-continuity/palace-environment.js, scene.js, lighting.js | Deterministic box geometry, renderer, fixed shared lighting and visibility |
+| lib/3d-blocking-project.ts, app/api/3d-blocking/projects/[id]/route.ts | Revisioned location approval, validation and persisted-state protection |
+| experiments/visual-continuity/palace-director.js, app/api/3d-blocking/plan/route.ts | Geometry-derived audience chamber marks, three-shot Director and independent regeneration |
+| experiments/visual-continuity/palace-references.js, app/(app)/tools/visual-continuity/PalacePreview.tsx | Ordered Flow references, approvals and PNG export |
+| app/(app)/tools/visual-continuity/BlockingPreview.tsx, components/dhamma-video/DhammaCliPanel.tsx | Website candidate preview, approval and existing Terminal workflow |
 
-Targeted ESLint, TypeScript and diff checks passed. One mocked browser smoke workflow verified automatic Start/End selection, START_END override and AI_VIDEO enforcement, optional continuity attachment, required-frame JSON export and restored preview. No real AI planning or image/video generation was requested or performed for this change. The working tree contains unrelated in-progress changes; preserve them.
+The approved location snapshot is stored in blocking_projects.state JSON. PATCH compares the persisted snapshot and allows material/key-object approval flags without changing geometry, transforms, lighting or asset identities. The Director only writes its plan. The original Palace uses its established camera/actor coordinates; new chambers derive these from their floor, dais and throne.
 
-Keep future changes targeted. No additional AI calls, broad audits, full test suite, image/video generation or extensive testing unless requested. Read the relevant history entry and only the files needed for the next task.
+## Verification
+
+- TypeScript check and six existing visual-continuity job tests passed.
+- Existing Forest, Palace and Bimbisara state validation passed locally. Approval updates accepted, geometry/approved-location removal rejected. Existing Bimbisara analysis response passed the generalized compiler and location validator without another vision request.
+- Website Bimbisara revision 3 → 6: both reference approvals saved and retained after reload; one successful Director regeneration through existing Codex worker after starting the offline worker. Location and remaining-state fingerprints match the earlier saved snapshot after normalizing reference approval flags. Regenerated shot categories, sizes, marks and frame strategies match the approved choices.
+- Website Shot 03 Flow prompt lists five ordered references, with correct screen positions and camera-relative lighting. Export link has the proper PNG header, filename and 1280×720 dimensions. The in-app browser disallowed downloading the data URL, so local file saving was not independently confirmed.
+
+## Known limitations
+
+- New locations are restricted to supported royal audience chambers: one floor, one raised dais, one inward-facing throne aligned along X, clear central floor and compatible camera bounds. Camera choices are a two-shot and two reverse OTS views. Two fixed dialogue roles/poses; Bimbisara seated placeholder leaves 11 cm foot clearance. No unrestricted 3D reconstruction or modeling.
+- Box-based recipes approximate stone tiled floors, walls, pillars, steps, platforms and throne. Windows, ceilings, curved architecture and detailed carvings are omitted. Directional lighting and dimensions are inferred. The user must visually approve each candidate; one rejected analysis does not alter the project.
+- JPEG input only; manual reference image handling and realistic image generation in Flow. No fresh vision request was needed for the V1 verification.
+- Video, TTS, timeline, AI video and Remotion are outside V1. The validated external micro-motion PoC remains available for later development:
+  - [12-second Bimbisara preview](/Users/waiyanminaung/.codex/visualizations/2026/12/21/01a299b4-c6b7-7861-84a1-048c88d6adb7/Phase-4D/dialogue/Bimbisara-dialogue-12s-preview.mp4)
+  - [6-second CSS subpixel jitter correction](/Users/waiyanminaung/.codex/visualizations/2026/12/21/01a299b4-c6b7-7861-84a1-048c88d6adb7/Phase-4D/dialogue/Bimbisara-Shot01-smooth-micro-motion.mp4)
+
+Stop at V1. Further development requires a separate approved scope.

@@ -8,6 +8,7 @@ import {
   DHAMMA_PLAN_SCHEMA, DHAMMA_TRANSCRIPT_LIMIT, dhammaPlanInstructions, type DhammaPlanInput, type DhammaWorkerStatus,
 } from "../lib/dhamma-video.ts";
 
+import { bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt } from "../experiments/visual-continuity/bimbisara-location-analyzer.mjs";
 import { palaceDirectorSchema, palaceDirectorInstructions } from "../experiments/visual-continuity/palace-director.js";
 import { CHARACTER_SCHEMA, BLOCKING_SCRIPT_LIMIT, blockingBeatSchema, blockingPlanInstructions, characterExtractionInstructions, validCharacters } from "../lib/3d-blocking-planner.ts";
 
@@ -95,14 +96,16 @@ function validInput(input: DhammaPlanInput | null) {
     Array.isArray(input.startTimes) && input.startTimes.every((start) => Number.isFinite(start) && start >= 0 && start < input.durationS);
 }
 
-async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal) {
+async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer) {
   const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-"));
   try {
     const schema = join(cwd, "schema.json");
     const output = join(cwd, "plan.json");
     await writeFile(schema, JSON.stringify(schemaDefinition));
+    const imagePath = join(cwd, "master-location.jpg");
+    if (image) await writeFile(imagePath, image);
     await runCodex([
-      ...codexJobArgs, "--disable", "image_generation", "--output-schema", schema, "--output-last-message", output, "-",
+      ...codexJobArgs, "--disable", "image_generation", ...(image ? ["--image", imagePath] : []), "--output-schema", schema, "--output-last-message", output, "-",
     ], signal, cwd, prompt);
     return JSON.parse(await readFile(output, "utf8"));
   } finally {
@@ -161,10 +164,11 @@ createServer(async (request, response) => {
     return;
   }
 
+  const locationJob = request.url === "/blocking-location";
   const imageJob = request.url === "/image";
   const blockingJob = request.url === "/blocking-plan";
   const characterJob = request.url === "/blocking-characters";
-  if (request.method !== "POST" || (!imageJob && !blockingJob && !characterJob && request.url !== "/plan")) {
+  if (request.method !== "POST" || (!locationJob && !imageJob && !blockingJob && !characterJob && request.url !== "/plan")) {
     send(response, 404, { error: "Not found" });
     return;
   }
@@ -179,7 +183,7 @@ createServer(async (request, response) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) {
       size += chunk.length;
-      if (size > maxRequestBytes) {
+      if (size > (locationJob ? maxImageBytes * 2 : maxRequestBytes)) {
         send(response, 413, { error: "Request is too large" });
         return;
       }
@@ -187,7 +191,11 @@ createServer(async (request, response) => {
     }
     let input = null;
     try { input = JSON.parse(Buffer.concat(chunks).toString()); } catch {}
-    const valid = imageJob
+    const locationImage = locationJob && typeof input?.imageBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(input.imageBase64)
+      ? Buffer.from(input.imageBase64, "base64") : undefined;
+    const valid = locationJob
+      ? locationImage && locationImage.length <= maxImageBytes && locationImage[0] === 0xff && locationImage[1] === 0xd8
+      : imageJob
       ? typeof input?.prompt === "string" && input.prompt.trim() && input.prompt.length <= 8_000
       : blockingJob || characterJob
         ? typeof input?.script === "string" && input.script.trim() && input.script.length <= BLOCKING_SCRIPT_LIMIT && validCharacters(input.characters) && (characterJob || input.characters.length > 0)
@@ -201,14 +209,16 @@ createServer(async (request, response) => {
       return;
     }
     const palaceJob = blockingJob && input.palace !== undefined;
-    if (palaceJob && (input.palace?.context?.id !== "palace-hall" || input.palace.context.version !== 1 ||
+    if (palaceJob && (typeof input.palace?.context?.id !== "string" || !/^[a-z][a-z0-9-]{0,100}$/.test(input.palace.context.id) || input.palace.context.version !== 1 ||
       !Array.isArray(input.palace.previousShots) || input.palace.previousShots.length > 3)) {
       send(response, 400, { error: "Invalid approved Palace context" });
       return;
     }
-    const jobName = palaceJob ? "Palace director plan" : imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
+    const jobName = locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
     console.log(`Running ${jobName}`);
-    const result = imageJob
+    const result = locationJob
+      ? await buildStructuredPlan(bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt, controller.signal, locationImage)
+      : imageJob
       ? await generateImage(input.prompt, controller.signal)
       : blockingJob
         ? palaceJob

@@ -109,3 +109,12 @@ export function extractBlockingCharactersWithCodex(config: WorkerConfig, script:
 export function planPalaceWithCodex(config: WorkerConfig, script: string, characters: CharacterAsset[], context: ReturnType<typeof palaceDirectorContext>, previousShots: PalaceDirectorBeat[], signal: AbortSignal) {
   return requestBlockingJob(config, "blocking-plan", script, characters, signal, { context, previousShots });
 }
+
+export async function analyzeLocationWithCodex(config: WorkerConfig, imageBase64: string, signal: AbortSignal) {
+  const response = await requestWorker(config, "blocking-location", {
+    method: "POST", body: JSON.stringify({ imageBase64 }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
+  });
+  if (!response.ok) throw Error(`Location analyzer worker returned ${response.status}.`);
+  return response.json();
+}
