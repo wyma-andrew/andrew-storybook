@@ -8,7 +8,7 @@ export default async function VisualContinuityPage() {
 
   return (
     <>
-      <TopBar><div className="flex items-center gap-2 text-[19px] font-medium"><Box size={19} /> 3D Visual Continuity</div></TopBar>
+      <TopBar><div className="flex items-center gap-2 text-[19px] font-medium"><Box size={19} /> Buddha Story Studio</div></TopBar>
       <Body><BlockingProjects /></Body>
     </>
   );

@@ -1,12 +1,13 @@
-# Visual Continuity V1 — session handoff
+# Buddha Story Studio V1 — production handoff
 
 Updated 2026-12-22. Read AGENTS.md, ARCHITECTURE.md and history/3d-continuity-poc.md before editing. V1 ends at manually generated realistic Google Flow keyframes.
 
 ## Website workflow
 
-- Open [3D Visual Continuity](http://localhost:3000/tools/visual-continuity).
+- Open **Buddha Story Studio** in the main menu ([existing project list](http://localhost:3000/tools/visual-continuity)). The original project URLs and records remain valid. New projects start with a blank narrative, no characters and no approved location. The Tools grid contains Video Cutter and Voices.
+- The [Visual Continuity Lab](http://localhost:3000/labs/visual-continuity) preserves the Palace PoC template and comparison controls, using the same projects and components. Open directly when testing. Existing saved Palace and Bimbisara projects remain accessible in the Studio.
 - Forest retains the existing script, character extraction, Director and predefined environment.
-- For a new royal audience chamber, create a separate narrative-only project and save its script. Select **Analyze approved Master Location** with an approved JPEG (up to 8 MiB). The existing authenticated Worker/Terminal performs one structured analysis and the compiler creates an isolated candidate. Inspect its 3D preview and assumptions before selecting **Approve and save location**. An already approved compiled JSON may be imported instead.
+- For a new royal audience chamber, create a separate narrative-only project and save its script before location approval. Analyze the Master Location before character extraction. Select **Analyze approved Master Location** with an approved JPEG (up to 8 MiB). The existing authenticated Worker/Terminal performs one structured analysis and the compiler creates an isolated candidate. Inspect its 3D preview and assumptions before selecting **Approve and save location**. An already approved compiled JSON may be imported instead.
 - Use the existing King/Minister character reference stand-ins, location material and throne asset controls. Prepare references manually in Google Flow, then mark the material and key object approved. These flags and filenames are project-local.
 - Generate three Director shots against the approved location. Select a required blocking frame, export its PNG and copy the ordered Flow prompt. Attach the blocking PNG, visible character references and selected approved material/visible throne reference. The full Master Location image and prior realistic shot are excluded. Generate the realistic shot image manually in Flow.
 
@@ -33,6 +34,8 @@ The approved location snapshot is stored in blocking_projects.state JSON. PATCH 
 
 ## Verification
 
+- Production release: TypeScript and six existing visual-continuity tests passed. Blank ordinary creation and legacy Palace/Bimbisara state validation passed. A read-only website smoke check confirmed the main menu, Tools card removal, lab-specific controls, draft Master Location upload, saved Forest, Palace and Bimbisara shots, Bimbisara reference approvals, PNG export and Flow prompt controls. No production project records were changed. The existing authenticated Worker/Terminal analysis and candidate approval paths were retained without invoking new AI jobs.
+
 - TypeScript check and six existing visual-continuity job tests passed.
 - Existing Forest, Palace and Bimbisara state validation passed locally. Approval updates accepted, geometry/approved-location removal rejected. Existing Bimbisara analysis response passed the generalized compiler and location validator without another vision request.
 - Website Bimbisara revision 3 → 6: both reference approvals saved and retained after reload; one successful Director regeneration through existing Codex worker after starting the offline worker. Location and remaining-state fingerprints match the earlier saved snapshot after normalizing reference approval flags. Regenerated shot categories, sizes, marks and frame strategies match the approved choices.
@@ -42,6 +45,7 @@ The approved location snapshot is stored in blocking_projects.state JSON. PATCH 
 
 - New locations are restricted to supported royal audience chambers: one floor, one raised dais, one inward-facing throne aligned along X, clear central floor and compatible camera bounds. Camera choices are a two-shot and two reverse OTS views. Two fixed dialogue roles/poses; Bimbisara seated placeholder leaves 11 cm foot clearance. No unrestricted 3D reconstruction or modeling.
 - Box-based recipes approximate stone tiled floors, walls, pillars, steps, platforms and throne. Windows, ceilings, curved architecture and detailed carvings are omitted. Directional lighting and dimensions are inferred. The user must visually approve each candidate; one rejected analysis does not alter the project.
+- The Studio and Lab retain the existing Movie Recap access gate; AI analysis and Director jobs additionally require the existing configured admin Codex worker.
 - JPEG input only; manual reference image handling and realistic image generation in Flow. No fresh vision request was needed for the V1 verification.
 - Video, TTS, timeline, AI video and Remotion are outside V1. The validated external micro-motion PoC remains available for later development:
   - [12-second Bimbisara preview](/Users/waiyanminaung/.codex/visualizations/2026/12/21/01a299b4-c6b7-7861-84a1-048c88d6adb7/Phase-4D/dialogue/Bimbisara-dialogue-12s-preview.mp4)

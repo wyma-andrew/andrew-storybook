@@ -31,6 +31,7 @@ function ProjectEditor({ project, onImported }: { project: BlockingProject; onIm
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
   const [candidate, setCandidate] = useState<LocationCandidate | null>(null);
+  const [savedNarrative, setSavedNarrative] = useState(project.state.script);
   const { openFilePicker: pickMaster } = useFilePicker<HTMLDivElement>({
     accept: "image/jpeg,.jpg,.jpeg",
     onChange: async (_files, files) => {
@@ -66,7 +67,7 @@ function ProjectEditor({ project, onImported }: { project: BlockingProject; onIm
   }
 
   async function approveCandidate() {
-    if (!candidate) return;
+    if (!candidate || !savedNarrative.trim()) return;
     setImporting(true);
     setImportError("");
     try { await importLocation(candidate.locationSpec); }
@@ -96,17 +97,19 @@ function ProjectEditor({ project, onImported }: { project: BlockingProject; onIm
     const { data, error } = await trigger({ params: { id: project.id }, body: { revision: revision.current, state }, invalidate: ["3d-blocking/projects", `3d-blocking/projects/${project.id}`] });
     if (!data) throw Error(error?.error ?? "Could not save the project.");
     revision.current = data.revision;
+    setSavedNarrative(data.state.script);
   }
   return <>
     {!project.state.characters.length && !project.state.beats.length && !project.state.locationSpec &&
       <div className="mx-auto max-w-5xl px-4 pt-4 sm:px-6">
+        <p className="mb-2 text-sm text-fg-2">For a royal audience chamber, analyze the approved Master Location before character extraction. Save your narrative before approving the location.</p>
         <div className="flex flex-wrap gap-2">
         <Button variant="outlined" disabled={importing} onClick={() => void pickMaster({ multiple: false })}>Analyze approved Master Location</Button>
-        <Button variant="outlined" disabled={importing} onClick={() => void openFilePicker({ multiple: false })}>{importing ? "Importing approved location…" : "Import approved dialogue location"}</Button>
+        <Button variant="outlined" disabled={importing || !savedNarrative.trim()} onClick={() => void openFilePicker({ multiple: false })}>{importing ? "Importing approved location…" : "Import approved dialogue location"}</Button>
         </div>
         {candidate && <div className="mt-3 space-y-3">
           <CandidatePreview candidate={candidate} />
-          <Button disabled={importing} onClick={() => void approveCandidate()}>Approve and save location</Button>
+          <Button disabled={importing || !savedNarrative.trim()} onClick={() => void approveCandidate()}>Approve and save location</Button>
         </div>}
         {importError && <p className="mt-2 text-sm text-danger" role="alert">{importError}</p>}
       </div>}
@@ -114,12 +117,12 @@ function ProjectEditor({ project, onImported }: { project: BlockingProject; onIm
   </>;
 }
 
-export function BlockingPreview({ id }: { id: string }) {
+export function BlockingPreview({ id, lab = false }: { id: string; lab?: boolean }) {
   const [imported, setImported] = useState<BlockingProject | null>(null);
   const { data, loading, error } = useRead((api) => api("3d-blocking/projects/:id").GET({ params: { id } }));
   if (loading && !data) return <p className="p-6 text-fg-2">Loading project…</p>;
   if (!data) return <p role="alert" className="p-6 text-danger">{error?.error ?? "Project not found."}</p>;
   const project = imported?.id === data.id && imported.revision > data.revision ? imported : data;
-  if (project.state.palace) return <PalacePreview key={project.id} project={project} />;
+  if (project.state.palace) return <PalacePreview key={project.id} project={project} lab={lab} />;
   return <ProjectEditor key={project.id} project={project} onImported={setImported} />;
 }

@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { palaceCharacters } from "@/experiments/visual-continuity/palace-references";
 import { palaceScene, palaceDialogueCoverage, palaceKeyObjects } from "@/experiments/visual-continuity/palace";
 import { BLOCKING_SCRIPT_LIMIT, validCharacters, type BlockingBeat, type CharacterAsset, type FrameStrategy, type VisualType } from "./3d-blocking-planner";
-import { buildPlan, TEST_SCRIPT } from "@/experiments/visual-continuity/planner";
+import { buildPlan } from "@/experiments/visual-continuity/planner";
 import { FRAME_STRATEGIES, VISUAL_TYPES } from "@/experiments/visual-continuity/director";
 import { ENVIRONMENT_MATERIAL_REFERENCE_FILENAME, LEGACY_APPEARANCE_REFERENCE_FILENAME, LEGACY_LOCATION_REFERENCE_FILENAME } from "@/experiments/visual-continuity/reference-filenames";
 
@@ -58,7 +58,7 @@ export type LocationCandidate = {
 };
 export type BlockingProjectSummary = { id: string; name: string; updated_at: string };
 export type BlockingProject = BlockingProjectSummary & { revision: number; state: BlockingProjectState };
-export const EMPTY_BLOCKING_STATE: BlockingProjectState = { script: TEST_SCRIPT, extractedScript: null, characters: [], beats: [], provider: null, selected: 0, preset: "front" };
+export const EMPTY_BLOCKING_STATE: BlockingProjectState = { script: "", extractedScript: null, characters: [], beats: [], provider: null, selected: 0, preset: "front" };
 
 export const PALACE_BLOCKING_STATE: BlockingProjectState = { ...EMPTY_BLOCKING_STATE, script: "The king sits on his throne and speaks with the standing minister.", palace: palaceScene, locationSpec: createPalaceLocation(), palaceEnvironment: "original" };
 

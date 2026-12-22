@@ -1,6 +1,6 @@
 # 3D visual continuity proof of concept
 
-Covers: `experiments/visual-continuity/`, `app/(app)/tools/visual-continuity/`, `app/api/3d-blocking/`, `lib/3d-blocking-planner.ts`, `lib/3d-blocking-project.ts`, `supabase/migrations/20261219160000_blocking_projects.sql`, `lib/dhamma-codex.ts` and `scripts/dhamma-codex-worker.mts` (blocking endpoint).
+Covers: `experiments/visual-continuity/`, `app/(app)/tools/visual-continuity/`, `app/(app)/labs/visual-continuity/`, `app/api/3d-blocking/`, `lib/3d-blocking-planner.ts`, `lib/3d-blocking-project.ts`, `supabase/migrations/20261219160000_blocking_projects.sql`, `lib/dhamma-codex.ts` and `scripts/dhamma-codex-worker.mts` (blocking endpoint).
 
 ## 2026-12-19 — Test spatial continuity in a standalone scene
 
@@ -184,3 +184,13 @@ Reuse the authenticated Codex Worker/Terminal from the empty project editor to a
 Enable the existing reference approval and visibility-aware Flow controls for approved chambers. References are manually managed filename associations; the Master Location and previous realistic shots are not automatic attachments. Preserve the persisted approval scope and geometry, transforms, materials, lighting and asset identity in revision-checked PATCH requests, allowing material and throne approval flags to change. Director regeneration updates its separate plan only. Forest compatibility and Palace's original coverage and migration are preserved.
 
 V1 ends with manually generated realistic stills in Google Flow. The earlier external micro-motion preview and CSS subpixel correction remain separate artifacts; there is no Remotion or video integration. No new asset generation or vision analysis was run during finalization. The Bimbisara revision 3 to 6 website check saved the two approved reference flags and regenerated one three-shot Director plan using the existing signed-in worker. The saved location fingerprint (with approval flags normalized) and remaining non-Director state matched revision 3; all three camera categories, shot sizes, marks and START_ONLY strategies matched. Reload retained approvals. Shot 03 exposed the correct five ordered attachments and a 1280x720 PNG payload. The in-app browser blocked its data-URL download; regular browser file saving was not confirmed.
+
+## 2026-12-22 — Blank new project
+
+Start ordinary saved projects with an empty narrative and no references. The Forest material prompt becomes available once character extraction produces identities; previously approved material references remain visible. Keep the explicitly named Palace Dialogue PoC template and standalone experiment sample script available for their intended demo use. Do not migrate existing saved narratives.
+
+## 2026-12-22 — Buddha Story Studio production release
+
+Expose V1 as Buddha Story Studio using the existing project URLs and persistence. Ordinary creation starts with blank narrative, characters and location; retain the explicitly seeded Palace template and legacy coverage/environment comparisons through the separate Visual Continuity Lab route. The production workspace shows saved Director coverage when available and existing legacy shots otherwise. For a newly approved chamber, show the approved blocking before planning and expose production frame export and shot prompts after a Director plan exists. Require a saved narrative before candidate approval/import, matching server validation. Preserve the JSON import path and existing asset controls. Neither the location/shot planner nor the permission boundaries change; no new AI jobs, render features, external assets or schema migration are needed.
+
+One read-only website navigation smoke check confirmed Studio list, duplicate Tools card removal, lab-specific controls, the draft's Master Location upload entry, and existing Forest (four shots), original Palace (three shots), and Bimbisara (three shots and both approved location references) editors with export and Flow prompt controls available. TypeScript, six existing visual-continuity job tests and blank/legacy state checks passed. No new analysis or regeneration was called during release; the earlier V1 verification remains the evidence for worker-backed planning and candidate compilation.

@@ -62,17 +62,18 @@ app/
     (dhamma-video)/
       dhamma-video/            Sermon visual editor, preview, and MP4 export (URL: /dhamma-video)
     account/                   Email display and password change
-    tools/                     Grid of secondary tools; visual-continuity/ lists saved 3D blocking projects and /:id opens the editor
+    tools/                     Grid of secondary tools; visual-continuity/ is Buddha Story Studio, with saved projects and /:id editor
     admin/                     User manager: accounts and per-user feature access
     no-access/                 Shown when a feature is not enabled for the account
     labs/voice/                Burmese narration test bench: project list + per-project line editor
     labs/prompt/               Admin-only Stories Lab (Prompt Lab): inspect, edit, run and compare storyboard and asset prompts
+    labs/visual-continuity/    Experimental Palace template and comparison controls using the existing Studio components
     settings/                  Read-only styles and system prompts
   sign-in/, sign-up/           Supabase Auth UI (standalone Frame, no sidebar, no session yet)
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Dhamma Video, Tools (`/tools`: Voices, Video Cutter, 3D Visual Continuity via `components/other-tools.ts`), Admin.
+  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Buddha Story Studio, Dhamma Video, Tools (`/tools`: Voices, Video Cutter via `components/other-tools.ts`), Admin.
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)

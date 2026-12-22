@@ -328,7 +328,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
         <div className="space-y-2">
           {[
             ...characters.map((character) => ({ id: character.id, name: character.name, kind: 'Character', filename: characterReferenceFilename(character, characters), prompt: characterReferencePrompt(character) })),
-            { id: 'location', name: 'Forest path', kind: 'Environment Material Reference (optional)', filename: ENVIRONMENT_MATERIAL_REFERENCE_FILENAME, prompt: locationReferencePrompt() }
+            ...(characters.length || environmentMaterialApproved ? [{ id: 'location', name: 'Forest path', kind: 'Environment Material Reference (optional)', filename: ENVIRONMENT_MATERIAL_REFERENCE_FILENAME, prompt: locationReferencePrompt() }] : [])
           ].map((asset) => (
             <article key={asset.id} className="rounded-lg border border-line bg-panel p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">

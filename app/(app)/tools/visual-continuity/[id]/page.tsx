@@ -8,7 +8,7 @@ export default async function BlockingProjectPage({ params }: { params: Promise<
   await requireFeaturePage("movie_recap");
   const { id } = await params;
   return <>
-    <TopBar><LinkButton variant="ghost" href="/tools/visual-continuity"><ChevronLeft size={16} /> 3D Projects</LinkButton></TopBar>
+    <TopBar><LinkButton variant="ghost" href="/tools/visual-continuity"><ChevronLeft size={16} /> Buddha Story Studio</LinkButton></TopBar>
     <Body><BlockingPreview id={id} /></Body>
   </>;
 }

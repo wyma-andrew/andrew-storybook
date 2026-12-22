@@ -429,3 +429,8 @@ static route needs the same.
 ## 2026-12-19 — 3D Visual Continuity in Tools
 
 The local Three.js experiment has a card under `/tools` and a page at `/tools/visual-continuity`. It uses the established Movie Recap feature gate for secondary tools and shares the standalone preview component.
+
+
+## 2026-12-22 — Buddha Story Studio V1 main navigation
+
+Promote the existing Visual Continuity project list and editor to a dedicated Buddha Story Studio sidebar entry, retaining the established `/tools/visual-continuity` and project deep links. Remove its duplicate Tools card. The Movie Recap feature gate continues to govern project access; the existing admin-only Codex worker gate remains. Keep comparison controls and demo creation at the separate `/labs/visual-continuity` route using the same list/editor and records. The lab is reachable directly by URL without adding another production navigation entry. This supersedes the 2026-12-19 Tools-card navigation decision.
