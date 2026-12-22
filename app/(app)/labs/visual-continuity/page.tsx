@@ -1,7 +1,7 @@
 import { FlaskConical } from "lucide-react";
 import { Body, TopBar } from "@/components/ui/Layout";
 import { requireFeaturePage } from "@/lib/api/feature-page";
-import { BlockingProjects } from "../../tools/visual-continuity/BlockingProjects";
+import { BlockingProjects } from "@/components/visual-continuity/BlockingProjects";
 
 export default async function VisualContinuityLabPage() {
   await requireFeaturePage("movie_recap");

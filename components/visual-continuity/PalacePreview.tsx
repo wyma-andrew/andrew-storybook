@@ -68,7 +68,8 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
   const reference = !locationReview && characters.length === 2 && currentFrame
     ? palaceShotPrompt(selected, characters, currentFrame.observation, viewCamera, referenceModes, materialAttached, keyObjectApprovals, enhanced, locationSpec, filename)
     : null;
-  const { trigger, loading: saving } = useWrite((api) => api("3d-blocking/projects/:id").PATCH());
+  const projectsPath = lab ? "3d-blocking/projects" : "visual-continuity/projects";
+  const { trigger, loading: saving } = useWrite((api) => api(lab ? "3d-blocking/projects/:id" : "visual-continuity/projects/:id").PATCH());
 
   useEffect(() => {
     if (!viewport.current) return;
@@ -98,7 +99,7 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
         revision: project.revision,
         state: { ...rest, locationSpec: state.locationSpec ?? locationSpec, palaceEnvironment: state.palaceEnvironment ?? "original" },
       },
-      invalidate: ["3d-blocking/projects", `3d-blocking/projects/${project.id}`],
+      invalidate: [projectsPath, `${projectsPath}/${project.id}`],
     });
     if (result.data) setSavedProject(result.data);
     else setError(result.error?.error ?? "Could not save project.");
@@ -117,7 +118,7 @@ export function PalacePreview({ project: loadedProject, lab = false }: { project
     setError("");
     setPlanning(true);
     try {
-      const updated = await buildPalacePlan(project.id, project.revision);
+      const updated = await buildPalacePlan(project.id, project.revision, lab);
       setSavedProject(updated);
       setDirectorMode(true);
       setSelected(0);

@@ -16,9 +16,9 @@ type LogEntry = { id: string; time: Date; message: string };
 const PlanContext = createContext<{
   buildPlan: (input: PlanRequest) => Promise<PlanResult>;
   planning: boolean;
-  buildBlockingPlan: (script: string, characters: CharacterAsset[]) => Promise<BlockingBeat[]>;
+  buildBlockingPlan: (script: string, characters: CharacterAsset[], lab?: boolean) => Promise<BlockingBeat[]>;
   analyzeLocation: (input: { imageBase64: string; filename: string; name: string }) => Promise<LocationCandidate>;
-  buildPalacePlan: (projectId: string, revision: number) => Promise<BlockingProject>;
+  buildPalacePlan: (projectId: string, revision: number, lab?: boolean) => Promise<BlockingProject>;
   extractBlockingCharacters: (script: string, characters: CharacterAsset[]) => Promise<CharacterAsset[]>;
 } | null>(null);
 
@@ -73,6 +73,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const { trigger: extractCharacters } = useWrite((api) => api("3d-blocking/characters").POST());
   const { trigger: locationAnalysis } = useWrite((api) => api("3d-blocking/location").POST());
   const { trigger: blockingPlan } = useWrite((api) => api("3d-blocking/plan").POST());
+  const { trigger: studioPlan } = useWrite((api) => api("visual-continuity/plan").POST());
   const { trigger: connect, loading: connecting } = useWrite((api) => api("dhamma-video/worker").POST());
 
   function log(message: string) {
@@ -99,10 +100,10 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
     }
   }
 
-  async function buildBlockingPlan(script: string, characters: CharacterAsset[]): Promise<BlockingBeat[]> {
+  async function buildBlockingPlan(script: string, characters: CharacterAsset[], lab = true): Promise<BlockingBeat[]> {
     log("Building 3D blocking plan with Codex");
     try {
-      const result = await blockingPlan({ body: { script, characters }, invalidate: false });
+      const result = await (lab ? blockingPlan : studioPlan)({ body: { script, characters }, invalidate: false });
       if (!result.data) throw Error(result.error?.error ?? "Could not build the 3D blocking plan.");
       log(`Codex returned ${result.data.beats.length} shots`);
       return result.data.beats;
@@ -125,10 +126,11 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
     }
   }
 
-  async function buildPalacePlan(projectId: string, revision: number): Promise<BlockingProject> {
+  async function buildPalacePlan(projectId: string, revision: number, lab = true): Promise<BlockingProject> {
     log("Planning Palace dialogue with Codex");
     try {
-      const result = await blockingPlan({ body: { palaceProjectId: projectId, revision }, invalidate: ["3d-blocking/projects", `3d-blocking/projects/${projectId}`] });
+      const projectsPath = lab ? "3d-blocking/projects" : "visual-continuity/projects";
+      const result = await (lab ? blockingPlan : studioPlan)({ body: { palaceProjectId: projectId, revision }, invalidate: [projectsPath, `${projectsPath}/${projectId}`] });
       if (!result.data?.palaceProject) throw Error(result.error?.error ?? "Could not plan Palace dialogue.");
       log("Codex saved three Palace director shots");
       return result.data.palaceProject;

@@ -9,16 +9,17 @@ import { Button } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
 
 export function BlockingProjects({ lab = false }: { lab?: boolean } = {}) {
-  const basePath = lab ? "/labs/visual-continuity" : "/tools/visual-continuity";
-  const { data, loading, error } = useRead((api) => api("3d-blocking/projects").GET());
-  const { trigger, loading: creating } = useWrite((api) => api("3d-blocking/projects").POST());
+  const basePath = lab ? "/labs/visual-continuity" : "/visual-continuity";
+  const projectsPath = lab ? "3d-blocking/projects" : "visual-continuity/projects";
+  const { data, loading, error } = useRead((api) => api(projectsPath).GET());
+  const { trigger, loading: creating } = useWrite((api) => api(projectsPath).POST());
   const router = useRouter();
   const [name, setName] = useState("");
   const [createError, setCreateError] = useState("");
 
   async function createProject(palace = false) {
     setCreateError("");
-    const result = await trigger({ body: palace ? { name: name.trim() || "Palace Dialogue PoC", template: "palace-dialogue" } : { name: name.trim() || "Untitled project" } });
+    const result = await trigger({ body: lab && palace ? { name: name.trim() || "Palace Dialogue PoC", template: "palace-dialogue" } : { name: name.trim() || "Untitled project" } });
     if (result.data) router.push(`${basePath}/${result.data.id}`);
     else setCreateError(result.error?.error ?? "Could not create project.");
   }

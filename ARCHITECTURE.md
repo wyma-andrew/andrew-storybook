@@ -62,12 +62,13 @@ app/
     (dhamma-video)/
       dhamma-video/            Sermon visual editor, preview, and MP4 export (URL: /dhamma-video)
     account/                   Email display and password change
-    tools/                     Grid of secondary tools; visual-continuity/ is Buddha Story Studio, with saved projects and /:id editor
+    tools/                     Grid of secondary tools; legacy visual-continuity URLs redirect to the Lab
+    visual-continuity/         Buddha Story Studio production project list and /:id editor
     admin/                     User manager: accounts and per-user feature access
     no-access/                 Shown when a feature is not enabled for the account
     labs/voice/                Burmese narration test bench: project list + per-project line editor
     labs/prompt/               Admin-only Stories Lab (Prompt Lab): inspect, edit, run and compare storyboard and asset prompts
-    labs/visual-continuity/    Experimental Palace template and comparison controls using the existing Studio components
+    labs/visual-continuity/    Experimental Palace template and comparison controls using separate Lab records
     settings/                  Read-only styles and system prompts
   sign-in/, sign-up/           Supabase Auth UI (standalone Frame, no sidebar, no session yet)
 
@@ -601,6 +602,7 @@ auth.users
 
 auth.users
   -> blocking_projects.owner_id
+  -> visual_continuity_projects.owner_id
   -> movie_recap_projects.owner_id
        -> movie_recap_episodes.project_id
        -> movie_recap_social_posts.project_id
@@ -620,7 +622,7 @@ voice_over_segments.start_shot_id / end_shot_id -> shots.id
 | `shots` | Ordered prompts (image, video, optional sound), overrides, references, beat, framing scale, motion mode, and continuity state |
 | `voice_over_segments` | Anonymous narration snapshots, overrides, and inclusive shot ranges |
 | `prompt_lab_runs` | Prompt Lab sandbox runs (storyboard or asset extraction): prompts as sent, model, context, raw/parsed output, usage, optional source asset run |
-| `blocking_projects` | Owned, revisioned 3D blocking project JSON: script, character descriptors, shot plans, frame settings and reference approvals. Forest retains its existing predefined environment and planner. Palace and supported royal audience chambers store independent versioned location snapshots (geometry, transforms, materials, lighting and asset metadata). The semantic compiler expands bounded box recipes. The authenticated `3d-blocking/location` endpoint uses the existing Codex worker and returns an isolated candidate, camera and assumptions for visual approval; an explicit project PATCH imports it into an empty narrative draft. The Director plans three dialogue shots against the approved snapshot; regeneration writes only the Director plan. PATCH compares the previously persisted approved snapshot, permitting reference approval flags while protecting geometry, lighting and asset identities. Palace legacy coverage and Forest records remain compatible. The shared preview exports PNGs and composes visibility-aware ordered Flow references; realistic images are generated manually in Flow. |
+| `visual_continuity_projects`, `blocking_projects` | Independent production and Lab tables respectively, with the same owner-scoped revisioned project JSON: script, character descriptors, shot plans, frame settings and reference approvals. Forest retains its existing predefined environment and planner. Palace and supported royal audience chambers store independent versioned location snapshots (geometry, transforms, materials, lighting and asset metadata). The semantic compiler expands bounded box recipes. The authenticated `3d-blocking/location` endpoint uses the existing Codex worker and returns an isolated candidate, camera and assumptions for visual approval; an explicit project PATCH imports it into an empty narrative draft. The Director plans three dialogue shots against the approved snapshot; regeneration writes only the Director plan. PATCH compares the previously persisted approved snapshot, permitting reference approval flags while protecting geometry, lighting and asset identities. Palace legacy coverage and Forest records remain compatible. Production project reads, writes and Director regeneration use `/api/visual-continuity/projects` and `/api/visual-continuity/plan`; Lab uses `/api/3d-blocking`. Stable UI lives in `components/visual-continuity`. The shared preview exports PNGs and composes visibility-aware ordered Flow references; realistic images are generated manually in Flow. |
 | `movie_recap_projects` | Recap source metadata, resumable upload state, configuration, and readiness |
 | `movie_recap_episodes` | Named beat ranges with their own narration script, run status, and one rendered MP4 |
 | `movie_recap_range_renders` | Legacy: rows from the removed beat-range render; nothing reads it |

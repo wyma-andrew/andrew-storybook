@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, useFilePicker } from "@geckoui/geckoui";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { useRead, useWrite } from "@/lib/spoosh";
-import { VisualContinuityPreview } from "@/experiments/visual-continuity/Preview";
+import { VisualContinuityPreview } from "./ForestPreview";
 import type { BlockingProject, BlockingProjectState, LocationCandidate } from "@/lib/3d-blocking-project";
 
 import { createPreview } from "@/experiments/visual-continuity/scene";
@@ -24,9 +24,10 @@ function CandidatePreview({ candidate }: { candidate: LocationCandidate }) {
   </div>;
 }
 
-function ProjectEditor({ project, onImported }: { project: BlockingProject; onImported: (project: BlockingProject) => void }) {
+function ProjectEditor({ project, onImported, lab }: { project: BlockingProject; onImported: (project: BlockingProject) => void; lab: boolean }) {
   const { buildBlockingPlan, extractBlockingCharacters, analyzeLocation } = useDhammaPlan();
-  const { trigger } = useWrite((api) => api("3d-blocking/projects/:id").PATCH());
+  const projectsPath = lab ? "3d-blocking/projects" : "visual-continuity/projects";
+  const { trigger } = useWrite((api) => api(lab ? "3d-blocking/projects/:id" : "visual-continuity/projects/:id").PATCH());
   const revision = useRef(project.revision);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
@@ -61,7 +62,7 @@ function ProjectEditor({ project, onImported }: { project: BlockingProject; onIm
   async function importLocation(approvedDialogueLocation: NonNullable<BlockingProjectState["locationSpec"]>) {
     const { data, error } = await trigger({ params: { id: project.id },
       body: { revision: revision.current, approvedDialogueLocation },
-      invalidate: ["3d-blocking/projects", `3d-blocking/projects/${project.id}`] });
+      invalidate: [projectsPath, `${projectsPath}/${project.id}`] });
     if (!data) throw Error(error?.error ?? "Could not import the approved dialogue location.");
     onImported(data);
   }
@@ -94,7 +95,7 @@ function ProjectEditor({ project, onImported }: { project: BlockingProject; onIm
   });
 
   async function saveProject(state: BlockingProjectState) {
-    const { data, error } = await trigger({ params: { id: project.id }, body: { revision: revision.current, state }, invalidate: ["3d-blocking/projects", `3d-blocking/projects/${project.id}`] });
+    const { data, error } = await trigger({ params: { id: project.id }, body: { revision: revision.current, state }, invalidate: [projectsPath, `${projectsPath}/${project.id}`] });
     if (!data) throw Error(error?.error ?? "Could not save the project.");
     revision.current = data.revision;
     setSavedNarrative(data.state.script);
@@ -113,16 +114,16 @@ function ProjectEditor({ project, onImported }: { project: BlockingProject; onIm
         </div>}
         {importError && <p className="mt-2 text-sm text-danger" role="alert">{importError}</p>}
       </div>}
-    <VisualContinuityPreview projectName={project.name} initialState={project.state} generateAI={buildBlockingPlan} extractAI={extractBlockingCharacters} saveProject={saveProject} />
+    <VisualContinuityPreview projectName={project.name} initialState={project.state} generateAI={(script, characters) => buildBlockingPlan(script, characters, lab)} extractAI={extractBlockingCharacters} saveProject={saveProject} />
   </>;
 }
 
 export function BlockingPreview({ id, lab = false }: { id: string; lab?: boolean }) {
   const [imported, setImported] = useState<BlockingProject | null>(null);
-  const { data, loading, error } = useRead((api) => api("3d-blocking/projects/:id").GET({ params: { id } }));
+  const { data, loading, error } = useRead((api) => api(lab ? "3d-blocking/projects/:id" : "visual-continuity/projects/:id").GET({ params: { id } }));
   if (loading && !data) return <p className="p-6 text-fg-2">Loading project…</p>;
   if (!data) return <p role="alert" className="p-6 text-danger">{error?.error ?? "Project not found."}</p>;
   const project = imported?.id === data.id && imported.revision > data.revision ? imported : data;
   if (project.state.palace) return <PalacePreview key={project.id} project={project} lab={lab} />;
-  return <ProjectEditor key={project.id} project={project} onImported={setImported} />;
+  return <ProjectEditor key={project.id} project={project} onImported={setImported} lab={lab} />;
 }

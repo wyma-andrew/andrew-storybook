@@ -4,17 +4,17 @@ Updated 2026-12-22. Read AGENTS.md, ARCHITECTURE.md and history/3d-continuity-po
 
 ## Website workflow
 
-- Open **Buddha Story Studio** in the main menu ([existing project list](http://localhost:3000/tools/visual-continuity)). The original project URLs and records remain valid. New projects start with a blank narrative, no characters and no approved location. The Tools grid contains Video Cutter and Voices.
-- The [Visual Continuity Lab](http://localhost:3000/labs/visual-continuity) preserves the Palace PoC template and comparison controls, using the same projects and components. Open directly when testing. Existing saved Palace and Bimbisara projects remain accessible in the Studio.
+- Open **Buddha Story Studio** in the main menu ([production project list](http://localhost:3000/visual-continuity)). Production uses a separate initially empty `visual_continuity_projects` table. Original test project URLs redirect to the Lab; no test project records were copied. New projects start with a blank narrative, no characters and no approved location. The Tools grid contains Video Cutter and Voices.
+- The [Visual Continuity Lab](http://localhost:3000/labs/visual-continuity) preserves the Palace PoC template and comparison controls, using separate `blocking_projects` records and shared stable components. Open directly when testing. Existing saved Palace and Bimbisara projects remain accessible in the Lab.
 - Forest retains the existing script, character extraction, Director and predefined environment.
 - For a new royal audience chamber, create a separate narrative-only project and save its script before location approval. Analyze the Master Location before character extraction. Select **Analyze approved Master Location** with an approved JPEG (up to 8 MiB). The existing authenticated Worker/Terminal performs one structured analysis and the compiler creates an isolated candidate. Inspect its 3D preview and assumptions before selecting **Approve and save location**. An already approved compiled JSON may be imported instead.
 - Use the existing King/Minister character reference stand-ins, location material and throne asset controls. Prepare references manually in Google Flow, then mark the material and key object approved. These flags and filenames are project-local.
 - Generate three Director shots against the approved location. Select a required blocking frame, export its PNG and copy the ordered Flow prompt. Attach the blocking PNG, visible character references and selected approved material/visible throne reference. The full Master Location image and prior realistic shot are excluded. Generate the realistic shot image manually in Flow.
 
-## Saved checkpoints
+## Saved Lab checkpoints
 
-- [Original Palace Dialogue](http://localhost:3000/tools/visual-continuity/24151b03-76fd-43a9-a101-1776dd610dc6): original/Enhanced geometry and saved coverage remain compatible. Legacy Palace migration uses the deterministic Phase 4A snapshot.
-- [Bimbisara Royal Audience Chamber](http://localhost:3000/tools/visual-continuity/4039ce1c-9535-4102-b819-aa7302b7782e): approved right-side inward-facing throne, three rear pillars, open floor and upper-left light. Both location reference approvals saved. Revision 6 contains the regenerated three START_ONLY/MICRO_MOTION shots with unchanged camera choices and actor marks. Use the existing approved King and Minister references as temporary identity stand-ins.
+- [Original Palace Dialogue](http://localhost:3000/labs/visual-continuity/24151b03-76fd-43a9-a101-1776dd610dc6): original/Enhanced geometry and saved coverage remain compatible. Legacy Palace migration uses the deterministic Phase 4A snapshot.
+- [Bimbisara Royal Audience Chamber](http://localhost:3000/labs/visual-continuity/4039ce1c-9535-4102-b819-aa7302b7782e): approved right-side inward-facing throne, three rear pillars, open floor and upper-left light. Both location reference approvals saved. Revision 6 contains the regenerated three START_ONLY/MICRO_MOTION shots with unchanged camera choices and actor marks. Use the existing approved King and Minister references as temporary identity stand-ins.
 - Bimbisara reference filenames: Character-King.png, Character-Minister.png, Environment-Materials-Bimbisara-Audience-Chamber.png, Key-Object-Bimbisara-Audience-Chamber-Throne.png. The physical reference images and realistic keyframes are manually managed outside the app.
 - Approved original Palace and Forest projects were not edited during finalization.
 
@@ -25,14 +25,16 @@ Updated 2026-12-22. Read AGENTS.md, ARCHITECTURE.md and history/3d-continuity-po
 | app/api/3d-blocking/location/route.ts, lib/dhamma-codex.ts, scripts/dhamma-codex-worker.mts | Existing worker analysis through authenticated website route |
 | experiments/visual-continuity/palace-location-analyzer.mjs, bimbisara-location-analyzer.mjs | Semantic schema, hex normalization, bounded validation, isolated compilation |
 | experiments/visual-continuity/palace-environment.js, scene.js, lighting.js | Deterministic box geometry, renderer, fixed shared lighting and visibility |
-| lib/3d-blocking-project.ts, app/api/3d-blocking/projects/[id]/route.ts | Revisioned location approval, validation and persisted-state protection |
-| experiments/visual-continuity/palace-director.js, app/api/3d-blocking/plan/route.ts | Geometry-derived audience chamber marks, three-shot Director and independent regeneration |
-| experiments/visual-continuity/palace-references.js, app/(app)/tools/visual-continuity/PalacePreview.tsx | Ordered Flow references, approvals and PNG export |
-| app/(app)/tools/visual-continuity/BlockingPreview.tsx, components/dhamma-video/DhammaCliPanel.tsx | Website candidate preview, approval and existing Terminal workflow |
+| lib/3d-blocking-project.ts, lib/api/blocking-project-routes.ts | Revisioned location approval, validation and persisted-state protection |
+| experiments/visual-continuity/palace-director.js, lib/api/blocking-plan-route.ts | Geometry-derived audience chamber marks, three-shot Director and independent regeneration |
+| experiments/visual-continuity/palace-references.js, components/visual-continuity/PalacePreview.tsx | Ordered Flow references, approvals and PNG export |
+| components/visual-continuity/BlockingPreview.tsx, components/dhamma-video/DhammaCliPanel.tsx | Website candidate preview, approval and existing Terminal workflow |
 
-The approved location snapshot is stored in blocking_projects.state JSON. PATCH compares the persisted snapshot and allows material/key-object approval flags without changing geometry, transforms, lighting or asset identities. The Director only writes its plan. The original Palace uses its established camera/actor coordinates; new chambers derive these from their floor, dais and throne.
+The approved location snapshot is stored in `visual_continuity_projects.state` for production and `blocking_projects.state` for the Lab. PATCH compares the persisted snapshot and allows material/key-object approval flags without changing geometry, transforms, lighting or asset identities. The Director only writes its plan. The original Palace uses its established camera/actor coordinates; new chambers derive these from their floor, dais and throne.
 
 ## Verification
+
+- Production isolation: Supabase migration created `visual_continuity_projects` with owner RLS, the existing feature gate and no seed rows. The authenticated website showed an empty production list at `/visual-continuity` and five unchanged Lab projects. A Lab project ID returned “Project not found” through the production API. Stable editors were moved to `components/visual-continuity`; the standalone experiment retains its sample wrapper. No project creation or AI job was needed for this verification.
 
 - Production release: TypeScript and six existing visual-continuity tests passed. Blank ordinary creation and legacy Palace/Bimbisara state validation passed. A read-only website smoke check confirmed the main menu, Tools card removal, lab-specific controls, draft Master Location upload, saved Forest, Palace and Bimbisara shots, Bimbisara reference approvals, PNG export and Flow prompt controls. No production project records were changed. The existing authenticated Worker/Terminal analysis and candidate approval paths were retained without invoking new AI jobs.
 

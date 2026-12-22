@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source "./Preview.jsx";
+@source "../../components/visual-continuity/ForestPreview.jsx";
 @source "./index.html";
 @layer components {
   @import "@geckoui/geckoui/styles.css";

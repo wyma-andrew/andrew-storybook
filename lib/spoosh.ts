@@ -35,6 +35,9 @@ export type ApiSchema = {
   "3d-blocking/plan": {
     POST: { data: { beats: BlockingBeat[]; palaceProject?: BlockingProject }; body: { script: string; characters: CharacterAsset[] } | { palaceProjectId: string; revision: number } };
   };
+  "visual-continuity/projects": ApiSchema["3d-blocking/projects"];
+  "visual-continuity/projects/:id": ApiSchema["3d-blocking/projects/:id"];
+  "visual-continuity/plan": ApiSchema["3d-blocking/plan"];
   "dhamma-video/plan": {
     POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };
   };

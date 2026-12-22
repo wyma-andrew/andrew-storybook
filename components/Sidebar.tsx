@@ -23,7 +23,7 @@ import type { FeatureKey } from "@/lib/constants/features";
 const NAV_ITEMS = [
   { href: "/movie-recap", label: "Movie Recap", icon: Film, hidden: false, feature: "movie_recap" },
   { href: "/stories", label: "Stories", icon: BookOpen, hidden: false, feature: "stories" },
-  { href: "/tools/visual-continuity", label: "Buddha Story Studio", icon: Box, hidden: false, feature: "movie_recap" },
+  { href: "/visual-continuity", label: "Buddha Story Studio", icon: Box, hidden: false, feature: "movie_recap" },
   { href: "/dhamma-video", label: "Dhamma Video", icon: Images, hidden: false, feature: "movie_recap" },
 ] as const satisfies readonly { href: string; label: string; icon: typeof BookOpen; hidden: boolean; feature: FeatureKey }[];
 

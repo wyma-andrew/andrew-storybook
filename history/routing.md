@@ -434,3 +434,8 @@ The local Three.js experiment has a card under `/tools` and a page at `/tools/vi
 ## 2026-12-22 — Buddha Story Studio V1 main navigation
 
 Promote the existing Visual Continuity project list and editor to a dedicated Buddha Story Studio sidebar entry, retaining the established `/tools/visual-continuity` and project deep links. Remove its duplicate Tools card. The Movie Recap feature gate continues to govern project access; the existing admin-only Codex worker gate remains. Keep comparison controls and demo creation at the separate `/labs/visual-continuity` route using the same list/editor and records. The lab is reachable directly by URL without adding another production navigation entry. This supersedes the 2026-12-19 Tools-card navigation decision.
+
+
+## 2026-12-22 — Separate production Studio route and Lab records
+
+The user clarified that production must begin empty, independent of all test projects. This supersedes the preceding shared-list routing decision. Main navigation now points to `/visual-continuity`; old `/tools/visual-continuity` list and deep links redirect to the Lab. Keep separate project API paths and table selection server-owned while sharing the validated editor and worker services. No data is transferred from the Lab.
