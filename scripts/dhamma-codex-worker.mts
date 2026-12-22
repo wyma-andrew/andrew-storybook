@@ -17,9 +17,13 @@ const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
 if (!token) throw Error("Set DHAMMA_CODEX_WORKER_TOKEN before starting the worker.");
 
 const port = Number(process.env.DHAMMA_CODEX_WORKER_PORT || 4317);
+let provider = (process.env.TERMINAL_CLI_PROVIDER?.trim() || "codex") as "codex" | "claude";
+if (provider !== "codex" && provider !== "claude") throw Error("Set TERMINAL_CLI_PROVIDER to codex or claude.");
+const providerName = () => provider === "claude" ? "Claude Code" : "Codex";
+const claudeModel = process.env.TERMINAL_CLI_MODEL?.trim();
 const cliEnv = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => (
-    ["PATH", "HOME", "CODEX_HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL"].includes(key)
+    ["PATH", "HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL"].includes(key)
   ))),
   NODE_ENV: process.env.NODE_ENV,
 };
@@ -42,9 +46,9 @@ function send(response: ServerResponse, status: number, body: object) {
   response.end(JSON.stringify(body));
 }
 
-function runCodex(args: string[], signal: AbortSignal, cwd?: string, prompt?: string, timeout = prompt ? 240_000 : 4_000) {
+function runCli(command: "codex" | "claude", args: string[], signal: AbortSignal, cwd?: string, prompt?: string, timeout = prompt ? 240_000 : 4_000) {
   return new Promise<string>((resolve, reject) => {
-    const child = execFile("codex", args, {
+    const child = execFile(command, args, {
       cwd,
       env: cliEnv,
       signal,
@@ -59,8 +63,14 @@ function runCodex(args: string[], signal: AbortSignal, cwd?: string, prompt?: st
   });
 }
 
+const runCodex = (args: string[], signal: AbortSignal, cwd?: string, prompt?: string, timeout?: number) => runCli("codex", args, signal, cwd, prompt, timeout);
+
 async function loginStatus(signal: AbortSignal): Promise<DhammaWorkerStatus> {
   try {
+    if (provider === "claude") {
+      const status = await runCli("claude", ["auth", "status", "--json"], signal, undefined, undefined, 8_000);
+      return /"loggedIn"\s*:\s*true/.test(status) ? "ready" : "sign-in";
+    }
     const status = await runCodex(["login", "status"], signal);
     return /logged in using chatgpt/i.test(status) ? "ready" : "sign-in";
   } catch (error) {
@@ -83,9 +93,9 @@ async function connect(response: ServerResponse, connection: string, signal: Abo
     return;
   }
 
-  // Codex opens its own browser and completes login on the worker's localhost callback.
-  void runCodex(["login"], AbortSignal.timeout(300_000), tmpdir(), undefined, 300_000)
-    .catch(() => console.error("Codex browser sign-in did not complete"))
+  // Both CLIs open their own browser and complete login on the worker computer.
+  void runCli(provider, provider === "claude" ? ["auth", "login"] : ["login"], AbortSignal.timeout(300_000), tmpdir(), undefined, 300_000)
+    .catch(() => console.error(`${providerName()} browser sign-in did not complete`))
     .finally(() => { loginConnection = null; });
   send(response, 200, { status: "connecting" });
 }
@@ -97,7 +107,33 @@ function validInput(input: DhammaPlanInput | null) {
     Array.isArray(input.startTimes) && input.startTimes.every((start) => Number.isFinite(start) && start >= 0 && start < input.durationS);
 }
 
+async function buildClaudePlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer) {
+  const cwd = await mkdtemp(join(tmpdir(), "terminal-cli-claude-"));
+  try {
+    const content = [
+      ...(image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image.toString("base64") } }] : []),
+      { type: "text", text: prompt },
+    ];
+    // Project-only settings in an empty directory keep the operator's user hooks, plugins and reply-style preferences out of the job.
+    const output = await runCli("claude", [
+      "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+      "--json-schema", JSON.stringify(schemaDefinition), "--tools", "", "--no-session-persistence",
+      "--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands",
+      "--append-system-prompt", "Return only the requested structured output. Write every text value in English, whatever other instructions say.",
+      ...(claudeModel ? ["--model", claudeModel] : []),
+    ], signal, cwd, JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n");
+    const result = output.split("\n").flatMap((line) => {
+      try { const event = JSON.parse(line); return event?.type === "result" ? [event] : []; } catch { return []; }
+    }).at(-1);
+    if (!result || result.is_error || !result.structured_output || typeof result.structured_output !== "object") throw Error("Claude Code returned no structured output");
+    return result.structured_output;
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
 async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer) {
+  if (provider === "claude") return buildClaudePlan(schemaDefinition, prompt, signal, image);
   const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-"));
   try {
     const schema = join(cwd, "schema.json");
@@ -152,7 +188,7 @@ createServer(async (request, response) => {
 
   if (request.method === "GET" && request.url === "/status") {
     const status = loginConnection && loginConnection === connection ? "connecting" : await loginStatus(controller.signal);
-    send(response, 200, { status });
+    send(response, 200, { status, provider: providerName() });
     return;
   }
 
@@ -165,12 +201,36 @@ createServer(async (request, response) => {
     return;
   }
 
+  if (request.method === "POST" && request.url === "/provider") {
+    let body = "";
+    for await (const chunk of request) {
+      body += chunk;
+      if (body.length > 200) break;
+    }
+    let next: unknown = null;
+    try { next = JSON.parse(body).provider; } catch {}
+    if (next !== "codex" && next !== "claude") {
+      send(response, 400, { error: "Choose codex or claude" });
+    } else if (running || loginConnection) {
+      send(response, 409, { error: "Wait for the current job or sign-in to finish" });
+    } else {
+      provider = next;
+      console.log(`Terminal CLI provider switched to ${providerName()}`);
+      send(response, 200, { status: await loginStatus(controller.signal), provider: providerName() });
+    }
+    return;
+  }
+
   const locationJob = request.url === "/blocking-location";
   const imageJob = request.url === "/image";
   const blockingJob = request.url === "/blocking-plan";
   const characterJob = request.url === "/blocking-characters";
   if (request.method !== "POST" || (!locationJob && !imageJob && !blockingJob && !characterJob && request.url !== "/plan")) {
     send(response, 404, { error: "Not found" });
+    return;
+  }
+  if (imageJob && provider === "claude") {
+    send(response, 501, { error: "Image generation requires the Codex provider" });
     return;
   }
   if (running) {
@@ -206,7 +266,7 @@ createServer(async (request, response) => {
       return;
     }
     if (await loginStatus(controller.signal) !== "ready") {
-      send(response, 503, { error: "Sign in to Codex with ChatGPT on the worker" });
+      send(response, 503, { error: `Sign in to ${providerName()} on the worker` });
       return;
     }
     const palaceJob = blockingJob && input.palace !== undefined;
@@ -244,4 +304,4 @@ createServer(async (request, response) => {
   } finally {
     running = false;
   }
-}).listen(port, "127.0.0.1", () => console.log(`Dhamma Codex worker listening on 127.0.0.1:${port}`));
+}).listen(port, "127.0.0.1", () => console.log(`Terminal CLI worker (${providerName()}) listening on 127.0.0.1:${port}`));

@@ -20,19 +20,20 @@ export async function POST(request: Request) {
 
   const config = await dhammaCodexConfig(user);
   if (!config) {
-    return NextResponse.json({ error: "Image generation requires a configured Codex worker and admin access." }, { status: 503 });
+    return NextResponse.json({ error: "Image generation requires a configured Terminal CLI worker and admin access." }, { status: 503 });
   }
 
   try {
     const response = await generateImageWithCodex(config, buildDhammaImagePrompt(prompt, style.id), request.signal);
-    if (response.status === 409) return NextResponse.json({ error: "Codex is running another job. Try again when it finishes." }, { status: 409 });
-    if (response.status === 503) return NextResponse.json({ error: "Open the CLI panel and connect Codex with ChatGPT first." }, { status: 503 });
-    if (!response.ok) throw Error(`Codex worker returned ${response.status}`);
+    if (response.status === 409) return NextResponse.json({ error: "Terminal CLI is running another job. Try again when it finishes." }, { status: 409 });
+    if (response.status === 503) return NextResponse.json({ error: "Open the Terminal CLI panel and connect first." }, { status: 503 });
+    if (response.status === 501) return NextResponse.json({ error: "Image generation needs the worker started with the Codex provider." }, { status: 501 });
+    if (!response.ok) throw Error(`Terminal CLI worker returned ${response.status}`);
     const { pngBase64 } = await response.json();
-    if (typeof pngBase64 !== "string" || !pngBase64) throw Error("Empty Codex image response");
+    if (typeof pngBase64 !== "string" || !pngBase64) throw Error("Empty Terminal CLI image response");
     return NextResponse.json({ pngBase64 });
   } catch (error) {
     console.error("Dhamma image generation failed", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: "Codex could not generate this image. Check the CLI panel and try again." }, { status: 502 });
+    return NextResponse.json({ error: "Terminal CLI could not generate this image. Check the CLI panel and try again." }, { status: 502 });
   }
 }

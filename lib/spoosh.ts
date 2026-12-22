@@ -43,8 +43,9 @@ export type ApiSchema = {
     POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };
   };
   "dhamma-video/worker": {
-    GET: { data: { status: DhammaWorkerStatus } };
+    GET: { data: { status: DhammaWorkerStatus; provider?: string } };
     POST: { data: { status: DhammaWorkerStatus } };
+    PATCH: { data: { status: DhammaWorkerStatus; provider: string }; body: { provider: "codex" | "claude" } };
   };
   "dhamma-video/image": {
     POST: { data: { pngBase64: string }; body: { prompt: string; styleId: string } };

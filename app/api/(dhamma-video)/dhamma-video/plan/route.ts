@@ -55,6 +55,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ scenes, provider });
   } catch (error) {
     console.error("Dhamma visual plan failed", error instanceof Error ? error.message : "Unknown error");
-    return NextResponse.json({ error: config ? "Codex could not build the visual plan. Check the CLI panel and try again." : "Could not build the visual plan. Try again." }, { status: 502 });
+    return NextResponse.json({ error: config ? "Terminal CLI could not build the visual plan. Check the CLI panel and try again." : "Could not build the visual plan. Try again." }, { status: 502 });
   }
 }

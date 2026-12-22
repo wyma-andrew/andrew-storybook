@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid project revision." }, { status: 400 });
   }
   const config = await dhammaCodexConfig(user);
-  if (!config) return NextResponse.json({ error: "Codex CLI is unavailable for this account." }, { status: 403 });
+  if (!config) return NextResponse.json({ error: "Terminal CLI is unavailable for this account." }, { status: 403 });
   const db = await supabaseRoute();
   const { data, error } = await db.from("visual_continuity_projects").select(columns).eq("id", body.projectId).maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -33,6 +33,7 @@ export async function POST(request: Request) {
   const previous = state.studio ?? { version: 1 as const, locations: [], keyObjects: [] };
   try {
     const output = await extractScriptAssetsWithCodex(config, script, state.characters, previous, request.signal);
+    if (output && typeof output === "object" && !("locations" in output)) throw Error("Restart the Terminal CLI worker to enable script asset extraction.");
     const { characters, studio } = mergeScriptAssets(output, state.characters, previous);
     const kept = previous.locations.every((location) => !location.locationSpec ||
       isDeepStrictEqual(studio.locations.find((item) => item.id === location.id)?.locationSpec, location.locationSpec));

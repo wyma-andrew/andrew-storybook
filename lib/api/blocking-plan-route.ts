@@ -20,7 +20,7 @@ export async function planBlockingProject(request: Request, table: BlockingProje
       return NextResponse.json({ error: "Invalid Palace project revision." }, { status: 400 });
     }
     const config = await dhammaCodexConfig(user);
-    if (!config) return NextResponse.json({ error: "Codex CLI is unavailable for this account." }, { status: 403 });
+    if (!config) return NextResponse.json({ error: "Terminal CLI is unavailable for this account." }, { status: 403 });
     const db = await supabaseRoute();
     const columns = "id,name,revision,updated_at,state";
     const { data, error } = await db.from(table).select(columns).eq("id", body.palaceProjectId).maybeSingle();
@@ -54,7 +54,7 @@ export async function planBlockingProject(request: Request, table: BlockingProje
   const characters = body?.characters;
   if (!validCharacters(characters) || characters.length === 0) return NextResponse.json({ error: "Extract characters before planning shots." }, { status: 400 });
   const config = await dhammaCodexConfig(user);
-  if (!config) return NextResponse.json({ error: "Codex CLI is unavailable for this account." }, { status: 403 });
+  if (!config) return NextResponse.json({ error: "Terminal CLI is unavailable for this account." }, { status: 403 });
   try {
     const output = await planBlockingWithCodex(config, script, characters, request.signal);
     const beats = output && typeof output === "object" && "beats" in output ? output.beats as BlockingBeat[] : [];
@@ -63,7 +63,7 @@ export async function planBlockingProject(request: Request, table: BlockingProje
     return NextResponse.json({ beats });
   } catch (error) {
     console.error("3D blocking planner", error);
-    const message = error instanceof Error && /Codex worker|Codex CLI/.test(error.message) ? error.message : "Could not plan the shots through Codex CLI. Check the connection and try again.";
+    const message = error instanceof Error && /Terminal CLI/.test(error.message) ? error.message : "Could not plan the shots through Terminal CLI. Check the connection and try again.";
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -73,7 +73,7 @@ async function planStudioLocation(body: { studioProjectId?: unknown; locationId?
     return NextResponse.json({ error: "Invalid location plan request." }, { status: 400 });
   }
   const config = await dhammaCodexConfig(user);
-  if (!config) return NextResponse.json({ error: "Codex CLI is unavailable for this account." }, { status: 403 });
+  if (!config) return NextResponse.json({ error: "Terminal CLI is unavailable for this account." }, { status: 403 });
   const db = await supabaseRoute();
   const columns = "id,name,revision,updated_at,state";
   const { data, error } = await db.from(table).select(columns).eq("id", body.studioProjectId).maybeSingle();

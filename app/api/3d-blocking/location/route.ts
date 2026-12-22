@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const { user, unauthorized } = await requireFeature("movie_recap");
   if (unauthorized) return unauthorized;
   const config = await dhammaCodexConfig(user);
-  if (!config) return NextResponse.json({ error: "Codex CLI is unavailable for this account." }, { status: 403 });
+  if (!config) return NextResponse.json({ error: "Terminal CLI is unavailable for this account." }, { status: 403 });
   const body = await request.json().catch(() => null);
   if (typeof body?.imageBase64 !== "string" || body.imageBase64.length > 12_000_000 ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(body.imageBase64) || typeof body.filename !== "string" ||

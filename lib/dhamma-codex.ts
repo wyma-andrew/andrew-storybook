@@ -44,28 +44,42 @@ function requestWorker(config: WorkerConfig, path: string, init: RequestInit, co
   });
 }
 
-export async function dhammaCodexStatus(config: WorkerConfig | null, signal: AbortSignal, connection?: string): Promise<DhammaWorkerStatus> {
-  if (!config) return "api";
+export async function dhammaCodexStatus(config: WorkerConfig | null, signal: AbortSignal, connection?: string): Promise<{ status: DhammaWorkerStatus; provider?: string }> {
+  if (!config) return { status: "api" };
   try {
-    const response = await requestWorker(config, "status", { signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]) }, connection);
-    if (!response.ok) return "offline";
-    const { status } = await response.json();
-    return status === "ready" || status === "sign-in" || status === "connecting" ? status : "offline";
+    const response = await requestWorker(config, "status", { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) }, connection);
+    if (!response.ok) return { status: "offline" };
+    const { status, provider } = await response.json();
+    const name = provider === "Claude Code" ? provider : "Codex";
+    return status === "ready" || status === "sign-in" || status === "connecting" ? { status, provider: name } : { status: "offline" };
   } catch {
-    return "offline";
+    return { status: "offline" };
   }
 }
+
 
 export async function connectDhammaCodex(config: WorkerConfig, connection: string, signal: AbortSignal) {
   const response = await requestWorker(config, "connection", {
     method: "POST",
     signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]),
   }, connection);
-  if (response.status === 409) throw Error("A Codex sign-in is already in progress. Try again after it finishes.");
-  if (!response.ok) throw Error("Could not connect to the Codex worker.");
+  if (response.status === 409) throw Error("A Terminal CLI sign-in is already in progress. Try again after it finishes.");
+  if (!response.ok) throw Error("Could not connect to the Terminal CLI worker.");
   const { status } = await response.json();
-  if (status !== "ready" && status !== "connecting") throw Error("The Codex worker could not start sign-in.");
+  if (status !== "ready" && status !== "connecting") throw Error("The Terminal CLI worker could not start sign-in.");
   return { status } as { status: "ready" | "connecting" };
+}
+
+export async function setTerminalCliProvider(config: WorkerConfig, provider: "codex" | "claude", signal: AbortSignal) {
+  const response = await requestWorker(config, "provider", {
+    method: "POST", body: JSON.stringify({ provider }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  if (response.status === 409) throw Error("Terminal CLI is busy. Switch after the current job or sign-in finishes.");
+  if (response.status === 404) throw Error("Restart the Terminal CLI worker to enable provider switching.");
+  if (!response.ok) throw Error("Could not switch the Terminal CLI provider.");
+  const { status, provider: name } = await response.json();
+  return { status: status as DhammaWorkerStatus, provider: name === "Claude Code" ? name : "Codex" };
 }
 
 export async function planWithCodex(config: WorkerConfig, input: DhammaPlanInput, signal: AbortSignal): Promise<unknown> {
@@ -74,7 +88,7 @@ export async function planWithCodex(config: WorkerConfig, input: DhammaPlanInput
     body: JSON.stringify(input),
     signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
   });
-  if (!response.ok) throw Error(`Codex worker returned ${response.status}`);
+  if (!response.ok) throw Error(`Terminal CLI worker returned ${response.status}`);
   return response.json();
 }
 
@@ -92,10 +106,10 @@ async function requestBlockingJob(config: WorkerConfig, path: "blocking-plan" | 
     body: JSON.stringify({ script, characters, ...extra }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
   });
-  if (response.status === 409) throw Error("Codex worker is already running a job.");
-  if (response.status === 503) throw Error("Sign in with ChatGPT through Codex CLI.");
-  if (response.status === 404) throw Error("Restart the Codex CLI worker to enable 3D blocking.");
-  if (!response.ok) throw Error(`Codex worker returned ${response.status}.`);
+  if (response.status === 409) throw Error("Terminal CLI worker is already running a job.");
+  if (response.status === 503) throw Error("Sign in to the Terminal CLI on the worker.");
+  if (response.status === 404) throw Error("Restart the Terminal CLI worker to enable 3D blocking.");
+  if (!response.ok) throw Error(`Terminal CLI worker returned ${response.status}.`);
   return response.json();
 }
 

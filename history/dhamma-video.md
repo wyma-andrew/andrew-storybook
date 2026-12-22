@@ -104,3 +104,13 @@ The shared worker now serves multiple features, so use Codex CLI as the visible 
 ## 2026-12-19 — Character asset extraction job
 
 The 3D blocking workflow uses the shared Codex CLI worker for a structured character extraction pass before shot planning; both job types share its login and single-job lock. Extracted persistent character identities constrain the shot plan.
+
+## 2026-12-22 — Terminal CLI with Codex or Claude Code
+
+The user asked to run the shared worker through Claude Code as well as Codex and to rename the panel. Supersedes the "Label the shared panel Codex CLI" entry: the visible name is now Terminal CLI, and the status line names the active provider. The worker starts with `TERMINAL_CLI_PROVIDER=codex|claude` (default codex; `npm run dhamma:worker:claude`) and can switch at runtime from the panel. One provider is active at a time for every job, keeping one job lock and one billing source; a per-request provider choice was rejected for that reason. Route contracts, env names (`DHAMMA_CODEX_*`) and file names stay for existing installations.
+
+Claude Code runs the same schemas and prompts in print mode with `--json-schema`, no built-in tools, no MCP or session persistence, and project-only settings in an empty temp directory so the operator's user hooks, plugins and reply-language preferences do not leak into job output. The Master Location image is sent as a base64 content block over stream-json input. Image generation stays Codex-only; a Claude worker answers 501 and the app says so instead of failing silently.
+
+## 2026-12-22 — Typed commands in the Terminal CLI panel
+
+The panel accepts a fixed command set: `help`, `status`, `connect`, `use claude`, `use codex`, `clear`. `use …` calls an admin-gated worker `/provider` endpoint, which refuses while a job or sign-in is running. A real shell from the browser was rejected: it would give any admin session code execution on the worker computer. A runtime switch lasts until the worker restarts, which reverts to `TERMINAL_CLI_PROVIDER`.

@@ -302,7 +302,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
           </Button>
         ))}
       </nav>
-      {(!extractAI || !generateAI) && <p className="mb-4 rounded-lg border border-line bg-panel p-3 text-sm text-fg-2">Open Tools → 3D Visual Continuity in the signed-in app to extract characters and generate shot plans through Codex CLI.</p>}
+      {(!extractAI || !generateAI) && <p className="mb-4 rounded-lg border border-line bg-panel p-3 text-sm text-fg-2">Open Tools → 3D Visual Continuity in the signed-in app to extract characters and generate shot plans through Terminal CLI.</p>}
       {error && <p role="alert" className="mb-4 rounded-lg border border-line bg-panel p-3 text-sm">{error}</p>}
       {section === 'script' && <section className="mx-auto max-w-4xl rounded-lg border border-line bg-panel p-4 sm:p-5">
         <label htmlFor="narrative" className="mb-2 block text-sm font-semibold">Narrative script</label>
@@ -365,7 +365,7 @@ export function VisualContinuityPreview({ generateAI, extractAI, initialState, s
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Shot plan</h2>
-            <p className="text-xs text-fg-2">{provider === 'codex' ? 'Codex CLI' : provider === 'mock' ? 'Previously saved plan' : 'No plan yet'}{plan ? ` · ${plan.shots.length} shots` : ''}</p>
+            <p className="text-xs text-fg-2">{provider === 'codex' ? 'Terminal CLI' : provider === 'mock' ? 'Previously saved plan' : 'No plan yet'}{plan ? ` · ${plan.shots.length} shots` : ''}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {plan && <><Button size="sm" variant="outlined" disabled={!shot || busy} onClick={() => exportProduction('text')}><Download size={14} /> Export All Prompts</Button>
