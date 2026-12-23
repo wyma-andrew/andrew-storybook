@@ -8,6 +8,15 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
 `movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations, and the `tiktok_videos` / `archive_videos` migrations.
 
+## 2026-12-23 — Archive cards show the video id
+
+**Decision, by the user:** each Archive card shows the `archive_videos` id under
+its title. New objects are stored under `archive/<id>/` (older ones under
+`tiktok/<id>/`), so the id locates the file in the bucket.
+
+**Rejected, same day, by the user:** a Copy link button for the storage URL. The
+bucket is private, so it could only copy a signed link that expires within 7 days.
+
 ## 2026-12-23 — The project list returns card fields only
 
 **Decision, approved by the user:** `GET movie-recaps` selects the 11 columns
