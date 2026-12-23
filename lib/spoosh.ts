@@ -6,7 +6,7 @@ import { invalidationPlugin } from "@spoosh/plugin-invalidation";
 import { cachePlugin } from "@spoosh/plugin-cache";
 import { optimisticPlugin } from "@spoosh/plugin-optimistic";
 import { pollingPlugin } from "@spoosh/plugin-polling";
-import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage, ArchiveVideo } from "@/lib/api/types";
+import type { AdminUser, Story, StoryListItem, Chapter, ChapterAsset, ReferenceImage, ChapterImage, Scene, Shot, VoiceOverSegment, Me, MovieRecapLogoTemplate, MovieRecapListItem, MovieRecapProgress, MovieRecapProject, MovieRecapProjectPatch, MovieRecapRenderLog, MovieRecapEpisode, MovieRecapSocialPost, MovieRecapSpeechLanguage, ArchiveVideo } from "@/lib/api/types";
 import type { CoverageMode } from "@/lib/constants/coverage-modes";
 import type { CharacterLook } from "@/lib/character-looks";
 import type { UserFeatures } from "@/lib/constants/features";
@@ -150,7 +150,7 @@ export type ApiSchema = {
     };
   };
   "movie-recaps": {
-    GET: { data: MovieRecapProject[] };
+    GET: { data: MovieRecapListItem[] };
     POST: {
       data: MovieRecapProject;
       body: {

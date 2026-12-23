@@ -332,6 +332,21 @@ export type MovieRecapRenderAnalysis = {
   crop?: { width: number; height: number; x: number; y: number } | null;
 };
 
+export type MovieRecapListItem = Pick<
+  MovieRecapProject,
+  | "id"
+  | "name"
+  | "coverUrl"
+  | "sourceFileName"
+  | "sourceSizeBytes"
+  | "sourceDurationSeconds"
+  | "sourceUploadStatus"
+  | "currentStep"
+  | "renderStatus"
+  | "scriptStatus"
+  | "updatedAt"
+>;
+
 export type MovieRecapProgress = Pick<
   MovieRecapProject,
   | "renderStatus"

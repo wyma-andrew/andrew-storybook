@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFeature } from "@/lib/api/auth-guard";
-import { mapMovieRecapProject } from "@/lib/api/map";
+import { mapMovieRecapListItem, mapMovieRecapProject } from "@/lib/api/map";
 import { movieRecapPacing } from "@/lib/constants/movie-recap";
 import { suggestMovieRecapFraming } from "@/lib/movie-recap";
 import { createMultipartUpload, isVideoContentType, movieRecapObjectKey, r2Configured } from "@/lib/r2";
@@ -8,11 +8,16 @@ import { supabaseRoute } from "@/lib/supabase/route";
 
 const MAX_R2_OBJECT_SIZE = 5 * 1024 ** 4 - 5 * 1024 ** 3;
 
+// Never select("*") here: scripts and transcripts are most of a row, and the
+// list shows neither. See history/movie-recap.md 2026-12-23.
+const LIST_COLUMNS =
+  "id, name, cover_url, source_file_name, source_size_bytes, source_duration_seconds, source_upload_status, current_step, render_status, script_status, updated_at";
+
 export async function GET() {
   const db = await supabaseRoute();
-  const { data, error } = await db.from("movie_recap_projects").select("*").order("created_at", { ascending: false });
+  const { data, error } = await db.from("movie_recap_projects").select(LIST_COLUMNS).order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json((data ?? []).map(mapMovieRecapProject));
+  return NextResponse.json((data ?? []).map(mapMovieRecapListItem));
 }
 
 export async function POST(req: NextRequest) {

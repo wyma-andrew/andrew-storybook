@@ -10,6 +10,7 @@ import type {
   Scene,
   Shot,
   VoiceOverSegment,
+  MovieRecapListItem,
   MovieRecapProgress,
   MovieRecapProject,
   MovieRecapEpisode,
@@ -59,6 +60,22 @@ export function mapMovieRecapEpisode(r: Row): MovieRecapEpisode {
     durationSeconds: r.duration_seconds == null ? null : Number(r.duration_seconds),
     renderedAt: (r.rendered_at as string) ?? null,
     createdAt: r.created_at as string,
+    updatedAt: r.updated_at as string,
+  };
+}
+
+export function mapMovieRecapListItem(r: Row): MovieRecapListItem {
+  return {
+    id: r.id as string,
+    name: r.name as string,
+    coverUrl: (r.cover_url as string) ?? null,
+    sourceFileName: r.source_file_name as string,
+    sourceSizeBytes: Number(r.source_size_bytes),
+    sourceDurationSeconds: Number(r.source_duration_seconds),
+    sourceUploadStatus: r.source_upload_status as MovieRecapListItem["sourceUploadStatus"],
+    currentStep: Number(r.current_step) as MovieRecapListItem["currentStep"],
+    renderStatus: r.render_status as MovieRecapListItem["renderStatus"],
+    scriptStatus: (r.script_status as MovieRecapListItem["scriptStatus"]) ?? "idle",
     updatedAt: r.updated_at as string,
   };
 }

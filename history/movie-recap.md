@@ -8,6 +8,19 @@ Covers: `app/(app)/(movie-recap)/movie-recap/**`,
 `scripts/recap-job.ts`, `.github/workflows/recap-job.yml`, and the `movie_recap_projects`,
 `movie_recap_range_renders`, `movie_recap_episodes` and `movie_recap_social_posts` migrations, and the `tiktok_videos` / `archive_videos` migrations.
 
+## 2026-12-23 — The project list returns card fields only
+
+**Decision, approved by the user:** `GET movie-recaps` selects the 11 columns
+the project cards and the project switcher show (`MovieRecapListItem`), not the
+whole row.
+
+**Why:** the home page was reported slow. Five projects came to 943 KB of JSON
+before compression, about 919 KB of it `render_script`, `transcript_text` and
+`transcript_story`, which the list never shows.
+
+**Consequence:** a card that needs another field must add it to the type, the
+mapper and `LIST_COLUMNS`. Full rows come from `GET movie-recaps/:id`.
+
 ## 2026-12-19 — Move to TikTok: final video to a second R2 account
 
 **Decision, by the user:** a rendered recap that waits to be posted to TikTok moves to
