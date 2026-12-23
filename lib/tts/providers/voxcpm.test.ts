@@ -7,6 +7,7 @@ const ok = () => new Response(JSON.stringify({ audioBase64: "UklGRg==", duration
 
 describe("voxcpm provider", () => {
   beforeEach(() => {
+    vi.stubEnv("MODAL_ACCOUNT", "");
     vi.stubEnv("VOICE_LAB_WORKER_URL", "https://worker.test");
     vi.useFakeTimers();
   });

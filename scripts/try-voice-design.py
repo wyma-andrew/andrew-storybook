@@ -41,10 +41,12 @@ def main():
     parser.add_argument("--seed", type=int, default=SEED, help="Seed; keep the default to compare descriptions")
     args = parser.parse_args()
 
-    worker_url = os.environ.get("VOICE_LAB_WORKER_URL", "").strip().rstrip("/")
+    account = os.environ.get("MODAL_ACCOUNT", "").strip().upper()
+    url_name = f"VOICE_LAB_WORKER_URL_{account}" if account else "VOICE_LAB_WORKER_URL"
+    worker_url = os.environ.get(url_name, "").strip().rstrip("/")
     worker_token = os.environ.get("VOICE_LAB_WORKER_TOKEN", "").strip()
     if not worker_url:
-        parser.error("VOICE_LAB_WORKER_URL is missing. Load the project .env first.")
+        parser.error(f"{url_name} is missing. Load the project .env first.")
 
     description, text = DESIGNS[args.design]
     payload = {

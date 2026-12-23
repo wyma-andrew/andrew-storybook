@@ -63,6 +63,14 @@ Place the approved Narrator preview at:
 public/movie-recap/voices/narrator.mp3
 ```
 
+## Switching Modal accounts
+
+`MODAL_ACCOUNT` picks which account's workers the app calls. Empty uses
+`VOICE_LAB_WORKER_URL`, `ASR_WORKER_URL` and `WHISPER_MM_WORKER_URL`.
+`MODAL_ACCOUNT=ANDREW` uses the same names ending in `_ANDREW`. Both accounts
+share the `*_WORKER_TOKEN` values, so create each Modal secret with the same token.
+Deploy to an account with `MODAL_PROFILE=<profile> modal deploy <file>`.
+
 ## Self-hosted speech recognition (FunASR on Modal)
 
 Movie Recap Chinese transcription uses the FunASR worker in

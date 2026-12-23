@@ -1,7 +1,9 @@
+import { workerUrl } from "./modal-account";
+
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export function voiceWorkerUrl(path: string) {
-  const raw = process.env.VOICE_LAB_WORKER_URL?.trim();
+  const raw = workerUrl("VOICE_LAB_WORKER_URL");
   if (!raw) return null;
 
   let base: URL;

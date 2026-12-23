@@ -20,7 +20,7 @@ export const voxcpmProvider: TtsProvider = {
   async synthesize({ text, voice, signal }: SynthesisRequest): Promise<SynthesisResult> {
     if (voice.providerId !== "voxcpm") throw new TtsError("The voice worker cannot speak this voice profile.", 500);
     const url = voiceWorkerUrl("generate");
-    if (!url) throw new TtsError("Voice worker is not configured. Set VOICE_LAB_WORKER_URL first.", 503);
+    if (!url) throw new TtsError("Voice worker is not configured. Set VOICE_LAB_WORKER_URL (for the MODAL_ACCOUNT in use) first.", 503);
 
     const body = JSON.stringify({
       text: text.trim(),

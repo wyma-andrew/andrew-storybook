@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
+import { workerUrl } from "./modal-account";
 import type { AsrSegment } from "./movie-recap-source-transcript";
 
 export type AsrWord = { word: string; start: number; end: number };
 
-export const ASR_NOT_CONFIGURED = "The speech worker is not configured. Set ASR_WORKER_URL and ASR_WORKER_TOKEN.";
+export const ASR_NOT_CONFIGURED = "The speech worker is not configured. Set ASR_WORKER_URL (for the MODAL_ACCOUNT in use) and ASR_WORKER_TOKEN.";
 
 export function asrWorkerConfigured() {
-  return Boolean(process.env.ASR_WORKER_URL?.trim());
+  return Boolean(workerUrl("ASR_WORKER_URL"));
 }
 
 // The self-hosted FunASR Paraformer-zh on Modal (workers/funasr). A long source runs past
@@ -16,7 +17,7 @@ export async function transcribeWithAsrWorker(
   audioPath: string,
   { signal, words = false }: { signal?: AbortSignal; words?: boolean } = {}
 ): Promise<{ segments: AsrSegment[]; words: AsrWord[] }> {
-  const url = process.env.ASR_WORKER_URL?.trim();
+  const url = workerUrl("ASR_WORKER_URL");
   if (!url) throw new Error(ASR_NOT_CONFIGURED);
   const token = process.env.ASR_WORKER_TOKEN?.trim();
   const response = await fetch(words ? `${url}?words=true` : url, {

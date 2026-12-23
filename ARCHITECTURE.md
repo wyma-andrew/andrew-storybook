@@ -106,6 +106,7 @@ supabase/migrations/           Ordered, authoritative database schema history
 scripts/visual_continuity.py   CPU detection core with local JSON and terminal reports
 scripts/continuity-job.ts      Independent final-MP4 worker, dispatched locally or by continuity-job.yml
 components/VisualContinuity.tsx Full and episode reports and playback seeking
+lib/modal-account.ts           Picks each worker URL by MODAL_ACCOUNT
 workers/voice-lab/             Optional Python VoxCPM2 inference service for lab tests
 workers/funasr/                FunASR Paraformer-zh speech worker (Chinese, character stamps)
 workers/whisper-mm/            Whisper large-v3 speech worker (Burmese; auto language for Movie Recap "Other")

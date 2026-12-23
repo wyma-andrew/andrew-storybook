@@ -52,7 +52,7 @@ async function runAzure(db: Db, voice: Voice, ownerId: string, rows: Row[]) {
 
 async function dispatchToWorker(db: Db, voice: Extract<Voice, { providerId: "voxcpm" }>, ownerId: string, rows: Row[], origin: string) {
   const url = voiceWorkerUrl("jobs");
-  if (!url) throw new TtsError("Voice worker is not configured. Set VOICE_LAB_WORKER_URL first.", 503);
+  if (!url) throw new TtsError("Voice worker is not configured. Set VOICE_LAB_WORKER_URL (for the MODAL_ACCOUNT in use) first.", 503);
   const callbackBase = (process.env.VOICE_CALLBACK_BASE_URL?.trim() || origin).replace(/\/+$/, "");
 
   const items = await Promise.all(

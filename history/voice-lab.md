@@ -2,8 +2,22 @@
 
 Covers: `app/(app)/labs/voice/**`, `app/api/labs/voice/**`,
 `components/voice-lab/**`, `components/voice/**`, the `voice_lab_items` / `voice_lab_projects` migrations,
-`workers/voice-lab/**`, `lib/voice-lab.ts`, `lib/voice-worker.ts`, and
+`workers/voice-lab/**`, `lib/voice-lab.ts`, `lib/voice-worker.ts`, `lib/modal-account.ts`, and
 `lib/tts/**`.
+
+## 2026-12-23 — MODAL_ACCOUNT picks the Modal account
+
+**Decision, by the user:** keep the original worker URLs, add the second
+account's as `*_WORKER_URL_ANDREW`, and switch with one variable,
+`MODAL_ACCOUNT` (`lib/modal-account.ts`). It covers all three workers:
+voice-lab, funasr and whisper-mm. Empty means the original account.
+
+**Rejected:** overwriting the URLs, because going back would mean editing them all.
+
+**Consequences:** a missing URL for the selected account is reported as not
+configured; it does not fall back, which would quietly spend the other
+account's credit. Tokens are shared, so both accounts' secrets must match. The
+switch must be set in each environment: `.env`, Vercel and GitHub Actions.
 
 ## 2026-11-14 — A failed generate restarts the container
 
