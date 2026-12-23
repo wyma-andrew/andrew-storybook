@@ -1,0 +1,10 @@
+{"setting":"interior","bounds":[20,9,24],"groundColor":"#B9A890","parts":[
+{"id":"floor","kind":"ground","name":"Floor","position":[0,-0.1,0],"yawDeg":0,"dimensions":[20,0.2,24],"color":"#B9A890","guessed":false,"note":""},
+{"id":"back-wall","kind":"wall","name":"Back wall","position":[0,4.5,-11],"yawDeg":0,"dimensions":[12,9,0.6],"color":"#A98A70","guessed":false,"note":""},
+{"id":"dais","kind":"platform","name":"Dais","position":[0,0.35,-8.5],"yawDeg":0,"dimensions":[4.5,0.7,3],"color":"#B49A80","guessed":false,"note":""},
+{"id":"throne","kind":"seat","name":"Throne","position":[0,0.92,-9],"yawDeg":0,"dimensions":[1,0.45,0.8],"color":"#8E2A28","guessed":false,"note":""},
+{"id":"pillar-l1","kind":"pillar","name":"Pillar","position":[-5,3,-4],"yawDeg":0,"dimensions":[1,6,1],"color":"#A98A70","guessed":false,"note":""},
+{"id":"pillar-r1","kind":"pillar","name":"Pillar","position":[5,3,-4],"yawDeg":0,"dimensions":[1,6,1],"color":"#A98A70","guessed":false,"note":""},
+{"id":"pillar-l2","kind":"pillar","name":"Pillar","position":[-7,3,3],"yawDeg":0,"dimensions":[1.2,6,1.2],"color":"#A98A70","guessed":true,"note":""}],
+"lighting":{"keyPosition":[8,10,4],"keyTarget":[0,0,-4],"keyColor":"#FFE8C8","keyIntensity":2,"ambientSkyColor":"#E8DCC8","ambientGroundColor":"#7A6650","ambientIntensity":1.4},
+"camera":{"position":[0,1.6,10],"target":[0,1.5,-8],"fov":55},"surfaceMaterials":["a","b","c","d","e","f"],"appearanceSummary":"x","assumptions":[],"unsupportedDetails":[]}

@@ -60,6 +60,10 @@ export async function updateBlockingProject(request: Request, id: string, table:
   } else if (!existing.state.spatialDialogueApproved && state?.spatialDialogueApproved) {
     return NextResponse.json({ error: "Use the approved location import." }, { status: 400 });
   }
+  if (state && typeof state === "object") {
+    const { production: _ignored, ...legacy } = state;
+    state = existing.state.production ? { ...legacy, production: existing.state.production } : legacy;
+  }
   if (!validBlockingState(state) || !preservesApprovedLocation(existing.state, state, body.approvedStudioLocation?.locationId) ||
     (table === "visual_continuity_projects" && state.palace && !state.spatialDialogueApproved)) return NextResponse.json({ error: "Invalid state or protected approved location." }, { status: 400 });
   const { data, error } = await db.from(table).update({ state, revision: body.revision + 1, updated_at: new Date().toISOString() })
@@ -67,4 +71,38 @@ export async function updateBlockingProject(request: Request, id: string, table:
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Project changed in another session. Reload before saving." }, { status: 409 });
   return NextResponse.json(data);
+}
+
+export async function deleteBlockingProject(id: string, table: BlockingProjectTable) {
+  const { user, unauthorized } = await requireFeature("movie_recap");
+  if (unauthorized) return unauthorized;
+  const db = await supabaseRoute();
+  const { data: project, error: readError } = await db.from(table).select("id").eq("id", id).maybeSingle();
+  if (readError) return NextResponse.json({ error: readError.message }, { status: 500 });
+  if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+
+  const { data: deleted, error } = await db.from(table).delete().eq("id", id).select("id").maybeSingle();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!deleted) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+
+  let cleanupError: string | undefined;
+  if (table === "visual_continuity_projects") {
+    const storage = db.storage.from("studio-references");
+    const folder = `${user.id}/${project.id}`;
+    const paths: string[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const { data: objects, error } = await storage.list(folder, { limit: 100, offset, sortBy: { column: "name", order: "asc" } });
+      if (error) {
+        cleanupError = error.message;
+        break;
+      }
+      paths.push(...(objects ?? []).filter((object) => object.id).map((object) => `${folder}/${object.name}`));
+      if (!objects || objects.length < 100) break;
+    }
+    for (let offset = 0; offset < paths.length; offset += 100) {
+      const { error } = await storage.remove(paths.slice(offset, offset + 100));
+      if (error) cleanupError = error.message;
+    }
+  }
+  return NextResponse.json({ deleted: true, cleanupError });
 }

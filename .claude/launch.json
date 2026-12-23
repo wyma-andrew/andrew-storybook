@@ -4,8 +4,23 @@
     {
       "name": "next-3100",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["next", "dev", "-p", "3100"],
+      "runtimeArgs": [
+        "next",
+        "dev",
+        "-p",
+        "3100"
+      ],
       "port": 3100
+    },
+    {
+      "name": "p0-spike",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "experiments/visual-continuity/p0-spike/vite.config.mjs"
+      ],
+      "port": 4174
     }
   ]
 }

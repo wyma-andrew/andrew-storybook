@@ -141,3 +141,12 @@ export async function analyzeLocationWithCodex(config: WorkerConfig, imageBase64
   if (!response.ok) throw Error(`Location analyzer worker returned ${response.status}.`);
   return response.json();
 }
+
+export async function runProductionJob(config: WorkerConfig, action: "assets" | "location" | "scenes", prompt: string, signal: AbortSignal, images?: string[]) {
+  const response = await requestWorker(config, "production-3d", {
+    method: "POST", body: JSON.stringify({ action, prompt, images }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
+  });
+  if (!response.ok) throw Error(response.status === 404 ? "Restart the Terminal CLI worker to enable generic 3D." : `Terminal CLI worker returned ${response.status}.`);
+  return response.json();
+}

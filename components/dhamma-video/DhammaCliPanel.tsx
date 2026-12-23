@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Drawer, Input } from "@geckoui/geckoui";
 import { PlugZap, RefreshCw, Terminal, X } from "lucide-react";
 import { Button, LoadingButton } from "@/components/ui/Button";
@@ -16,6 +16,7 @@ type LogEntry = { id: string; time: Date; message: string };
 const PlanContext = createContext<{
   buildPlan: (input: PlanRequest) => Promise<PlanResult>;
   planning: boolean;
+  logTerminalEvent: (message: string) => void;
   buildBlockingPlan: (script: string, characters: CharacterAsset[], lab?: boolean) => Promise<BlockingBeat[]>;
   analyzeLocation: (input: { imageBase64: string; filename: string; name: string }) => Promise<LocationCandidate>;
   buildPalacePlan: (projectId: string, revision: number, lab?: boolean) => Promise<BlockingProject>;
@@ -64,6 +65,10 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   // The drawer's click-outside closes on mousedown, before the tab's click would toggle it open again; pointerdown runs first.
   const tabPressed = useRef(false);
   const [entries, setEntries] = useState<LogEntry[]>([]);
+  const logContainer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (logContainer.current) logContainer.current.scrollTop = logContainer.current.scrollHeight;
+  }, [entries, open]);
   const [connectionError, setConnectionError] = useState("");
   const { data: me } = useRead((api) => api("auth/me").GET());
   const allowed = me?.features.movie_recap === true;
@@ -215,7 +220,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const canConnect = status === "sign-in" || status === "offline";
 
   return (
-    <PlanContext.Provider value={{ buildPlan, planning, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters, extractScriptAssets, buildStudioLocationPlan }}>
+    <PlanContext.Provider value={{ buildPlan, planning, logTerminalEvent: log, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters, extractScriptAssets, buildStudioLocationPlan }}>
       <TabContext.Provider value={{
         allowed,
         open,
@@ -246,7 +251,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
               </p>
               {canConnect && <LoadingButton className="mt-2" size="sm" variant="primary" loading={connecting} onClick={() => void connectWorker()}><PlugZap size={15} /> Connect</LoadingButton>}
               {connectionError && <p role="alert" className="mt-2 text-sm text-danger">{connectionError}</p>}
-              <div className="mt-3 max-h-48 overflow-auto rounded-lg bg-sunken p-3 font-mono text-xs text-fg-2" role="log" aria-label="Visual plan log">
+              <div ref={logContainer} className="mt-3 max-h-48 overflow-auto rounded-lg bg-sunken p-3 font-mono text-xs text-fg-2" role="log" aria-label="Terminal CLI job log">
                 {entries.length ? entries.map((entry) => (
                   <div key={entry.id} className="py-1"><time dateTime={entry.time.toISOString()} className="mr-2 text-fg-3">{entry.time.toLocaleTimeString()}</time>{entry.message}</div>
                 )) : "No jobs yet. Type help for commands."}

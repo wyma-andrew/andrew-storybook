@@ -1,0 +1,635 @@
+"use client";
+
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import Image from "next/image";
+import { ArrowLeft, ArrowRight, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, RefreshCw, Sparkles, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
+import { ConfirmDialog, Input, Textarea, Select, SelectOption, useFilePicker, toast } from "@geckoui/geckoui";
+import { useWrite } from "@/lib/spoosh";
+import { Button, MiniButton, LinkButton } from "@/components/ui/Button";
+import { Toolbar, ToolbarButton } from "@/components/ui/Toolbar";
+import { SectionHead } from "@/components/ui/SectionHead";
+import { MobileNavButton } from "@/components/MobileNav";
+import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
+import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version } from "@/lib/production-3d/model";
+import type { BlockingProject } from "@/lib/3d-blocking-project";
+import { materialSheetPrompt, shotPrompt, characterPrompt } from "@/lib/production-3d/prompts.js";
+import { renderShot } from "@/lib/production-3d/render.js";
+import { locationWarnings } from "@/lib/production-3d/space.js";
+import { createZip, type ZipEntry } from "@/lib/zip";
+import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
+
+const panel = "rounded-lg border border-line-2 bg-panel p-4 space-y-3";
+type Run = (action: string, details?: Record<string, unknown>) => Promise<boolean>;
+function Copy({ value, label = "Copy prompt" }: { value: string; label?: string }) {
+  return <Button variant="secondary" size="sm" disabled={!value} onClick={() => { void navigator.clipboard.writeText(value).then(() => toast.success("Prompt copied")); }}><CopyIcon size={13} /> {label}</Button>;
+}
+function base64Bytes(value: string) {
+  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+}
+function fileName(value: string) {
+  return value.replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") || "reference";
+}
+function startDownload(url: string, name: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function Download({ png, name, label = "Download 3D frame" }: { png: string; name: string; label?: string }) {
+  return <Button variant="secondary" size="sm" disabled={!png} onClick={() => startDownload(png, name)}><DownloadIcon size={13} /> {label}</Button>;
+}
+
+async function jpeg(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext("2d");
+  if (!context) throw Error("Could not read image.");
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+function Upload({ label, disabled, onUpload, primary = false }: { label: string; disabled: boolean; onUpload: (image: string) => Promise<unknown>; primary?: boolean }) {
+  const [error, setError] = useState("");
+  const { openFilePicker } = useFilePicker<HTMLDivElement>({
+    accept: "image/*",
+    onChange: async (_files, files) => {
+      files.forEach(({ preview }) => URL.revokeObjectURL(preview));
+      if (!files[0]) return;
+      try { await onUpload(await jpeg(files[0])); setError(""); }
+      catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+    },
+  });
+  return <><Button size="sm" variant={primary ? "primary" : "secondary"} disabled={disabled} onClick={() => void openFilePicker({ multiple: false })}><UploadIcon size={13} /> {label}</Button>{error && <p className="text-danger text-sm">{error}</p>}</>;
+}
+
+function Reference({ image, project, label, description, large = false, downloadName }: { image: ImageRef; project: BlockingProject; label: string; description?: string; large?: boolean; downloadName?: string }) {
+  const { trigger } = useWrite((api) => api("visual-continuity/production").POST());
+  const { trigger: signDownload, loading: downloading } = useWrite((api) => api("visual-continuity/production").POST());
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    let active = true;
+    void trigger({ body: { projectId: project.id, revision: project.revision, action: "image-url", path: image.path }, invalidate: false }).then(({ data }) => {
+      if (active && data?.url) setUrl(data.url);
+    });
+    return () => { active = false; };
+  }, [image.path, project.id, project.revision, trigger]);
+  async function downloadImage() {
+    const name = fileName(downloadName ?? label);
+    const { data, error } = await signDownload({ body: { projectId: project.id, revision: project.revision, action: "image-url", path: image.path, downloadName: `${name}.jpg` }, invalidate: false });
+    if (data?.url) startDownload(data.url, `${name}.jpg`);
+    else toast.error(error?.error ?? "Could not download image.");
+  }
+  const downloadButton = <MiniButton ghost disabled={downloading} aria-label={`Download ${label}`} title="Download image" onClick={() => void downloadImage()}>{downloading ? <Loader2 size={14} className="animate-spin" /> : <DownloadIcon size={14} />}</MiniButton>;
+  if (large) return <div className="relative">
+    {url ? <a href={url} target="_blank" rel="noreferrer" className="block"><Image unoptimized src={url} alt={label} width={1280} height={720} className="aspect-video w-full rounded object-contain" /></a> : <div className="grid aspect-video place-items-center bg-sunken text-sm text-fg-2">Loading image…</div>}
+    <div className="absolute right-2 top-2 rounded-md border border-line bg-panel">{downloadButton}</div>
+  </div>;
+  if (description) return <div className="flex min-w-0 items-center gap-2">
+    <a href={url || undefined} target={url ? "_blank" : undefined} rel="noreferrer" className="flex min-w-0 flex-1 items-center gap-2">
+      {url ? <Image unoptimized src={url} alt={label} width={160} height={96} className="aspect-video w-18 shrink-0 rounded border border-line object-contain bg-sunken" /> : <span className="grid aspect-video w-18 shrink-0 place-items-center rounded bg-sunken"><ImageIcon size={16} className="text-fg-3" /></span>}
+      <div className="min-w-0"><p className="break-words text-xs font-medium text-fg">{label}</p><p className="mt-1 text-xs text-fg-2">{description}</p></div>
+    </a>
+    {downloadButton}
+  </div>;
+  return <div className="relative max-w-fit">
+    {url ? <a href={url} target="_blank" rel="noreferrer" className="block text-xs text-fg-2"><Image unoptimized src={url} alt={label} width={160} height={96} className="h-28 w-auto rounded border border-line object-contain" />{label}</a> : <p className="text-sm text-fg-2">{label}</p>}
+    <div className="absolute right-1 top-1 rounded border border-line bg-panel">{downloadButton}</div>
+  </div>;
+}
+
+function Preview({ version, scene, shot, characters, onFrame, downloadable = false }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; downloadable?: boolean; onFrame?: (png: string, prompt: string, visible: string[], shotId: string) => void }) {
+  const container = useRef<HTMLDivElement>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [previewPng, setPreviewPng] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!container.current) return;
+    try {
+      const resolved = scene && shot ? resolveShot(version.space, scene, shot, characters) : { actors: [], camera: version.space.analysisCamera, warnings: [] };
+      const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null);
+      if (downloadable) setPreviewPng(result.png);
+      setWarnings([...locationWarnings(version.space), ...resolved.warnings, ...result.observation.actors.filter((actor: { inFrame: boolean }) => !actor.inFrame).map((actor: { name: string }) => actor.name + " is outside the frame.")]);
+      if (scene && shot) onFrame?.(result.png, shotPrompt({ shot: { ...shot, action: shot.action }, space: { ...version.space, lightingNote: scene.lighting }, observation: result.observation, includeMaster: shot.master }), result.observation.actors.filter((actor: { inFrame: boolean }) => actor.inFrame).map((actor: { name: string }) => actor.name), shot.id);
+      setError("");
+    } catch (error) {
+      setPreviewPng("");
+      if (shot) onFrame?.("", "", [], shot.id);
+      setError(error instanceof Error ? error.message : String(error));
+    }
+  }, [version, scene, shot, characters, onFrame, downloadable]);
+  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} label="Download" /></div>}</div>{error && <p className="text-danger">{error}</p>}{warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
+}
+
+function ShotThumbnail({ version, scene, shot, characters }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"] }) {
+  const container = useRef<HTMLSpanElement>(null);
+  const renderedKey = useRef("");
+  useEffect(() => {
+    const element = container.current;
+    if (!element || !version) return;
+    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov]);
+    if (renderedKey.current === key) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      try {
+        const { actors, camera } = resolveShot(version.space, scene, shot, characters);
+        renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224);
+        renderedKey.current = key;
+      } catch {
+        element.replaceChildren();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [version, scene, shot, characters]);
+  return <span className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded border border-line bg-sunken">
+    <span className="absolute inset-0 grid place-items-center text-fg-3"><Box size={16} /></span>
+    <span ref={container} className="absolute inset-0 [&>img]:h-full [&>img]:w-full [&>img]:object-cover" />
+  </span>;
+}
+
+const cameraFields = [
+  { key: "yaw", label: "Yaw (°)", step: 1 },
+  { key: "height", label: "Height offset (m)", step: 0.1 },
+  { key: "distance", label: "Distance (×)", step: 0.1 },
+  { key: "fov", label: "FOV (0 = auto)", step: 1 },
+] as const;
+
+function PartEditor({ version, busy, onSave }: { version: Version; busy: boolean; onSave: (details: Record<string, unknown>) => Promise<unknown> }) {
+  const [expanded, setExpanded] = useState(false);
+  const [partId, setPartId] = useState("");
+  const part = version.space.parts.find((item: { id: string }) => item.id === partId);
+  const [position, setPosition] = useState<number[]>([]);
+  const [dimensions, setDimensions] = useState<number[]>([]);
+  const [yawDeg, setYawDeg] = useState(0);
+  const [usable, setUsable] = useState("blocked");
+  function choose(id: string) {
+    setPartId(id);
+    const selected = version.space.parts.find((item: { id: string }) => item.id === id);
+    if (selected) { setPosition([...selected.position]); setDimensions([...selected.dimensions]); setYawDeg(selected.yawDeg); setUsable(selected.usable); }
+  }
+  return <div className="space-y-2 border-t border-line-2 pt-2">
+    <Button variant="ghost" size="sm" aria-expanded={expanded} className="!text-fg-2" onClick={() => setExpanded((value) => !value)}>
+      Advanced geometry {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+    </Button>
+    {expanded && <>
+    <Select value={partId} onChange={choose} placeholder="Edit location part">{version.space.parts.map((item: { id: string; name: string }) => <SelectOption key={item.id} value={item.id} label={item.name} />)}</Select>
+    {part && <>
+      <div className="grid grid-cols-3 gap-2">{[["Position", position, setPosition], ["Size", dimensions, setDimensions]].map(([label, values, setter]) => (values as number[]).map((value, index) => <label key={String(label) + index} className="text-sm">{String(label)} {["X", "Y", "Z"][index]}<Input type="number" step={0.1} value={value} disabled={busy} onChange={(event) => (setter as (value: number[]) => void)((values as number[]).map((item, i) => i === index ? Number(event.target.value) : item))} /></label>))}</div>
+      <label className="text-sm">Yaw <Input type="number" value={yawDeg} onChange={(event) => setYawDeg(Number(event.target.value))} /></label>
+      <Select value={usable} onChange={setUsable}>{["stand", "sit", "blocked", "passable"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select>
+      <Button disabled={busy} onClick={() => void onSave({ partId, position, dimensions, yawDeg, usable })}>Save part to draft</Button>
+    </>}
+    </>}
+  </div>;
+}
+
+export function ProductionEditor({ project: initial, legacy }: { project: BlockingProject; legacy?: React.ReactNode }) {
+  const [project, setProject] = useState(initial);
+  const projectRef = useRef(initial);
+  const busyRef = useRef(false);
+  const [script, setScript] = useState(productionFrom(initial.state).script);
+  const production = project.state.production ?? productionFrom(project.state);
+  const [step, setStep] = useState<ProductionStep>(workspaceFrom(production).step);
+  const [error, setError] = useState("");
+  const [directions, setDirections] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState(workspaceFrom(production).shotId ?? "");
+  const [showLegacy, setShowLegacy] = useState(false);
+  const [frame, setFrame] = useState({ png: "", prompt: "", visible: [] as string[], shotId: "" });
+  const [previewTab, setPreviewTab] = useState<"blocking" | "final">(workspaceFrom(production).previewTab ?? "blocking");
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+  const [runningAction, setRunningAction] = useState<{ action: string; locationId?: string } | null>(null);
+  const { trigger, loading } = useWrite((api) => api("visual-continuity/production").POST());
+  const { logTerminalEvent } = useDhammaPlan();
+  const { trigger: readImage } = useWrite((api) => api("visual-continuity/production").POST());
+  const [zipProgress, setZipProgress] = useState<{ current: number; total: number } | null>(null);
+  const busy = loading || batchProgress !== null || zipProgress !== null || runningAction !== null;
+  const run: Run = async (action, details = {}) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setRunningAction({ action, locationId: typeof details.locationId === "string" ? details.locationId : undefined });
+    setError("");
+    const currentProject = projectRef.current;
+    const source = productionFrom(currentProject.state);
+    const analyzedLocation = source.locations.find((item) => item.id === details.locationId);
+    const job = action === "assets" ? "Extracting characters, locations and props" :
+      action === "analyze" ? `Analyzing ${analyzedLocation?.references.length ?? 0} master image(s) for ${analyzedLocation?.name ?? "location"}` :
+      action === "scenes" ? "Generating scenes and shots" : null;
+    if (job) logTerminalEvent(`${job} with Terminal CLI…`);
+    try {
+      const { data, error } = await trigger({ body: { projectId: currentProject.id, revision: currentProject.revision, action, ...details }, invalidate: ["visual-continuity/projects", `visual-continuity/projects/${currentProject.id}`] });
+      if (!data?.project) throw Error(error?.error ?? "Operation failed.");
+      projectRef.current = data.project;
+      setProject(data.project);
+      const saved = productionFrom(data.project.state);
+      if (action === "assets") {
+        logTerminalEvent(`Assets extracted: ${saved.characters.length} characters, ${saved.locations.length} locations, ${saved.props.length} props.`);
+        setStep("Assets");
+      }
+      if (action === "analyze") {
+        const candidate = saved.locations.find((item) => item.id === details.locationId)?.candidate;
+        logTerminalEvent(`3D location compiled: ${candidate?.space.parts.length ?? 0} parts, ${candidate ? locationWarnings(candidate.space).length : 0} warnings. Ready for visual approval.`);
+      }
+      if (action === "scenes") {
+        logTerminalEvent(`Storyboard saved: ${saved.scenes.length} scenes, ${saved.scenes.reduce((count, scene) => count + scene.shots.length, 0)} shots.`);
+        setStep("Storyboard");
+      }
+      if (action === "workspace" || action === "scenes" || action === "upload-result") {
+        const workspace = workspaceFrom(saved);
+        setStep(workspace.step);
+        setSelected(workspace.shotId ?? "");
+        setPreviewTab(workspace.previewTab ?? "blocking");
+      }
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setError(message);
+      if (job) logTerminalEvent(`Failed: ${message}`);
+      return false;
+    } finally { busyRef.current = false; setRunningAction(null); }
+  };
+  const saveScriptDraft = useEffectEvent(() => { void run("save-script", { script }); });
+  useEffect(() => {
+    if (step !== "Script" || busy || error || script === production.script) return;
+    const timer = window.setTimeout(() => saveScriptDraft(), 800);
+    return () => window.clearTimeout(timer);
+  }, [step, busy, error, script, production.script]);
+  const shots = production.scenes.flatMap((scene) => scene.shots.map((shot) => ({ scene, shot })));
+  const current = shots.find(({ shot }) => shot.id === selected) ?? shots[0];
+  const location = production.locations.find((item) => item.id === current?.scene.locationId);
+  const version = location?.versions.find((item) => item.id === current?.scene.versionId);
+  const frameCallback = useCallback((png: string, prompt: string, visible: string[], shotId: string) => setFrame({ png, prompt, visible, shotId }), []);
+  const activeFrame = frame.shotId === current?.shot.id ? frame : { png: "", prompt: "", visible: [] as string[] };
+  const currentIndex = shots.findIndex(({ shot }) => shot.id === current?.shot.id);
+  const labelFor = (scene: Scene, shot: Shot) => `Scene-${production.scenes.indexOf(scene) + 1}-Shot-${scene.shots.indexOf(shot) + 1}`;
+  const frameNameFor = (scene: Scene, shot: Shot) => `1-3D-blocking-frame-${labelFor(scene, shot)}.png`;
+  const finalNameFor = (scene: Scene, shot: Shot) => `Final-Flow-shot-${labelFor(scene, shot)}`;
+  const frameFileName = current ? frameNameFor(current.scene, current.shot) : "";
+  const visibleActors = current?.scene.actors.filter((actor) => activeFrame.visible.includes(production.characters.find((item) => item.id === actor.characterId)?.name ?? "")) ?? [];
+  const pendingLocations = production.locations.filter((item) => {
+    if (!item.references.length) return false;
+    const analyzed = item.candidate ?? item.versions.at(-1);
+    return !analyzed || JSON.stringify(analyzed.references) !== JSON.stringify(item.references);
+  });
+  const analyzableLocations = production.locations.filter((item) => item.references.length);
+  const reanalyzing = !pendingLocations.length && analyzableLocations.length > 0;
+  async function changeStep(next: ProductionStep) {
+    if (next === step || busy) return;
+    await run("workspace", { step: next, ...(step === "Script" && script !== production.script ? { script } : {}) });
+  }
+  async function selectShot(shotId: string) {
+    if (shotId === current?.shot.id || busy) return;
+    await run("workspace", { step: "Storyboard", shotId, previewTab: "blocking" });
+  }
+  async function changePreview(next: "blocking" | "final") {
+    if (previewTab === next || !current || busy) return;
+    await run("workspace", { step: "Storyboard", shotId: current.shot.id, previewTab: next });
+  }
+  async function analyzeAll() {
+    const targets = reanalyzing ? analyzableLocations : pendingLocations;
+    if (busy || !targets.length) return;
+    const label = reanalyzing ? "Re-analyze All" : "Analyze All";
+    const ids = targets.map((item) => item.id);
+    setBatchProgress({ current: 0, total: ids.length });
+    logTerminalEvent(`${label}: ${ids.length} locations, one at a time.`);
+    try {
+      for (const [index, locationId] of ids.entries()) {
+        setBatchProgress({ current: index + 1, total: ids.length });
+        if (!await run("analyze", { locationId })) {
+          logTerminalEvent(`${label} stopped after ${index} of ${ids.length} locations. ${reanalyzing ? "Re-analyze the remaining locations individually." : "Retry to continue."}`);
+          return;
+        }
+      }
+      logTerminalEvent(`${label} complete: ${ids.length} locations ready for review.`);
+    } finally {
+      setBatchProgress(null);
+    }
+  }
+  function confirmReanalyzeAll() {
+    ConfirmDialog.show({
+      title: "Re-analyze all locations?",
+      content: `Runs one AI request for each of ${analyzableLocations.length} location(s). Unapproved 3D drafts and their edits are replaced. Approved versions are kept, but every new draft needs approval before scenes can be generated.`,
+      confirmButtonLabel: "Re-analyze All",
+      cancelButtonLabel: "Cancel",
+      onConfirm: ({ dismiss }) => {
+        dismiss();
+        void analyzeAll();
+      },
+    });
+  }
+  async function downloadAllShots() {
+    if (busy || !shots.length) return;
+    setZipProgress({ current: 0, total: shots.length });
+    const entries: ZipEntry[] = [];
+    const missing: string[] = [];
+    try {
+      for (const [index, { scene, shot }] of shots.entries()) {
+        setZipProgress({ current: index + 1, total: shots.length });
+        // Rendering blocks the main thread; yield so the progress label can paint.
+        await new Promise((resolve) => window.setTimeout(resolve));
+        try {
+          const shotVersion = production.locations.find((item) => item.id === scene.locationId)?.versions.find((item) => item.id === scene.versionId);
+          if (!shotVersion) throw Error("Location version not found.");
+          const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters);
+          const { png } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene));
+          entries.push({ name: `3D-frames/${frameNameFor(scene, shot)}`, bytes: base64Bytes(png.split(",")[1]) });
+        } catch {
+          missing.push(`${labelFor(scene, shot)} 3D frame`);
+        }
+        if (shot.result) {
+          const { data } = await readImage({ body: { projectId: project.id, revision: project.revision, action: "image-data", path: shot.result.path }, invalidate: false });
+          if (data?.imageBase64) entries.push({ name: `Final-images/${finalNameFor(scene, shot)}.jpg`, bytes: base64Bytes(data.imageBase64) });
+          else missing.push(`${labelFor(scene, shot)} final image`);
+        }
+      }
+      if (entries.length) {
+        const url = URL.createObjectURL(new Blob([createZip(entries)], { type: "application/zip" }));
+        startDownload(url, `${fileName(project.name)}-shots.zip`);
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+      if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");
+    } finally {
+      setZipProgress(null);
+    }
+  }
+  async function analyzeScript() {
+    if (busy || !script.trim()) return;
+    if (script !== production.script && !await run("save-script", { script })) return;
+    await run("assets");
+  }
+  if (showLegacy && legacy) return <div className="min-h-0 flex-1 overflow-auto"><div className="flex items-center gap-2 p-3"><MobileNavButton /><LinkButton href="/visual-continuity" variant="ghost">Projects</LinkButton><Button variant="secondary" size="sm" onClick={() => setShowLegacy(false)}>Generic 3D Studio</Button></div>{legacy}</div>;
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <header className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-2 border-b border-line px-3 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-4 md:px-5 md:py-3.5">
+      <div className="flex min-w-0 items-center gap-2 text-[16px] font-medium">
+        <MobileNavButton className="-ml-1" />
+        <LinkButton variant="ghost" className="!h-auto !p-1" href="/visual-continuity" aria-label="Back to Buddha Story Studio"><ArrowLeft size={20} /></LinkButton>
+        <span className="min-w-0 truncate">{project.name}</span>
+        {error && script !== production.script ? <CircleAlert size={15} className="shrink-0 text-danger" aria-label="Save failed" /> : busy || script !== production.script ? <Loader2 size={15} className="shrink-0 animate-spin text-fg-3" aria-label="Saving" /> : <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Saved" />}
+      </div>
+      <nav className="col-span-2 flex min-w-0 justify-self-stretch gap-1 overflow-x-auto rounded-full border border-line bg-panel-3 p-1 md:col-span-1 md:justify-self-center" aria-label="Production workflow">
+        {PRODUCTION_STEPS.map((item, index) => <Button key={item} variant="ghost" size="sm" disabled={busy} className={`!h-auto !grow !rounded-full !px-2 !py-1 !text-[11px] !font-medium !whitespace-nowrap md:!grow-0 md:!px-4 md:!py-1.5 md:!text-sm ${item === step ? "!bg-accent !text-on-accent" : "!text-fg-2 hover:!bg-hover hover:!text-fg"}`} aria-current={item === step ? "step" : undefined} onClick={() => void changeStep(item)}>{index + 1}. {item === "Locations" ? "3D Locations" : item}</Button>)}
+      </nav>
+      <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3">
+        {legacy && <Button variant="secondary" size="sm" onClick={() => setShowLegacy(true)}>Legacy</Button>}
+      </div>
+    </header>
+    {step !== "Script" && <Toolbar>
+      {step === "Assets" && <>
+        <ToolbarButton disabled={busy || !script.trim()} onClick={() => void analyzeScript()}>{production.extractedScript ? <RefreshCw size={13} /> : <Sparkles size={13} />} {production.extractedScript ? "Re-extract assets" : "Extract assets"}</ToolbarButton>
+      </>}
+      {step === "Locations" && <>
+        <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `Analyzing ${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze All (${analyzableLocations.length})` : `Analyze All (${pendingLocations.length})`}</Button>
+        <ToolbarButton disabled={busy || !production.locations.length || production.locations.some((item) => !item.versions.length || item.candidate || pendingLocations.includes(item))} onClick={() => void run("scenes")} >Generate scenes & shots <ArrowRight size={13} /></ToolbarButton>
+      </>}
+      {step === "Storyboard" && <>
+        <span className="text-xs text-fg-2">{production.scenes.length} scenes · {shots.length} shots</span>
+        <ToolbarButton disabled={!activeFrame.png} onClick={() => startDownload(activeFrame.png, frameFileName)}><DownloadIcon size={13} /> Download frame</ToolbarButton>
+        <ToolbarButton disabled={busy || !shots.length} onClick={() => void downloadAllShots()}>{zipProgress ? <Loader2 size={13} className="animate-spin" /> : <DownloadIcon size={13} />} {zipProgress ? `Preparing ${zipProgress.current}/${zipProgress.total}` : "Download all (ZIP)"}</ToolbarButton>
+      </>}
+    </Toolbar>}
+    <div className="min-h-0 flex-1 overflow-auto">
+    <div className={step === "Storyboard" ? "p-3 sm:p-4" : "mx-auto max-w-[1180px] space-y-6 px-4 py-5 md:px-6 md:py-8"}>
+    {error && <p role="alert" className="text-danger">{error}</p>}
+    {step === "Script" && <section className={panel}>
+      <Textarea rows={14} value={script} onChange={(event) => { setScript(event.target.value); if (error) setError(""); }} placeholder="Paste the complete narrative…" />
+      {production.extractedScript && production.extractedScript !== script && <p className="text-sm text-fg-2">Narrative changed. Extract assets again before generating scenes.</p>}
+    </section>}
+    {step === "Assets" && <div className="space-y-8">
+      <section>
+        <SectionHead title="Character Prompts" count={`${production.characters.length} detected`} />
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+          {production.characters.map((character) => <article key={character.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4">
+            <div><h3 className="font-semibold">{character.name}</h3><p className="mt-1 text-sm text-fg-2">{character.clothing}</p></div>
+            <div className="flex min-h-36 items-center justify-center rounded-md border border-line bg-sunken p-2">
+              {production.characterImages[character.id] ? <Reference image={production.characterImages[character.id]} project={project} label={character.name} /> : <div className="flex flex-col items-center gap-2 text-xs text-fg-2"><ImageIcon size={22} /> Reference image pending</div>}
+            </div>
+            <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-3">
+              <Copy value={characterPrompt({ reference: [character.knownIdentity, character.age, character.facialFeatures, character.bodyProportions, character.hairstyle, character.skinTone, character.clothing].filter(Boolean).join(". ") })} />
+              <Upload disabled={busy} label={production.characterImages[character.id] ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-character", { characterId: character.id, image })} />
+            </div>
+          </article>)}
+        </div>
+        {!production.characters.length && <p className="text-sm text-fg-2">Extract assets from the script to create character prompts.</p>}
+      </section>
+      <section>
+        <SectionHead title="Location Prompts" count={`${production.locations.length} detected`} />
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
+          {production.locations.map((item) => <article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4">
+            <div><h3 className="font-semibold">{item.name}</h3><p className="mt-1 text-sm text-fg-2">{item.description}</p></div>
+            <div className="min-h-36 rounded-md border border-line bg-sunken p-2">
+              {item.references.length ? <div className="flex flex-wrap gap-3">{item.references.map((ref) => <div key={ref.path} className="min-w-0"><Reference image={ref} project={project} label={ref.direction} downloadName={`${item.name}-${ref.direction}`} /><Button variant="ghost" size="sm" disabled={busy} onClick={() => void run("remove-master", { locationId: item.id, path: ref.path })}>Remove</Button></div>)}</div> :
+                <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-xs text-fg-2"><ImageIcon size={22} /> Master image pending</div>}
+            </div>
+            <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-3">
+              <Copy value={`Photorealistic empty location reference, cinematic natural color. ${item.description}. Wide establishing view, clear physical architecture and layout, no people.`} />
+              <div className="w-25 shrink-0"><Select value={directions[item.id] ?? "Front"} onChange={(direction) => setDirections((previous) => ({ ...previous, [item.id]: direction }))}>{["Front", "Left", "Right", "Rear", "Elevated"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select></div>
+              <Upload disabled={busy || item.references.length >= 4} label="Upload master" onUpload={(image) => run("upload-master", { locationId: item.id, image, direction: directions[item.id] ?? "Front" })} />
+            </div>
+          </article>)}
+        </div>
+      </section>
+      {!!production.props.length && <section>
+        <SectionHead title="Prop Prompts" count={`${production.props.length} detected`} />
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+          {production.props.map((prop, index) => <article className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4" key={index}><h3 className="font-semibold">{prop.name}</h3><p className="text-sm text-fg-2">{prop.description}</p><div className="mt-auto"><Copy value={`Photorealistic reference of ${prop.name}: ${prop.description}. Plain neutral background.`} /></div></article>)}
+        </div>
+      </section>}
+    </div>}
+    {step === "Locations" && <div className="space-y-4">
+      <SectionHead title="3D Locations" count={`${production.locations.filter((item) => item.versions.length && !item.candidate && !pendingLocations.includes(item)).length} / ${production.locations.length} approved`} />
+      {!production.locations.length && <p className="text-sm text-fg-2">Extract locations and upload master images in Assets.</p>}
+      {production.locations.map((item) => {
+        const candidate = item.candidate ?? item.versions.at(-1);
+        const master = candidate?.references[0] ?? item.references[0];
+        return <section className={panel} key={item.id}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <div><h2 className="font-semibold">{item.name}</h2><p className="mt-1 text-xs text-fg-2">{item.references.length} master images · {item.versions.length} approved versions</p></div>
+            <Button variant="secondary" size="sm" disabled={busy || !item.references.length} onClick={() => void run("analyze", { locationId: item.id })}>
+              {runningAction?.action === "analyze" && runningAction.locationId === item.id ? <><Loader2 size={14} className="animate-spin" /> Analyzing…</> : <><Sparkles size={14} /> {candidate ? "Re-analyze" : "Analyze master images"}</>}
+            </Button>
+          </div>
+          <div className="grid items-start gap-3 md:grid-cols-2">
+            <div className="min-w-0 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-medium">Master image</h3>
+                {master && <span className="text-xs text-fg-2">{master.direction}</span>}
+              </div>
+              <div className="overflow-hidden rounded-md border border-line bg-sunken">
+                {master ? <Reference key={master.path} image={master} project={project} label="Master location reference" downloadName={`${item.name}-${master.direction}`} large /> :
+                  <div className="grid aspect-video place-items-center text-sm text-fg-2">Upload a master image in Assets.</div>}
+              </div>
+            </div>
+            <div className="min-w-0 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-medium">3D location</h3>
+                {candidate && <span className="text-xs text-fg-2">{item.candidate ? "Draft" : "Approved"}</span>}
+              </div>
+              <div className="overflow-hidden rounded-md border border-line bg-sunken">
+                {candidate ? <Preview version={candidate} characters={production.characters} downloadable /> :
+                  <div className="grid aspect-video place-items-center text-sm text-fg-2">Analyze the master image to build 3D.</div>}
+              </div>
+            </div>
+          </div>
+          {candidate && <>
+            {item.candidate ? <div className="flex justify-end border-t border-line pt-3"><Button variant="primary" size="sm" disabled={busy} onClick={() => void run("approve", { locationId: item.id })}><CheckCircle2 size={14} /> Approve 3D location</Button></div> :
+              <div className="space-y-3 border-t border-line pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Environment material sheet</h3><div className="flex flex-wrap items-center gap-2"><Copy value={materialSheetPrompt(candidate.space)} label="Copy prompt" /><Upload disabled={busy} label={candidate.material ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-material", { locationId: item.id, versionId: candidate.id, image })} /></div></div>
+                {candidate.material && <Reference image={candidate.material} project={project} label="Environment Material Reference" downloadName={`${item.name}-materials`} />}
+              </div>}
+            <PartEditor key={candidate.id} version={candidate} busy={loading} onSave={(details) => run("edit-location-part", { locationId: item.id, ...details })} />
+          </>}
+        </section>;
+      })}
+
+    </div>}
+    {step === "Storyboard" && <div className="@container">
+      <div className="grid min-w-0 items-start gap-3 @min-[740px]:grid-cols-[210px_minmax(0,1fr)] @min-[1080px]:grid-cols-[minmax(190px,240px)_minmax(0,1fr)_minmax(250px,300px)]">
+        <aside className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel @min-[1080px]:sticky @min-[1080px]:top-3">
+          <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-3">
+            <h2 className="text-sm font-semibold">Scenes & shots</h2>
+            <span className="text-xs text-fg-2">{shots.length} shots</span>
+          </div>
+          <div className="max-h-[min(55vh,420px)] overflow-y-auto @min-[740px]:max-h-[calc(100dvh-240px)]">
+            {production.scenes.length === 0 && <p className="p-3 text-sm text-fg-2">Generate scenes and shots from 3D locations.</p>}
+            {production.scenes.map((scene, sceneIndex) => {
+              const sceneLocation = production.locations.find((item) => item.id === scene.locationId);
+              const sceneVersion = sceneLocation?.versions.find((item) => item.id === scene.versionId);
+              return <section key={scene.id} className="border-b border-line p-2 last:border-b-0">
+                <div className="px-1 pb-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="min-w-0 text-xs font-semibold">Scene {sceneIndex + 1} · {sceneLocation?.name ?? "Location"}</h3>
+                    <span className="shrink-0 rounded border border-line px-1.5 text-[10px] text-fg-2">{scene.shots.length}</span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs text-fg-2">{scene.action}</p>
+                </div>
+                <div className="space-y-1">
+                  {scene.shots.map((shot, shotIndex) => {
+                    const active = current?.shot.id === shot.id;
+                    return <Button key={shot.id} variant="ghost" aria-pressed={active} disabled={busy} className={`!h-auto !w-full !min-w-0 !justify-start !gap-2 !rounded-md !border !p-1.5 !text-left !whitespace-normal ${active ? "!border-accent !bg-accent-dim" : "!border-transparent hover:!bg-hover"}`} onClick={() => selectShot(shot.id)}>
+                      <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-medium capitalize">{shotIndex + 1} · {shot.type.replaceAll("-", " ")}</span>
+                        <span className={`mt-1 block text-[11px] ${shot.result ? "text-ok" : "text-fg-2"}`}>{shot.result ? "Final ready" : sceneVersion ? "3D ready" : "Awaiting location"}</span>
+                      </span>
+                    </Button>;
+                  })}
+                </div>
+              </section>;
+            })}
+          </div>
+        </aside>
+        {current && version && location ? <>
+          <section className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-fg-2">Scene {production.scenes.indexOf(current.scene) + 1} / Shot {current.scene.shots.indexOf(current.shot) + 1}</p>
+                <h2 className="mt-1 text-sm font-semibold">{location.name}</h2>
+              </div>
+              <span className={`text-xs ${current.shot.result ? "text-ok" : "text-fg-2"}`}>{current.shot.result ? "Final ready" : "3D ready"}</span>
+              <div className="flex gap-1">
+                <Button variant="ghost" size="sm" aria-label="Previous shot" disabled={busy || currentIndex <= 0} onClick={() => selectShot(shots[currentIndex - 1].shot.id)}><ChevronLeft size={16} /></Button>
+                <Button variant="ghost" size="sm" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>
+              </div>
+            </div>
+            <div className="flex gap-2 border-b border-line px-3 py-2">
+              <Button variant="ghost" size="sm" aria-pressed={previewTab === "blocking"} disabled={busy} className={previewTab === "blocking" ? "!bg-raised !text-fg" : "!text-fg-2"} onClick={() => void changePreview("blocking")}>3D Preview</Button>
+              <Button variant="ghost" size="sm" aria-pressed={previewTab === "final"} disabled={busy} className={previewTab === "final" ? "!bg-raised !text-fg" : "!text-fg-2"} onClick={() => void changePreview("final")}>Final image</Button>
+            </div>
+            <div className="border-b border-line bg-sunken p-3">
+              <div className={previewTab === "blocking" ? "space-y-2" : "hidden"}>
+                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} onFrame={frameCallback} />
+              </div>
+              {previewTab === "final" && (current.shot.result ? <Reference key={current.shot.result.path} image={current.shot.result} project={project} label="Final Flow shot" downloadName={finalNameFor(current.scene, current.shot)} large /> : <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded border border-line text-center text-fg-2"><ImageIcon size={24} /><p className="text-sm">Upload the final image from Flow production.</p></div>)}
+              <div className="mt-3 flex items-center justify-between gap-2 text-xs text-fg-2">
+                <span>{current.shot.type.replaceAll("-", " ")} · 16:9</span>
+                <span className="rounded border border-line px-2 py-1">{location.name} · v{location.versions.indexOf(version) + 1}</span>
+              </div>
+            </div>
+            <div className="space-y-3 border-b border-line p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">Camera</h3>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, yaw: 0, height: 0, distance: 1, fov: 0 })}>Reset</Button>
+                <Select wrapperClassName="!w-36" value={current.shot.type} disabled={busy} onChange={(type) => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, type })}>
+                  {SHOT_TYPES.map((type) => <SelectOption key={type} value={type} label={type.replaceAll("-", " ")} />)}
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-2 @min-[1080px]:grid-cols-4">
+                {cameraFields.map(({ key, label, step }) => <label key={key} className="min-w-0 text-xs text-fg-2">{label}<Input type="number" key={current.shot.id + key + current.shot[key]} defaultValue={current.shot[key]} disabled={busy} step={step} onBlur={(event) => { if (Number(event.target.value) !== current.shot[key]) void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, [key]: Number(event.target.value) }); }} /></label>)}
+              </div>
+            </div>
+            <div className="space-y-3 border-b border-line p-4">
+              <h3 className="text-sm font-semibold">Staging</h3>
+              {current.scene.actors.length === 0 && <p className="text-sm text-fg-2">No characters in this scene.</p>}
+              {current.scene.actors.map((actor) => <div key={actor.characterId} className="space-y-2 rounded-md border border-line p-3">
+                <p className="text-sm font-medium">{production.characters.find((item) => item.id === actor.characterId)?.name}</p>
+                <label className="block text-xs text-fg-2">Location part
+                  <Select value={actor.partId} onChange={(partId) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, partId })} disabled={busy}>
+                    {version.space.parts.map((part: { id: string; name: string }) => <SelectOption key={part.id} value={part.id} label={part.name} />)}
+                  </Select>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="min-w-0 text-xs text-fg-2">Placement<Select value={actor.placement} onChange={(placement) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, placement })} disabled={busy}>{["on", "in-front", "left", "right", "behind"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select></label>
+                  <label className="min-w-0 text-xs text-fg-2">Pose<Select value={actor.pose} onChange={(pose) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, pose })} disabled={busy}>{POSES.map((pose) => <SelectOption key={pose} value={pose} label={pose} />)}</Select></label>
+                </div>
+              </div>)}
+              {location.versions.at(-1)?.id !== version.id && <Button variant="secondary" disabled={busy} onClick={() => void run("restage", { sceneId: current.scene.id })}>Restage using latest location</Button>}
+            </div>
+            <div className="space-y-3 p-4">
+              <h3 className="text-sm font-semibold">Shot details</h3>
+              <label className="text-xs text-fg-2">Action<Textarea key={current.shot.id + current.shot.action} rows={3} defaultValue={current.shot.action} disabled={busy} onBlur={(event) => { if (event.target.value !== current.shot.action) void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, actionText: event.target.value }); }} /></label>
+              {current.scene.dialogue && <div><p className="text-xs text-fg-2">Dialogue</p><p className="mt-1 text-sm">{current.scene.dialogue}</p></div>}
+              <label className="text-xs text-fg-2">Scene lighting<Input key={current.scene.id + current.scene.lighting} defaultValue={current.scene.lighting} disabled={busy} onBlur={(event) => { if (event.target.value !== current.scene.lighting) void run("edit-lighting", { sceneId: current.scene.id, lighting: event.target.value }); }} /></label>
+            </div>
+          </section>
+          <aside className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel @min-[740px]:col-start-2 @min-[1080px]:col-start-auto @min-[1080px]:sticky @min-[1080px]:top-3">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <h2 className="text-sm font-semibold">Flow production</h2>
+              <span className="rounded border border-line px-2 py-1 text-xs text-fg-2">Shot {current.scene.shots.indexOf(current.shot) + 1}</span>
+            </div>
+            <div className="space-y-4 p-3 @min-[1080px]:max-h-[calc(100dvh-240px)] @min-[1080px]:overflow-y-auto">
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold">Reference order</h3>
+                <div className="flex items-center gap-3">
+                  {activeFrame.png ? <Image unoptimized src={activeFrame.png} alt="3D blocking frame" width={160} height={90} className="aspect-video w-20 shrink-0 rounded border border-line object-cover" /> : <span className="grid aspect-video w-20 shrink-0 place-items-center rounded bg-sunken"><Box size={16} className="text-fg-3" /></span>}
+                  <div className="min-w-0 flex-1"><p className="text-xs font-medium">1. 3D blocking frame</p><p className="mt-1 text-xs text-fg-2">Composition</p></div>
+                  <MiniButton ghost disabled={!activeFrame.png} aria-label="Download 3D frame" title="Download 3D frame" onClick={() => startDownload(activeFrame.png, frameFileName)}><DownloadIcon size={14} /></MiniButton>
+                </div>
+                {visibleActors.map((actor, index) => {
+                  const name = production.characters.find((item) => item.id === actor.characterId)?.name ?? "Character";
+                  const image = production.characterImages[actor.characterId];
+                  return <div className="border-t border-line pt-3" key={actor.characterId}>{image ? <Reference image={image} project={project} label={`${index + 2}. ${name}`} description="Character identity" /> : <p className="text-xs text-danger">{index + 2}. Missing reference for {name}</p>}</div>;
+                })}
+                <div className="border-t border-line pt-3">{version.material ? <Reference image={version.material} project={project} label={`${visibleActors.length + 2}. Material sheet`} description="Materials only" /> : <p className="text-xs text-fg-2">{visibleActors.length + 2}. Upload the material sheet in 3D locations.</p>}</div>
+                <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+                  <span className="text-xs text-fg-2">Master photo</span>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, master: !current.shot.master })}>{current.shot.master ? "On" : "Off"}</Button>
+                </div>
+                {current.shot.master && version.references[0] && <Reference image={version.references[0]} project={project} label={`${visibleActors.length + 3}. Master location`} description="Appearance only" />}
+              </div>
+              <div className="space-y-2 border-t border-line pt-3">
+                <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Final image prompt</h3><Copy value={activeFrame.prompt} label="Copy" /></div>
+                <Textarea readOnly rows={8} value={activeFrame.prompt} className="text-xs" />
+              </div>
+              <div className="grid gap-2 border-t border-line pt-3">
+                <Upload primary disabled={busy} label={current.shot.result ? "Replace final image" : "Upload final image"} onUpload={(image) => run("upload-result", { sceneId: current.scene.id, shotId: current.shot.id, image })} />
+                {current.shot.result && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void changePreview("final")}>View final image</Button>}
+              </div>
+            </div>
+          </aside>
+        </> : <section className="rounded-lg border border-line-2 bg-panel p-6 text-sm text-fg-2 @min-[740px]:col-span-1 @min-[1080px]:col-span-2">
+          {current ? "This scene has no approved 3D location." : "Your storyboard will appear here once scenes and shots have been generated."}
+        </section>}
+      </div>
+    </div>}
+    </div>
+    </div>
+  </div>;
+}

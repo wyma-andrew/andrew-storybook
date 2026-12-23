@@ -1,0 +1,443 @@
+{
+  "version": 2,
+  "id": "grove",
+  "name": "grove",
+  "setting": "exterior",
+  "bounds": [
+    40,
+    16,
+    50
+  ],
+  "groundColor": 10254936,
+  "parts": [
+    {
+      "id": "ground",
+      "kind": "ground",
+      "shape": "box",
+      "parentId": null,
+      "name": "Dirt clearing",
+      "position": [
+        0,
+        -0.1,
+        -15
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        40,
+        0.2,
+        50
+      ],
+      "color": 10254936,
+      "usable": "stand",
+      "materialIndex": 0,
+      "visibility": "visible",
+      "guessed": false,
+      "note": "Packed dirt clearing with dry leaves and patchy grass edges"
+    },
+    {
+      "id": "stone-plinth",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Low stone plinth",
+      "position": [
+        0.2,
+        0.25,
+        -1.8
+      ],
+      "yawDeg": -4,
+      "frontDeg": 0,
+      "dimensions": [
+        4.8,
+        0.5,
+        2.6
+      ],
+      "color": 9077624,
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "guessed": false,
+      "note": "Weathered rubble-stone base capped with flat stone slabs"
+    },
+    {
+      "id": "bamboo-left",
+      "kind": "tree",
+      "shape": "stalk-cluster",
+      "parentId": null,
+      "name": "Left bamboo clump",
+      "position": [
+        -6.5,
+        6,
+        -6.5
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        5,
+        12,
+        4
+      ],
+      "color": 7244346,
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Dense clump; stems arch and crown is cropped at the top of frame"
+    },
+    {
+      "id": "bamboo-center",
+      "kind": "tree",
+      "shape": "stalk-cluster",
+      "parentId": null,
+      "name": "Mid-ground bamboo clump",
+      "position": [
+        -2.6,
+        6,
+        -17
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        3.5,
+        12,
+        3
+      ],
+      "color": 8033856,
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "guessed": false,
+      "note": "Tall clump behind the plinth, left of the path"
+    },
+    {
+      "id": "bamboo-right",
+      "kind": "tree",
+      "shape": "stalk-cluster",
+      "parentId": null,
+      "name": "Right bamboo clump",
+      "position": [
+        6.2,
+        6.5,
+        -8
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        5,
+        13,
+        4
+      ],
+      "color": 7244346,
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Dense clump; stems fan outward, cropped at top and right"
+    },
+    {
+      "id": "hut-floor",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Hut floor deck",
+      "position": [
+        3.6,
+        0.15,
+        -21
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        6,
+        0.3,
+        4.5
+      ],
+      "color": 8019520,
+      "usable": "stand",
+      "materialIndex": 3,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Low floor under the hut, mostly hidden by grass"
+    },
+    {
+      "id": "hut-back-wall",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Hut woven wall",
+      "position": [
+        4.3,
+        1.3,
+        -22.5
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        4,
+        2.3,
+        1.5
+      ],
+      "color": 9071176,
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "guessed": false,
+      "note": "Woven bamboo enclosed room on the right half of the hut"
+    },
+    {
+      "id": "hut-door",
+      "kind": "door",
+      "shape": "box",
+      "parentId": "hut-back-wall",
+      "name": "Hut doorway",
+      "position": [
+        4.2,
+        1.2,
+        -21.7
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        0.9,
+        2,
+        0.1
+      ],
+      "color": 4864038,
+      "usable": "passable",
+      "materialIndex": 3,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Dark opening in the woven wall"
+    },
+    {
+      "id": "hut-posts",
+      "kind": "pillar",
+      "shape": "cylinder",
+      "parentId": null,
+      "name": "Hut front posts",
+      "position": [
+        3.6,
+        1.4,
+        -19
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        5.6,
+        2.8,
+        0.2
+      ],
+      "color": 6967352,
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "guessed": false,
+      "note": "Row of timber posts supporting the eaves, merged"
+    },
+    {
+      "id": "hut-railing",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Hut veranda railing",
+      "position": [
+        2.6,
+        0.65,
+        -19.1
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        3.5,
+        0.9,
+        0.1
+      ],
+      "color": 8019520,
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "guessed": false,
+      "note": "Low bamboo rail along open veranda"
+    },
+    {
+      "id": "hut-roof",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Thatched roof mass",
+      "position": [
+        3.6,
+        3.4,
+        -21
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        7,
+        1.6,
+        5.5
+      ],
+      "color": 9335890,
+      "usable": "blocked",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "guessed": false,
+      "note": "Hipped thatch roof blocked as a single volume"
+    },
+    {
+      "id": "forest-back",
+      "kind": "tree",
+      "shape": "mass",
+      "parentId": null,
+      "name": "Background forest",
+      "position": [
+        0,
+        7,
+        -32
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        40,
+        14,
+        8
+      ],
+      "color": 6257210,
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Hazy tree line closing the clearing"
+    },
+    {
+      "id": "undergrowth-left",
+      "kind": "tree",
+      "shape": "mass",
+      "parentId": null,
+      "name": "Left undergrowth",
+      "position": [
+        -15,
+        1.5,
+        -12
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        10,
+        3,
+        16
+      ],
+      "color": 5204784,
+      "usable": "passable",
+      "materialIndex": 5,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Shrubs and small trees at left edge"
+    },
+    {
+      "id": "undergrowth-right",
+      "kind": "tree",
+      "shape": "mass",
+      "parentId": null,
+      "name": "Right undergrowth",
+      "position": [
+        14,
+        1.2,
+        -12
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        10,
+        2.4,
+        14
+      ],
+      "color": 5665850,
+      "usable": "passable",
+      "materialIndex": 5,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Shrubs and grasses at right edge"
+    },
+    {
+      "id": "undergrowth-mid",
+      "kind": "tree",
+      "shape": "mass",
+      "parentId": null,
+      "name": "Shrubs beside hut",
+      "position": [
+        -1,
+        1,
+        -22
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        6,
+        2,
+        4
+      ],
+      "color": 6192188,
+      "usable": "passable",
+      "materialIndex": 5,
+      "visibility": "partial",
+      "guessed": false,
+      "note": "Low green bushes left of the hut"
+    }
+  ],
+  "lighting": {
+    "keyPosition": [
+      -25,
+      18,
+      -35
+    ],
+    "keyTarget": [
+      0,
+      0,
+      -5
+    ],
+    "keyColor": 16769192,
+    "keyIntensity": 2.6,
+    "ambientSkyColor": 14542536,
+    "ambientGroundColor": 9072206,
+    "ambientIntensity": 0.7
+  },
+  "analysisCamera": {
+    "position": [
+      0,
+      1.5,
+      6
+    ],
+    "target": [
+      0.5,
+      1.2,
+      -12
+    ],
+    "fov": 45
+  },
+  "surfaceMaterials": [
+    "Packed ochre dirt strewn with dry bamboo leaves and twigs",
+    "Weathered grey-brown stone slabs with mossy rubble masonry sides",
+    "Green-yellow bamboo culms with pale node rings",
+    "Woven split-bamboo panels and rough timber posts",
+    "Dry golden-brown grass thatch",
+    "Hazy sunlit tropical foliage and grass"
+  ],
+  "appearanceSummary": "Rural tropical clearing with warm earthy ochre dirt, grey weathered stone, and layered greens of bamboo and forest. The hut is traditional vernacular work made of woven bamboo, timber and grass thatch. Low golden morning or late-afternoon backlight creates haze, rim-lit leaves and long dappled shadows across the ground.",
+  "assumptions": [
+    "Camera is at standing eye height about 6 m in front of the plinth",
+    "The plinth is about 4.8 by 2.6 m and 0.5 m high, judged against bamboo stem spacing",
+    "The hut is about 20 m away and its ground floor sits slightly raised",
+    "The sun is low and behind the scene to the left, based on the haze and the shadows falling toward the camera"
+  ],
+  "unsupportedDetails": [
+    "Arching, drooping bamboo stems and leaf sprays",
+    "Dappled leaf shadows and atmospheric haze",
+    "Individual stones and the irregular edges of the plinth",
+    "Thatch texture and the hipped roof shape",
+    "Scattered leaf litter and twigs",
+    "Detail of the hut's woven panels and railing"
+  ],
+  "warnings": []
+}

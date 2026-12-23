@@ -1,0 +1,2628 @@
+{
+  "setting": "interior",
+  "bounds": [
+    14.3,
+    7.7,
+    14.3
+  ],
+  "groundColor": "#9E8C78",
+  "backgroundColor": "#E4E8EA",
+  "parts": [
+    {
+      "id": "ground-floor",
+      "kind": "ground",
+      "shape": "box",
+      "parentId": null,
+      "name": "Central flagstone floor",
+      "position": [
+        0.0,
+        -0.0275,
+        -0.55
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        14.3,
+        0.055,
+        14.3
+      ],
+      "color": "#9E8C78",
+      "usable": "stand",
+      "materialIndex": 0,
+      "visibility": "visible",
+      "note": "Worn stone slab floor of the central hall"
+    },
+    {
+      "id": "platform-side-left",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left raised side aisle",
+      "position": [
+        -5.1425,
+        0.2475,
+        0.055
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        3.465,
+        0.495,
+        8.69
+      ],
+      "color": "#A08C76",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Raised colonnade floor along the left side"
+    },
+    {
+      "id": "platform-side-right",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right raised side aisle",
+      "position": [
+        5.1425,
+        0.2475,
+        0.055
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        3.465,
+        0.495,
+        8.69
+      ],
+      "color": "#A08C76",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Mirror of left aisle"
+    },
+    {
+      "id": "steps-side-left",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": "platform-side-left",
+      "name": "Left side steps",
+      "position": [
+        -3.135,
+        0.165,
+        -0.55
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.55,
+        0.33,
+        1.65
+      ],
+      "color": "#A69079",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": "Steps up from central floor to left aisle"
+    },
+    {
+      "id": "steps-side-right",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": "platform-side-right",
+      "name": "Right side steps",
+      "position": [
+        3.135,
+        0.165,
+        -0.55
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.55,
+        0.33,
+        1.65
+      ],
+      "color": "#A69079",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": "Steps up to right aisle"
+    },
+    {
+      "id": "terrace-rear",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Rear raised terrace",
+      "position": [
+        0.0,
+        0.2475,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        13.75,
+        0.495,
+        2.53
+      ],
+      "color": "#A08C76",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Full-width raised rear terrace holding the throne"
+    },
+    {
+      "id": "steps-rear-1",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": "terrace-rear",
+      "name": "Rear stair lower tread",
+      "position": [
+        0.0,
+        0.0825,
+        -3.85
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        4.3,
+        0.165,
+        0.88
+      ],
+      "color": "#A89480",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Wide carved steps up to terrace"
+    },
+    {
+      "id": "steps-rear-2",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": "terrace-rear",
+      "name": "Rear stair upper tread",
+      "position": [
+        0.0,
+        0.165,
+        -4.015
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        4.3,
+        0.33,
+        0.55
+      ],
+      "color": "#A89480",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Second step"
+    },
+    {
+      "id": "throne-dais",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": "terrace-rear",
+      "name": "Throne dais",
+      "position": [
+        0,
+        0.6950000000000001,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        3.6,
+        0.4,
+        1.9
+      ],
+      "color": "#A89480",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Low stepped dais on terrace"
+    },
+    {
+      "id": "throne-seat",
+      "kind": "seat",
+      "shape": "box",
+      "parentId": null,
+      "name": "Throne seat",
+      "position": [
+        0,
+        1.145,
+        -5.85
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        1.87,
+        0.5,
+        1.0
+      ],
+      "color": "#8E2A24",
+      "usable": "sit",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": "Cushioned throne resting on dais"
+    },
+    {
+      "id": "throne-back",
+      "kind": "seat",
+      "shape": "box",
+      "parentId": "throne-seat",
+      "name": "Throne back",
+      "position": [
+        0,
+        2.045,
+        -6.25
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        1.07,
+        1.3,
+        0.2
+      ],
+      "color": "#7E2420",
+      "usable": "blocked",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": "Tall upholstered back with gilt frame"
+    },
+    {
+      "id": "throne-canopy-pole",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": "throne-seat",
+      "name": "Canopy pole",
+      "position": [
+        0,
+        2.395,
+        -6.4
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.08,
+        3.0,
+        0.08
+      ],
+      "color": "#B08A4A",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "guessed",
+      "note": "Support for parasol canopy, inferred"
+    },
+    {
+      "id": "throne-canopy",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": "throne-seat",
+      "name": "Parasol canopy",
+      "position": [
+        0,
+        3.495,
+        -5.95
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.7,
+        0.6,
+        1.7
+      ],
+      "color": "#9A4A3A",
+      "usable": "blocked",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": "Domed fabric umbrella over throne"
+    },
+    {
+      "id": "plinth-stair-left",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left stair plinth",
+      "position": [
+        -2.5,
+        0.3025,
+        -3.85
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.6,
+        0.605,
+        0.44
+      ],
+      "color": "#A89480",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Carved pedestal flanking stairs"
+    },
+    {
+      "id": "plinth-stair-right",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right stair plinth",
+      "position": [
+        2.5,
+        0.3025,
+        -3.85
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.6,
+        0.605,
+        0.44
+      ],
+      "color": "#A89480",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Mirror"
+    },
+    {
+      "id": "plinth-front-left",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left foreground plinth",
+      "position": [
+        -3.63,
+        0.2475,
+        4.125
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.88,
+        0.495,
+        0.77
+      ],
+      "color": "#A89480",
+      "usable": "sit",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Large stone block bottom-left"
+    },
+    {
+      "id": "plinth-front-right",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right foreground plinth",
+      "position": [
+        3.63,
+        0.2475,
+        4.125
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.88,
+        0.495,
+        0.77
+      ],
+      "color": "#A89480",
+      "usable": "sit",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Large stone block bottom-right"
+    },
+    {
+      "id": "plinth-mid-left",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left mid plinth",
+      "position": [
+        -3.08,
+        0.33,
+        0.825
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.495,
+        0.66,
+        0.495
+      ],
+      "color": "#A89480",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Pedestal at side stair"
+    },
+    {
+      "id": "plinth-mid-right",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right mid plinth",
+      "position": [
+        3.08,
+        0.33,
+        0.825
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.495,
+        0.66,
+        0.495
+      ],
+      "color": "#A89480",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Mirror"
+    },
+    {
+      "id": "backwall-lower",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Back wall sill band",
+      "position": [
+        0.0,
+        0.6325,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        8.8,
+        0.275,
+        0.22
+      ],
+      "color": "#9C8670",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Below lattice windows"
+    },
+    {
+      "id": "backwall-upper",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Back wall upper",
+      "position": [
+        0.0,
+        3.96,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        8.8,
+        3.08,
+        0.22
+      ],
+      "color": "#9C8670",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Ashlar wall with frieze up to nave roof"
+    },
+    {
+      "id": "backwall-pier-1",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Back pier far left",
+      "position": [
+        -3.52,
+        1.595,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.76,
+        1.65,
+        0.22
+      ],
+      "color": "#9C8670",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Includes engaged pillars and curtain"
+    },
+    {
+      "id": "backwall-pier-2",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Back pier inner left",
+      "position": [
+        -1.1,
+        1.595,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.32,
+        1.65,
+        0.22
+      ],
+      "color": "#9C8670",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Between windows"
+    },
+    {
+      "id": "backwall-pier-3",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Back pier inner right",
+      "position": [
+        1.1,
+        1.595,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.32,
+        1.65,
+        0.22
+      ],
+      "color": "#9C8670",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Between windows"
+    },
+    {
+      "id": "backwall-pier-4",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Back pier far right",
+      "position": [
+        3.52,
+        1.595,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.76,
+        1.65,
+        0.22
+      ],
+      "color": "#9C8670",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Mirror"
+    },
+    {
+      "id": "window-back-left",
+      "kind": "opening",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left lattice window",
+      "position": [
+        -2.2,
+        1.595,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.88,
+        1.65,
+        0.22
+      ],
+      "color": "#E8E4D8",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "visible",
+      "note": "Jali screen window, backlit"
+    },
+    {
+      "id": "window-back-center",
+      "kind": "opening",
+      "shape": "box",
+      "parentId": null,
+      "name": "Center lattice window",
+      "position": [
+        0.0,
+        1.595,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.88,
+        1.65,
+        0.22
+      ],
+      "color": "#E8E4D8",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "partial",
+      "note": "Behind throne"
+    },
+    {
+      "id": "window-back-right",
+      "kind": "opening",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right lattice window",
+      "position": [
+        2.2,
+        1.595,
+        -6.6
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.88,
+        1.65,
+        0.22
+      ],
+      "color": "#E8E4D8",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "visible",
+      "note": "Jali screen window"
+    },
+    {
+      "id": "pillar-il-1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 1",
+      "position": [
+        -3.85,
+        2.145,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": "Square carved timber pillar on stone base"
+    },
+    {
+      "id": "pillar-il-2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 2",
+      "position": [
+        -3.85,
+        2.145,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-il-3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 3",
+      "position": [
+        -3.85,
+        2.145,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-il-4",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 4",
+      "position": [
+        -3.85,
+        2.145,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-ir-1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 1",
+      "position": [
+        3.85,
+        2.145,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-ir-2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 2",
+      "position": [
+        3.85,
+        2.145,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-ir-3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 3",
+      "position": [
+        3.85,
+        2.145,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-ir-4",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 4",
+      "position": [
+        3.85,
+        2.145,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-ol-1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left pillar 1",
+      "position": [
+        -6.215,
+        2.145,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "partial",
+      "note": "Cropped at frame edge"
+    },
+    {
+      "id": "pillar-ol-2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left pillar 2",
+      "position": [
+        -6.215,
+        2.145,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-ol-3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left pillar 3",
+      "position": [
+        -6.215,
+        2.145,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-ol-4",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left pillar 4",
+      "position": [
+        -6.215,
+        2.145,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "partial",
+      "note": ""
+    },
+    {
+      "id": "pillar-or-1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right pillar 1",
+      "position": [
+        6.215,
+        2.145,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "partial",
+      "note": "Cropped at frame edge"
+    },
+    {
+      "id": "pillar-or-2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right pillar 2",
+      "position": [
+        6.215,
+        2.145,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-or-3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right pillar 3",
+      "position": [
+        6.215,
+        2.145,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-or-4",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right pillar 4",
+      "position": [
+        6.215,
+        2.145,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        3.3,
+        0.44
+      ],
+      "color": "#7E6A58",
+      "usable": "blocked",
+      "materialIndex": 3,
+      "visibility": "partial",
+      "note": ""
+    },
+    {
+      "id": "capital-il-1",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-il-1",
+      "name": "Bracket capital IL1",
+      "position": [
+        -3.85,
+        3.6575,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Stepped bracket capital"
+    },
+    {
+      "id": "capital-il-2",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-il-2",
+      "name": "Bracket capital IL2",
+      "position": [
+        -3.85,
+        3.6575,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "capital-il-3",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-il-3",
+      "name": "Bracket capital IL3",
+      "position": [
+        -3.85,
+        3.6575,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "capital-il-4",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-il-4",
+      "name": "Bracket capital IL4",
+      "position": [
+        -3.85,
+        3.6575,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "capital-ir-1",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-ir-1",
+      "name": "Bracket capital IR1",
+      "position": [
+        3.85,
+        3.6575,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "capital-ir-2",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-ir-2",
+      "name": "Bracket capital IR2",
+      "position": [
+        3.85,
+        3.6575,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "capital-ir-3",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-ir-3",
+      "name": "Bracket capital IR3",
+      "position": [
+        3.85,
+        3.6575,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "capital-ir-4",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": "pillar-ir-4",
+      "name": "Bracket capital IR4",
+      "position": [
+        3.85,
+        3.6575,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.77,
+        0.275,
+        0.77
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "railing-outer-left",
+      "kind": "railing",
+      "shape": "box",
+      "parentId": "platform-side-left",
+      "name": "Left outer balustrade",
+      "position": [
+        -6.215,
+        0.7425,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.165,
+        0.495,
+        8.8
+      ],
+      "color": "#B09C86",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Stone balustrade between outer pillars"
+    },
+    {
+      "id": "railing-outer-right",
+      "kind": "railing",
+      "shape": "box",
+      "parentId": "platform-side-right",
+      "name": "Right outer balustrade",
+      "position": [
+        6.215,
+        0.7425,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.165,
+        0.495,
+        8.8
+      ],
+      "color": "#B09C86",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "railing-front-left",
+      "kind": "railing",
+      "shape": "box",
+      "parentId": "platform-side-left",
+      "name": "Left foreground balustrade",
+      "position": [
+        -4.18,
+        0.7425,
+        2.75
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.165,
+        0.495,
+        2.75
+      ],
+      "color": "#B09C86",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": "Near-camera balustrade along aisle edge"
+    },
+    {
+      "id": "railing-front-right",
+      "kind": "railing",
+      "shape": "box",
+      "parentId": "platform-side-right",
+      "name": "Right foreground balustrade",
+      "position": [
+        4.18,
+        0.7425,
+        2.75
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.165,
+        0.495,
+        2.75
+      ],
+      "color": "#B09C86",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": ""
+    },
+    {
+      "id": "railing-rear-left",
+      "kind": "railing",
+      "shape": "box",
+      "parentId": "terrace-rear",
+      "name": "Rear terrace balustrade left",
+      "position": [
+        -2.9425,
+        0.7425,
+        -4.345
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.935,
+        0.495,
+        0.165
+      ],
+      "color": "#B09C86",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "railing-rear-right",
+      "kind": "railing",
+      "shape": "box",
+      "parentId": "terrace-rear",
+      "name": "Rear terrace balustrade right",
+      "position": [
+        2.9425,
+        0.7425,
+        -4.345
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.935,
+        0.495,
+        0.165
+      ],
+      "color": "#B09C86",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "ceiling-side-left",
+      "kind": "ceiling",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left aisle timber ceiling",
+      "position": [
+        -5.3625,
+        4.2075,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        3.025,
+        0.165,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Flat coffered plank ceiling"
+    },
+    {
+      "id": "ceiling-side-right",
+      "kind": "ceiling",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right aisle timber ceiling",
+      "position": [
+        5.3625,
+        4.2075,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        3.025,
+        0.165,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "roof-nave-left",
+      "kind": "roof",
+      "shape": "box",
+      "parentId": null,
+      "name": "Nave roof panel left",
+      "position": [
+        -1.925,
+        6.4075,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 21,
+      "frontDeg": null,
+      "dimensions": [
+        4.29,
+        0.1375,
+        9.9
+      ],
+      "color": "#5E4A38",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Sloped planked roof with rafters"
+    },
+    {
+      "id": "roof-nave-right",
+      "kind": "roof",
+      "shape": "box",
+      "parentId": null,
+      "name": "Nave roof panel right",
+      "position": [
+        1.925,
+        6.4075,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": -21,
+      "frontDeg": null,
+      "dimensions": [
+        4.29,
+        0.1375,
+        9.9
+      ],
+      "color": "#5E4A38",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "beam-ridge",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Ridge beam",
+      "position": [
+        0.0,
+        7.04,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        0.275,
+        9.9
+      ],
+      "color": "#5A4636",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "beam-tie-1",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Nave tie beam front",
+      "position": [
+        0.0,
+        5.555,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        7.7,
+        0.33,
+        0.275
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Heavy crossbeam near top of frame"
+    },
+    {
+      "id": "beam-tie-2",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Nave tie beam middle",
+      "position": [
+        0.0,
+        5.555,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        7.7,
+        0.33,
+        0.275
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "beam-tie-3",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Nave tie beam rear",
+      "position": [
+        0.0,
+        5.555,
+        -4.4
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        7.7,
+        0.33,
+        0.275
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "beam-arch-inner-left",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left architrave",
+      "position": [
+        -3.85,
+        3.96,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.385,
+        0.33,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Longitudinal beam over inner pillars"
+    },
+    {
+      "id": "beam-arch-inner-right",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right architrave",
+      "position": [
+        3.85,
+        3.96,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.385,
+        0.33,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "beam-arch-outer-left",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left architrave",
+      "position": [
+        -6.215,
+        3.96,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.385,
+        0.33,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "beam-arch-outer-right",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right architrave",
+      "position": [
+        6.215,
+        3.96,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.385,
+        0.33,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "beam-clere-top-left",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left clerestory top plate",
+      "position": [
+        -3.85,
+        5.555,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.33,
+        0.22,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Eave plate carrying roof"
+    },
+    {
+      "id": "beam-clere-top-right",
+      "kind": "beam",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right clerestory top plate",
+      "position": [
+        3.85,
+        5.555,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.33,
+        0.22,
+        9.9
+      ],
+      "color": "#6B5440",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "clere-post-l1",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left clerestory pier 1",
+      "position": [
+        -3.85,
+        4.785,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Between clerestory openings"
+    },
+    {
+      "id": "clere-post-l2",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left clerestory pier 2",
+      "position": [
+        -3.85,
+        4.785,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "clere-post-l3",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left clerestory pier 3",
+      "position": [
+        -3.85,
+        4.785,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "clere-post-l4",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left clerestory pier 4",
+      "position": [
+        -3.85,
+        4.785,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "clere-post-r1",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right clerestory pier 1",
+      "position": [
+        3.85,
+        4.785,
+        1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "clere-post-r2",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right clerestory pier 2",
+      "position": [
+        3.85,
+        4.785,
+        -1.1
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "clere-post-r3",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right clerestory pier 3",
+      "position": [
+        3.85,
+        4.785,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "clere-post-r4",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right clerestory pier 4",
+      "position": [
+        3.85,
+        4.785,
+        -5.5
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        0.495
+      ],
+      "color": "#8E7A64",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "opening-clere-left",
+      "kind": "opening",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left clerestory openings",
+      "position": [
+        -3.85,
+        4.785,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        9.9
+      ],
+      "color": "#F0F2F2",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "visible",
+      "note": "Bright sky gaps between clerestory piers"
+    },
+    {
+      "id": "opening-clere-right",
+      "kind": "opening",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right clerestory openings",
+      "position": [
+        3.85,
+        4.785,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.275,
+        1.32,
+        9.9
+      ],
+      "color": "#F0F2F2",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "opening-side-left",
+      "kind": "opening",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left open colonnade bays",
+      "position": [
+        -6.215,
+        2.53,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.22,
+        2.97,
+        9.9
+      ],
+      "color": "#E4E8EA",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "visible",
+      "note": "Open sides above balustrade showing hills"
+    },
+    {
+      "id": "opening-side-right",
+      "kind": "opening",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right open colonnade bays",
+      "position": [
+        6.215,
+        2.53,
+        -1.65
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.22,
+        2.97,
+        9.9
+      ],
+      "color": "#E4E8EA",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "lamp-floor-left",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": null,
+      "name": "Left floor oil lamp stand",
+      "position": [
+        -2.75,
+        0.44,
+        1.925
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.22,
+        0.88,
+        0.22
+      ],
+      "color": "#8A6E3E",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "visible",
+      "note": "Brass deepa stand"
+    },
+    {
+      "id": "lamp-floor-right",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": null,
+      "name": "Right floor oil lamp stand",
+      "position": [
+        2.75,
+        0.44,
+        1.925
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.22,
+        0.88,
+        0.22
+      ],
+      "color": "#8A6E3E",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "lamp-terrace-left",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": null,
+      "name": "Left terrace lamp stand",
+      "position": [
+        -1.43,
+        0.9075,
+        -4.95
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.22,
+        0.825,
+        0.22
+      ],
+      "color": "#8A6E3E",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "lamp-terrace-right",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": null,
+      "name": "Right terrace lamp stand",
+      "position": [
+        1.43,
+        0.9075,
+        -4.95
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.22,
+        0.825,
+        0.22
+      ],
+      "color": "#8A6E3E",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "urn-left",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": null,
+      "name": "Left bronze urn",
+      "position": [
+        -2.42,
+        0.165,
+        -3.19
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.33,
+        0.33,
+        0.33
+      ],
+      "color": "#5A4A3A",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "urn-right",
+      "kind": "prop",
+      "shape": "cylinder",
+      "parentId": null,
+      "name": "Right bronze urn",
+      "position": [
+        2.42,
+        0.165,
+        -3.19
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.33,
+        0.33,
+        0.33
+      ],
+      "color": "#5A4A3A",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "curtain-left",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left drape",
+      "position": [
+        -2.97,
+        1.595,
+        -6.435
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        1.98,
+        0.11
+      ],
+      "color": "#7A2E28",
+      "usable": "blocked",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": "Hanging brocade curtain"
+    },
+    {
+      "id": "curtain-right",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right drape",
+      "position": [
+        2.97,
+        1.595,
+        -6.435
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.44,
+        1.98,
+        0.11
+      ],
+      "color": "#7A2E28",
+      "usable": "blocked",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "hills-left",
+      "kind": "tree",
+      "shape": "mass",
+      "parentId": null,
+      "name": "Left rocky hillside",
+      "position": [
+        -12.1,
+        1.65,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        6.6,
+        4.4,
+        16.5
+      ],
+      "color": "#7C8A5E",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "partial",
+      "note": "Scrubby green hills seen through left bays"
+    },
+    {
+      "id": "hills-right",
+      "kind": "tree",
+      "shape": "mass",
+      "parentId": null,
+      "name": "Right rocky hillside",
+      "position": [
+        12.1,
+        1.65,
+        -3.3
+      ],
+      "yawDeg": 0,
+      "pitchDeg": 0,
+      "rollDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        6.6,
+        4.4,
+        16.5
+      ],
+      "color": "#7C8A5E",
+      "usable": "blocked",
+      "materialIndex": null,
+      "visibility": "partial",
+      "note": "Green hills and trees seen through right bays"
+    }
+  ],
+  "architectureReview": [
+    {
+      "kind": "roof",
+      "status": "represented",
+      "note": "Pitched timber nave roof as two rolled panels with ridge beam; individual rafters omitted."
+    },
+    {
+      "kind": "ceiling",
+      "status": "represented",
+      "note": "Flat timber ceilings over both side aisles."
+    },
+    {
+      "kind": "beam",
+      "status": "represented",
+      "note": "Tie beams, ridge, architraves, eave plates and bracket capitals included; secondary joists and aisle cross-beams omitted."
+    },
+    {
+      "kind": "opening",
+      "status": "represented",
+      "note": "Side colonnade bays, clerestory gaps and three rear lattice windows are actual gaps with non-solid markers."
+    },
+    {
+      "kind": "wall",
+      "status": "represented",
+      "note": "Rear wall built from sill, upper band and piers around windows; clerestory piers included. Engaged rear pilasters folded into piers."
+    },
+    {
+      "kind": "pillar",
+      "status": "represented",
+      "note": "Two rows of four pillars per side; carved bases and shaft profiles simplified to boxes."
+    },
+    {
+      "kind": "railing",
+      "status": "represented",
+      "note": "Outer, foreground and rear terrace balustrades as solid boxes; balusters not modelled."
+    },
+    {
+      "kind": "platform",
+      "status": "represented",
+      "note": "Side aisles, rear terrace, central stairs, side steps and throne dais included; step counts simplified."
+    },
+    {
+      "kind": "seat",
+      "status": "represented",
+      "note": "Throne seat, back, canopy and pole included; cushions and gilt frame omitted."
+    }
+  ],
+  "lighting": {
+    "keyPosition": [
+      -8.25,
+      11.0,
+      -2.75
+    ],
+    "keyTarget": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "keyColor": "#FFE6C4",
+    "keyIntensity": 1.6,
+    "ambientSkyColor": "#DDE3E8",
+    "ambientGroundColor": "#A8957A",
+    "ambientIntensity": 1.2,
+    "exposure": 1.05,
+    "softness": 0.7,
+    "shadowStrength": 0.5
+  },
+  "camera": {
+    "position": [
+      0,
+      2.0,
+      6.9
+    ],
+    "target": [
+      0,
+      2.51,
+      -6.6
+    ],
+    "fov": 58
+  },
+  "surfaceMaterials": [
+    "Weathered sandstone flagstone floor with worn, uneven slabs and dusty beige-grey tones",
+    "Carved buff sandstone with balusters, frieze bands and relief medallions",
+    "Dark aged teak timber beams and plank ceiling with soft patina",
+    "Carved wooden pillars with stepped bracket capitals, grey-brown weathering",
+    "Faded crimson velvet and brocade upholstery and drapes with gold trim",
+    "Tarnished brass and bronze lamp stands and urns"
+  ],
+  "appearanceSummary": "Historic Indian-style royal audience hall mixing carved sandstone and heavy aged timber. The palette is warm muted beiges, greys and browns, with crimson and gold accents at the throne and drapes. Soft, hazy daylight comes in through open colonnade sides, clerestory gaps and backlit jali screens, giving gentle shadows and a dusty, timeworn atmosphere.",
+  "assumptions": [
+    "Hall width ~25 m and depth ~22 m inferred from pillar convergence and human-scale steps",
+    "Side aisles and rear terrace assumed ~0.9 m above central floor",
+    "Pillar spacing of 4 m along Z inferred from perspective",
+    "Canopy pole location is guessed since it is hidden by the throne",
+    "Nave roof ridge ~12.8 m estimated from the visible roof pitch"
+  ],
+  "unsupportedDetails": [
+    "Jali lattice patterns in the rear windows",
+    "Carved friezes, medallions and relief panels on plinths and walls",
+    "Individual balusters in the balustrades",
+    "Rafters, purlins and plank detailing of the roof and ceilings",
+    "Cushions, gilt ornament and fringe on the throne and canopy",
+    "Lamp bowls, flames and urn shapes",
+    "Floor stone joints and worn texture",
+    "Distant trees and rock detail on the hillsides"
+  ],
+  "referenceAspect": 1.7777777777777777,
+  "referenceAnchors": [
+    {
+      "partId": "throne-seat",
+      "box": [
+        0.4617,
+        0.6,
+        0.5391,
+        0.6347
+      ]
+    },
+    {
+      "partId": "throne-canopy",
+      "box": [
+        0.4664,
+        0.4125,
+        0.5336,
+        0.475
+      ]
+    },
+    {
+      "partId": "throne-dais",
+      "box": [
+        0.4234,
+        0.6347,
+        0.5758,
+        0.6681
+      ]
+    },
+    {
+      "partId": "steps-rear-1",
+      "box": [
+        0.393,
+        0.7181,
+        0.6055,
+        0.7458
+      ]
+    },
+    {
+      "partId": "pillar-il-2",
+      "box": [
+        0.1359,
+        0.2639,
+        0.1875,
+        0.7556
+      ]
+    },
+    {
+      "partId": "pillar-ir-2",
+      "box": [
+        0.8125,
+        0.2639,
+        0.8641,
+        0.7556
+      ]
+    },
+    {
+      "partId": "plinth-stair-left",
+      "box": [
+        0.368,
+        0.6778,
+        0.4008,
+        0.7458
+      ]
+    }
+  ]
+}

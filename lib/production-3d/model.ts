@@ -1,0 +1,67 @@
+import type { BlockingProjectState } from "../3d-blocking-project.ts";
+import type { CharacterAsset } from "../3d-blocking-planner.ts";
+import { compileSpace } from "./space.js";
+
+export type Space = ReturnType<typeof compileSpace>;
+export type ImageRef = { path: string; direction: string };
+export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef };
+export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; candidate?: Version };
+export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string };
+export type Shot = { id: string; action: string; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
+export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
+export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
+export type ProductionStep = typeof PRODUCTION_STEPS[number];
+export type ProductionWorkspace = { step: ProductionStep; shotId?: string; previewTab?: "blocking" | "final" };
+export type Production = { version: 2; workspace?: ProductionWorkspace; script: string; characters: CharacterAsset[]; characterImages: Record<string, ImageRef>; locations: Location[]; props: { name: string; description: string }[]; scenes: Scene[]; extractedScript: string };
+
+export function productionFrom(state: BlockingProjectState): Production {
+  return state.production ?? {
+    version: 2, script: state.script, characters: state.characters, characterImages: {},
+    locations: (state.studio?.locations ?? []).map(({ id, name, description }) => ({ id, name, description, references: [], versions: [] })),
+    props: (state.studio?.keyObjects ?? []).map(({ name, description }) => ({ name, description })),
+    scenes: [], extractedScript: "",
+  };
+}
+
+export function workspaceFrom(production: Production): ProductionWorkspace {
+  return production.workspace ?? { step: production.scenes.length ? "Storyboard" : production.locations.some((location) => location.candidate || location.versions.length) ? "Locations" : production.locations.length || production.characters.length ? "Assets" : "Script" };
+}
+
+export const SHOT_TYPES = ["wide", "medium", "close-up", "over-shoulder"];
+export const POSES = ["stand", "sit-seat", "sit-floor", "kneel", "walk", "lie"];
+export const textSchema = { type: "string" };
+const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+const array = (items: object) => ({ type: "array", items });
+
+export function assetSchema(characters: object) {
+  return object({ characters, locations: array(object({ existingId: textSchema, name: textSchema, description: textSchema })), props: array(object({ name: textSchema, description: textSchema })) });
+}
+
+export const sceneSchema = object({ scenes: array(object({
+  locationId: textSchema, action: textSchema, dialogue: textSchema, lighting: textSchema,
+  actors: array(object({ characterId: textSchema, partId: textSchema, pose: { type: "string", enum: POSES }, facingId: textSchema, placement: { type: "string", enum: ["on", "in-front", "left", "right", "behind"] } })),
+  shots: array(object({ action: textSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema })),
+})) });
+
+export function planContext(production: Production) {
+  return {
+    characters: production.characters.map(({ id, name }) => ({ id, name })),
+    locations: production.locations.map((location) => ({ id: location.id, name: location.name, description: location.description,
+      parts: location.versions.at(-1)?.space.parts.map(({ id, name, kind, usable }) => ({ id, name, kind, usable })) ?? [] })),
+    props: production.props,
+  };
+}
+
+export function mergeScenes(raw: unknown, production: Production): Scene[] {
+  const scenes = (raw as { scenes?: Scene[] })?.scenes;
+  if (!Array.isArray(scenes) || !scenes.length) throw Error("No scenes returned.");
+  return scenes.map((scene) => {
+    const location = production.locations.find((item) => item.id === scene.locationId);
+    const version = location?.versions.at(-1);
+    if (!location || !version || !Array.isArray(scene.actors) || !Array.isArray(scene.shots) || !scene.shots.length) throw Error("Invalid scene or unapproved location.");
+    return { id: crypto.randomUUID(), locationId: location.id, versionId: version.id,
+      action: String(scene.action), dialogue: String(scene.dialogue ?? ""), lighting: String(scene.lighting ?? ""),
+      actors: scene.actors.filter((actor) => production.characters.some((character) => character.id === actor.characterId)),
+      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false })) };
+  });
+}

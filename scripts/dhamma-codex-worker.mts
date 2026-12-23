@@ -13,6 +13,9 @@ import { palaceDirectorSchema, palaceDirectorInstructions } from "../experiments
 import { SCRIPT_ASSET_SCHEMA, STUDIO_KEY_OBJECT_LIMIT, STUDIO_LOCATION_LIMIT, scriptAssetInstructions } from "../lib/visual-continuity-studio.ts";
 import { CHARACTER_SCHEMA, BLOCKING_SCRIPT_LIMIT, blockingBeatSchema, blockingPlanInstructions, characterExtractionInstructions, validCharacters } from "../lib/3d-blocking-planner.ts";
 
+import { assetSchema, sceneSchema } from "../lib/production-3d/model.ts";
+import { spaceAnalyzerSchema, spaceAnalyzerPrompt } from "../lib/production-3d/space-analyzer.mjs";
+
 const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
 if (!token) throw Error("Set DHAMMA_CODEX_WORKER_TOKEN before starting the worker.");
 
@@ -107,11 +110,11 @@ function validInput(input: DhammaPlanInput | null) {
     Array.isArray(input.startTimes) && input.startTimes.every((start) => Number.isFinite(start) && start >= 0 && start < input.durationS);
 }
 
-async function buildClaudePlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer) {
+async function buildClaudePlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[]) {
   const cwd = await mkdtemp(join(tmpdir(), "terminal-cli-claude-"));
   try {
     const content = [
-      ...(image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image.toString("base64") } }] : []),
+      ...(image ? (Array.isArray(image) ? image : [image]).map((item) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: item.toString("base64") } })) : []),
       { type: "text", text: prompt },
     ];
     // Project-only settings in an empty directory keep the operator's user hooks, plugins and reply-style preferences out of the job.
@@ -132,17 +135,20 @@ async function buildClaudePlan(schemaDefinition: object, prompt: string, signal:
   }
 }
 
-async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer) {
+async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[]) {
   if (provider === "claude") return buildClaudePlan(schemaDefinition, prompt, signal, image);
   const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-"));
   try {
     const schema = join(cwd, "schema.json");
     const output = join(cwd, "plan.json");
     await writeFile(schema, JSON.stringify(schemaDefinition));
-    const imagePath = join(cwd, "master-location.jpg");
-    if (image) await writeFile(imagePath, image);
+    const imagePaths = await Promise.all((image ? Array.isArray(image) ? image : [image] : []).map(async (item, index) => {
+      const path = join(cwd, `location-${index}.jpg`);
+      await writeFile(path, item);
+      return path;
+    }));
     await runCodex([
-      ...codexJobArgs, "--disable", "image_generation", ...(image ? ["--image", imagePath] : []), "--output-schema", schema, "--output-last-message", output, "-",
+      ...codexJobArgs, "--disable", "image_generation", ...imagePaths.flatMap((path) => ["--image", path]), "--output-schema", schema, "--output-last-message", output, "-",
     ], signal, cwd, prompt);
     return JSON.parse(await readFile(output, "utf8"));
   } finally {
@@ -222,10 +228,11 @@ createServer(async (request, response) => {
   }
 
   const locationJob = request.url === "/blocking-location";
+  const productionJob = request.url === "/production-3d";
   const imageJob = request.url === "/image";
   const blockingJob = request.url === "/blocking-plan";
   const characterJob = request.url === "/blocking-characters";
-  if (request.method !== "POST" || (!locationJob && !imageJob && !blockingJob && !characterJob && request.url !== "/plan")) {
+  if (request.method !== "POST" || (!productionJob && !locationJob && !imageJob && !blockingJob && !characterJob && request.url !== "/plan")) {
     send(response, 404, { error: "Not found" });
     return;
   }
@@ -244,7 +251,7 @@ createServer(async (request, response) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) {
       size += chunk.length;
-      if (size > (locationJob ? maxImageBytes * 2 : maxRequestBytes)) {
+      if (size > (productionJob ? maxImageBytes * 6 : locationJob ? maxImageBytes * 2 : maxRequestBytes)) {
         send(response, 413, { error: "Request is too large" });
         return;
       }
@@ -254,7 +261,8 @@ createServer(async (request, response) => {
     try { input = JSON.parse(Buffer.concat(chunks).toString()); } catch {}
     const locationImage = locationJob && typeof input?.imageBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(input.imageBase64)
       ? Buffer.from(input.imageBase64, "base64") : undefined;
-    const valid = locationJob
+    const productionImages = productionJob && Array.isArray(input?.images) ? input.images.map((image: unknown) => typeof image === "string" ? Buffer.from(image, "base64") : Buffer.alloc(0)) : [];
+    const valid = productionJob ? (["assets", "location", "scenes"].includes(input?.action) && typeof input.prompt === "string" && input.prompt.length <= 250000 && (input.action !== "location" || productionImages.length >= 1 && productionImages.length <= 4 && productionImages.every((image: Buffer) => image.length <= maxImageBytes && image[0] === 255 && image[1] === 216))) : locationJob
       ? locationImage && locationImage.length <= maxImageBytes && locationImage[0] === 0xff && locationImage[1] === 0xd8
       : imageJob
       ? typeof input?.prompt === "string" && input.prompt.trim() && input.prompt.length <= 8_000
@@ -283,7 +291,9 @@ createServer(async (request, response) => {
     }
     const jobName = assetJob ? "Script asset extraction" : locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
     console.log(`Running ${jobName}`);
-    const result = locationJob
+    const result = productionJob
+      ? await buildStructuredPlan(input.action === "assets" ? assetSchema(CHARACTER_SCHEMA.properties.characters) : input.action === "location" ? spaceAnalyzerSchema : sceneSchema, input.action === "location" ? spaceAnalyzerPrompt + "\n" + input.prompt : input.prompt, controller.signal, input.action === "location" ? productionImages : undefined)
+      : locationJob
       ? await buildStructuredPlan(bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt, controller.signal, locationImage)
       : imageJob
       ? await generateImage(input.prompt, controller.signal)

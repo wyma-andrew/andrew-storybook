@@ -1,0 +1,7 @@
+{"setting":"exterior","bounds":[24,12,24],"groundColor":"#9C7B55","parts":[
+{"id":"plinth","kind":"platform","name":"Stone slab","position":[0,0.22,-1],"yawDeg":-5,"dimensions":[2.8,0.44,2.2],"color":"#8C8578","guessed":false,"note":""},
+{"id":"bamboo-left","kind":"tree","name":"Bamboo clump","position":[-6,5,-3],"yawDeg":0,"dimensions":[3,10,3],"color":"#5E7A35","guessed":false,"note":""},
+{"id":"bamboo-right","kind":"tree","name":"Bamboo clump","position":[6,5,-4],"yawDeg":0,"dimensions":[3,10,3],"color":"#5E7A35","guessed":false,"note":""},
+{"id":"hut","kind":"prop","name":"Hut","position":[3,1.6,-12],"yawDeg":0,"dimensions":[4,3.2,3],"color":"#8A6A40","guessed":true,"note":""}],
+"lighting":{"keyPosition":[-10,8,-6],"keyTarget":[0,0,0],"keyColor":"#FFE2B0","keyIntensity":2.4,"ambientSkyColor":"#DDE6D0","ambientGroundColor":"#6A5A40","ambientIntensity":1.2},
+"camera":{"position":[0,1.5,6],"target":[0,0.5,-2],"fov":55},"surfaceMaterials":["a","b","c","d","e","f"],"appearanceSummary":"x","assumptions":[],"unsupportedDetails":[]}

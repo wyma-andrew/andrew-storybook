@@ -12,6 +12,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Documentation map — MANDATORY
 
+- `PROJECT_MEMORY.md` holds the current decisions only. **Read it first in
+  every session.** When a decision changes, replace its line there and add one
+  line to its change log; keep the reasoning in `history/`.
 - `ARCHITECTURE.md` is the concise, current map of the product, code ownership,
   request flows, and database relationships. **Read it before exploring the
   codebase broadly.**

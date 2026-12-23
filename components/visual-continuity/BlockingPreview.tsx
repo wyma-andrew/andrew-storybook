@@ -8,6 +8,7 @@ import { useRead, useWrite } from "@/lib/spoosh";
 import { VisualContinuityPreview } from "./ForestPreview";
 import type { BlockingProject, BlockingProjectState, LocationCandidate } from "@/lib/3d-blocking-project";
 import { CandidatePreview } from "./CandidatePreview";
+import { ProductionEditor } from "./ProductionEditor";
 import { StudioEditor } from "./StudioEditor";
 
 function ProjectEditor({ project, onImported, lab }: { project: BlockingProject; onImported: (project: BlockingProject) => void; lab: boolean }) {
@@ -106,15 +107,15 @@ function ProjectEditor({ project, onImported, lab }: { project: BlockingProject;
 
 export function BlockingPreview({ id, lab = false }: { id: string; lab?: boolean }) {
   const [imported, setImported] = useState<BlockingProject | null>(null);
-  const [forestTemplate, setForestTemplate] = useState(false);
   const { data, loading, error } = useRead((api) => api(lab ? "3d-blocking/projects/:id" : "visual-continuity/projects/:id").GET({ params: { id } }));
   if (loading && !data) return <p className="p-6 text-fg-2">Loading project…</p>;
   if (!data) return <p role="alert" className="p-6 text-danger">{error?.error ?? "Project not found."}</p>;
   const project = imported?.id === data.id && imported.revision > data.revision ? imported : data;
-  if (project.state.palace) return <PalacePreview key={project.id} project={project} lab={lab} />;
-  const { state } = project;
-  if (!lab && (state.studio || (!forestTemplate && !state.characters.length && !state.beats.length && !state.locationSpec))) {
-    return <StudioEditor key={project.id} project={project} onUseForestTemplate={state.studio ? undefined : () => setForestTemplate(true)} />;
+  if (!lab) {
+    const state = project.state;
+    const legacy = state.palace ? <PalacePreview project={project} lab={false} /> : state.studio ? <StudioEditor project={project} /> : state.beats.length || state.locationSpec ? <ProjectEditor project={project} onImported={setImported} lab={false} /> : undefined;
+    return <ProductionEditor key={project.id} project={project} legacy={legacy} />;
   }
+  if (project.state.palace) return <PalacePreview key={project.id} project={project} lab={lab} />;
   return <ProjectEditor key={project.id} project={project} onImported={setImported} lab={lab} />;
 }

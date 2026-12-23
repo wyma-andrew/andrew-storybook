@@ -1,0 +1,953 @@
+{
+  "setting": "interior",
+  "bounds": [
+    28,
+    13,
+    34
+  ],
+  "groundColor": "#B8A48C",
+  "parts": [
+    {
+      "id": "ground",
+      "kind": "ground",
+      "shape": "box",
+      "parentId": null,
+      "name": "Polished stone floor",
+      "position": [
+        0,
+        -0.1,
+        -1
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        28,
+        0.2,
+        34
+      ],
+      "color": "#B8A48C",
+      "usable": "stand",
+      "materialIndex": 0,
+      "visibility": "visible",
+      "note": "Large rectangular marble/sandstone flags, glossy with reflections"
+    },
+    {
+      "id": "back-wall",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Rear wall of hall",
+      "position": [
+        0,
+        6,
+        -16.3
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        16,
+        12,
+        0.6
+      ],
+      "color": "#A88C70",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Carved sandstone wall with niches, jali windows and upper arched windows"
+    },
+    {
+      "id": "back-door-left",
+      "kind": "door",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left rear doorway",
+      "position": [
+        -6.6,
+        1.05,
+        -15.9
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        1,
+        2.1,
+        0.2
+      ],
+      "color": "#2A2520",
+      "usable": "passable",
+      "materialIndex": null,
+      "visibility": "partial",
+      "note": "Dark opening behind left inner colonnade"
+    },
+    {
+      "id": "back-door-right",
+      "kind": "door",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right rear doorway",
+      "position": [
+        6.6,
+        1.05,
+        -15.9
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        1,
+        2.1,
+        0.2
+      ],
+      "color": "#2A2520",
+      "usable": "passable",
+      "materialIndex": null,
+      "visibility": "partial",
+      "note": "Dark opening behind right inner colonnade"
+    },
+    {
+      "id": "throne-niche",
+      "kind": "prop",
+      "shape": "arch",
+      "parentId": null,
+      "name": "Arched niche behind throne",
+      "position": [
+        0,
+        2.6,
+        -15.9
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        2.2,
+        3.2,
+        0.3
+      ],
+      "color": "#8C7258",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Cusped arch recess framing the throne"
+    },
+    {
+      "id": "jali-windows-back-upper",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Upper rear jali windows",
+      "position": [
+        0,
+        7.6,
+        -15.95
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        8,
+        1.6,
+        0.2
+      ],
+      "color": "#D8D0C4",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Three arched lattice windows merged"
+    },
+    {
+      "id": "jali-windows-back-lower",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": null,
+      "name": "Lower flanking jali niches",
+      "position": [
+        0,
+        2.4,
+        -15.95
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        9,
+        1.4,
+        0.2
+      ],
+      "color": "#6E5A48",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "visible",
+      "note": "Two lattice niches with small side niches either side of throne, merged"
+    },
+    {
+      "id": "dais",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Throne dais",
+      "position": [
+        0,
+        0.3,
+        -13.5
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        7,
+        0.6,
+        4
+      ],
+      "color": "#B49C80",
+      "usable": "stand",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": "Raised carved stone plinth"
+    },
+    {
+      "id": "dais-steps",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Dais front steps",
+      "position": [
+        0,
+        0.2,
+        -10.9
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        4.4,
+        0.4,
+        1.2
+      ],
+      "color": "#B49C80",
+      "usable": "stand",
+      "materialIndex": 3,
+      "visibility": "visible",
+      "note": "Two shallow steps merged into one block"
+    },
+    {
+      "id": "throne",
+      "kind": "seat",
+      "shape": "box",
+      "parentId": null,
+      "name": "Throne seat",
+      "position": [
+        0,
+        0.825,
+        -14
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        1.3,
+        0.45,
+        0.9
+      ],
+      "color": "#9A2020",
+      "usable": "sit",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": "Gilded throne with red cushion, carved lion armrests"
+    },
+    {
+      "id": "throne-back",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": "throne",
+      "name": "Throne back",
+      "position": [
+        0,
+        1.6,
+        -14.4
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        1.3,
+        1.1,
+        0.2
+      ],
+      "color": "#B08A3A",
+      "usable": "blocked",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": "Gilded arched back with red upholstery"
+    },
+    {
+      "id": "throne-footstool",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": "throne",
+      "name": "Footstool",
+      "position": [
+        0,
+        0.75,
+        -13.2
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        0.6,
+        0.3,
+        0.4
+      ],
+      "color": "#9A2020",
+      "usable": "stand",
+      "materialIndex": 4,
+      "visibility": "visible",
+      "note": "Small red-topped gilded stool"
+    },
+    {
+      "id": "throne-column-left",
+      "kind": "pillar",
+      "shape": "cylinder",
+      "parentId": "throne",
+      "name": "Left canopy column",
+      "position": [
+        -1.5,
+        2.4,
+        -14.3
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.3,
+        3.6,
+        0.3
+      ],
+      "color": "#A88C70",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Slender carved stone column"
+    },
+    {
+      "id": "throne-column-right",
+      "kind": "pillar",
+      "shape": "cylinder",
+      "parentId": "throne",
+      "name": "Right canopy column",
+      "position": [
+        1.5,
+        2.4,
+        -14.3
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.3,
+        3.6,
+        0.3
+      ],
+      "color": "#A88C70",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Slender carved stone column"
+    },
+    {
+      "id": "throne-canopy",
+      "kind": "prop",
+      "shape": "box",
+      "parentId": "throne",
+      "name": "Throne canopy",
+      "position": [
+        0,
+        4.6,
+        -14.6
+      ],
+      "yawDeg": 0,
+      "frontDeg": 0,
+      "dimensions": [
+        3.8,
+        0.8,
+        1.6
+      ],
+      "color": "#A88C70",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Carved stone chhajja/canopy with crest"
+    },
+    {
+      "id": "pillar-inner-l1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 1",
+      "position": [
+        -6,
+        2.8,
+        4
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.1,
+        5.6,
+        1.1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Square carved pillar with plinth base and bracket capital"
+    },
+    {
+      "id": "pillar-inner-l2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 2",
+      "position": [
+        -6,
+        2.8,
+        -3
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-inner-l3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 3",
+      "position": [
+        -6,
+        2.8,
+        -9
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-inner-l4",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner left pillar 4",
+      "position": [
+        -6,
+        2.8,
+        -14
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.9,
+        5.6,
+        0.9
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Near rear wall"
+    },
+    {
+      "id": "pillar-inner-r1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 1",
+      "position": [
+        6,
+        2.8,
+        4
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.1,
+        5.6,
+        1.1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-inner-r2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 2",
+      "position": [
+        6,
+        2.8,
+        -3
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-inner-r3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 3",
+      "position": [
+        6,
+        2.8,
+        -9
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-inner-r4",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Inner right pillar 4",
+      "position": [
+        6,
+        2.8,
+        -14
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        0.9,
+        5.6,
+        0.9
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-outer-l1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left pillar 1",
+      "position": [
+        -11.5,
+        2.8,
+        9
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.1,
+        5.6,
+        1.1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": "Cropped at left frame edge"
+    },
+    {
+      "id": "pillar-outer-l2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left pillar 2",
+      "position": [
+        -11.5,
+        2.8,
+        -1
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-outer-l3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer left pillar 3",
+      "position": [
+        -11.5,
+        2.8,
+        -8
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": ""
+    },
+    {
+      "id": "pillar-outer-r1",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right pillar 1",
+      "position": [
+        11.5,
+        2.8,
+        9
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1.1,
+        5.6,
+        1.1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": "Cropped at right frame edge"
+    },
+    {
+      "id": "pillar-outer-r2",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right pillar 2",
+      "position": [
+        11.5,
+        2.8,
+        -1
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "pillar-outer-r3",
+      "kind": "pillar",
+      "shape": "box",
+      "parentId": null,
+      "name": "Outer right pillar 3",
+      "position": [
+        11.5,
+        2.8,
+        -8
+      ],
+      "yawDeg": 0,
+      "frontDeg": null,
+      "dimensions": [
+        1,
+        5.6,
+        1
+      ],
+      "color": "#A89078",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": ""
+    },
+    {
+      "id": "mezzanine-left",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left upper gallery floor",
+      "position": [
+        -9.5,
+        6,
+        -3.5
+      ],
+      "yawDeg": 0,
+      "frontDeg": 90,
+      "dimensions": [
+        7,
+        0.8,
+        25
+      ],
+      "color": "#A08870",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": "Upper storey over side aisle, carried on brackets; underside seen"
+    },
+    {
+      "id": "mezzanine-right",
+      "kind": "platform",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right upper gallery floor",
+      "position": [
+        9.5,
+        6,
+        -3.5
+      ],
+      "yawDeg": 0,
+      "frontDeg": -90,
+      "dimensions": [
+        7,
+        0.8,
+        25
+      ],
+      "color": "#A08870",
+      "usable": "stand",
+      "materialIndex": 1,
+      "visibility": "partial",
+      "note": ""
+    },
+    {
+      "id": "upper-wall-left",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left clerestory wall",
+      "position": [
+        -6.5,
+        9.5,
+        -3.5
+      ],
+      "yawDeg": 0,
+      "frontDeg": 90,
+      "dimensions": [
+        0.6,
+        6,
+        25
+      ],
+      "color": "#A88C70",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": "Upper wall with arched windows and jali screens facing the nave"
+    },
+    {
+      "id": "upper-wall-right",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right clerestory wall",
+      "position": [
+        6.5,
+        9.5,
+        -3.5
+      ],
+      "yawDeg": 0,
+      "frontDeg": -90,
+      "dimensions": [
+        0.6,
+        6,
+        25
+      ],
+      "color": "#A88C70",
+      "usable": "blocked",
+      "materialIndex": 1,
+      "visibility": "visible",
+      "note": ""
+    },
+    {
+      "id": "parapet-left",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Left jali parapet",
+      "position": [
+        -13.5,
+        0.5,
+        -1
+      ],
+      "yawDeg": 0,
+      "frontDeg": 90,
+      "dimensions": [
+        0.3,
+        1,
+        22
+      ],
+      "color": "#C0AA90",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "partial",
+      "note": "Low lattice balustrade open to courtyard"
+    },
+    {
+      "id": "parapet-right",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Right jali parapet",
+      "position": [
+        13.5,
+        0.5,
+        -1
+      ],
+      "yawDeg": 0,
+      "frontDeg": -90,
+      "dimensions": [
+        0.3,
+        1,
+        22
+      ],
+      "color": "#C0AA90",
+      "usable": "blocked",
+      "materialIndex": 2,
+      "visibility": "partial",
+      "note": ""
+    },
+    {
+      "id": "courtyard-building-left",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Distant left courtyard arcade",
+      "position": [
+        -24,
+        3,
+        -6
+      ],
+      "yawDeg": 0,
+      "frontDeg": 90,
+      "dimensions": [
+        2,
+        6,
+        20
+      ],
+      "color": "#D6C8B4",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "partial",
+      "note": "Bright hazy colonnaded building beyond courtyard"
+    },
+    {
+      "id": "courtyard-building-right",
+      "kind": "wall",
+      "shape": "box",
+      "parentId": null,
+      "name": "Distant right courtyard arcade",
+      "position": [
+        24,
+        3,
+        -6
+      ],
+      "yawDeg": 0,
+      "frontDeg": -90,
+      "dimensions": [
+        2,
+        6,
+        20
+      ],
+      "color": "#D6C8B4",
+      "usable": "blocked",
+      "materialIndex": 5,
+      "visibility": "partial",
+      "note": ""
+    }
+  ],
+  "lighting": {
+    "keyPosition": [
+      22,
+      16,
+      4
+    ],
+    "keyTarget": [
+      0,
+      0,
+      -6
+    ],
+    "keyColor": "#FFF1DC",
+    "keyIntensity": 1.6,
+    "ambientSkyColor": "#E8E2D8",
+    "ambientGroundColor": "#8A7460",
+    "ambientIntensity": 0.7
+  },
+  "camera": {
+    "position": [
+      0,
+      1.7,
+      14
+    ],
+    "target": [
+      0,
+      2.8,
+      -16
+    ],
+    "fov": 55
+  },
+  "surfaceMaterials": [
+    "Polished buff and grey marble floor flags with glossy reflections and faint veining",
+    "Weathered tan sandstone with dense carved relief and bracket mouldings",
+    "Pierced sandstone jali lattice screen with geometric pattern",
+    "Smooth beige stone dais face with carved frieze band",
+    "Gilded carved wood/metal throne frame with deep red velvet upholstery",
+    "Sunlit pale cream stucco and sandstone of distant courtyard arcades"
+  ],
+  "appearanceSummary": "A Rajput/Mughal-era pillared audience hall in warm tan sandstone, every surface heavily carved with bracket capitals, friezes, niches and jali lattices. The floor is polished pale marble that reflects soft daylight. Diffuse, hazy natural light enters from the open sides, giving low contrast and warm beige-to-ochre tones. The only saturated colour is the gilded throne's deep red upholstery.",
+  "assumptions": [
+    "Hall depth of about 30 m and nave width of about 12 m were estimated from pillar spacing and the scale of the doorways",
+    "Pillar heights of about 5.6 m to the bracket capitals were inferred from the doorways being about 2.1 m tall",
+    "The side galleries are assumed to be upper-storey floors over the aisles, shown by bracketed overhangs and upper arched windows",
+    "The outer pillar rows are assumed to be regular, with three visible per side; spacing is approximate",
+    "The throne seat height was set 0.45 m above the dais top"
+  ],
+  "unsupportedDetails": [
+    "Dense carved relief on the pillars, capitals, brackets and friezes",
+    "Pierced jali lattice patterns and cusped arch profiles",
+    "Coffered stone ceiling beams and the rising central nave ceiling",
+    "Gilded lion armrests and ornament on the throne",
+    "Floor reflections and the varied tones of the stone flags",
+    "Hazy courtyard buildings and sky seen through the side openings"
+  ]
+}

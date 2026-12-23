@@ -1,0 +1,212 @@
+import { NextResponse } from "next/server";
+import { requireFeature } from "@/lib/api/auth-guard";
+import { supabaseRoute } from "@/lib/supabase/route";
+import { dhammaCodexConfig, runProductionJob } from "@/lib/dhamma-codex";
+import { characterExtractionInstructions, mergeExtractedCharacters } from "@/lib/3d-blocking-planner";
+import type { BlockingProject } from "@/lib/3d-blocking-project";
+import { productionFrom, mergeScenes, planContext, SHOT_TYPES, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location } from "@/lib/production-3d/model";
+import { compileSpace } from "@/lib/production-3d/space.js";
+
+export const maxDuration = 300;
+const bucket = "studio-references";
+const columns = "id,name,revision,state,updated_at";
+
+export async function POST(request: Request) {
+  const { user, unauthorized } = await requireFeature("movie_recap");
+  if (unauthorized) return unauthorized;
+  const body = await request.json().catch(() => null);
+  if (typeof body?.projectId !== "string" || !Number.isInteger(body.revision)) return NextResponse.json({ error: "Invalid project." }, { status: 400 });
+  const db = await supabaseRoute();
+  const { data, error } = await db.from("visual_continuity_projects").select(columns).eq("id", body.projectId).maybeSingle();
+  if (error || !data) return NextResponse.json({ error: error?.message ?? "Project not found." }, { status: 404 });
+  const project = data as BlockingProject;
+  if (!["image-url", "image-data"].includes(body.action) && project.revision !== body.revision) return NextResponse.json({ error: "Project changed. Reload before continuing." }, { status: 409 });
+  const production = productionFrom(project.state);
+  const location = production.locations.find((item) => item.id === body.locationId);
+  const scene = production.scenes.find((item) => item.id === body.sceneId);
+  const shot = scene?.shots.find((item) => item.id === body.shotId);
+  const storage = db.storage.from(bucket);
+  const uploaded: string[] = [];
+  try {
+    const job = async (action: "assets" | "location" | "scenes", prompt: string, images?: string[]) => {
+      const config = await dhammaCodexConfig(user);
+      if (!config) throw Error("Terminal CLI is unavailable for this account.");
+      return runProductionJob(config, action, prompt, request.signal, images);
+    };
+    const upload = async (): Promise<ImageRef> => {
+      if (typeof body.image !== "string" || body.image.length > 5_000_000) throw Error("Select a JPEG image under 3.5 MB.");
+      const bytes = Buffer.from(body.image, "base64");
+      if (bytes[0] !== 255 || bytes[1] !== 216) throw Error("Invalid JPEG image.");
+      const path = `${user.id}/${project.id}/${crypto.randomUUID()}.jpg`;
+      const { error } = await storage.upload(path, bytes, { contentType: "image/jpeg" });
+      if (error) throw error;
+      uploaded.push(path);
+      return { path, direction: String(body.direction ?? "").slice(0, 100) };
+    };
+    switch (body.action) {
+      case "workspace": {
+        const workspace = { ...workspaceFrom(production) };
+        if (body.step !== undefined) {
+          if (!PRODUCTION_STEPS.includes(body.step)) throw Error("Invalid workspace tab.");
+          workspace.step = body.step;
+        }
+        if (body.shotId !== undefined) {
+          if (typeof body.shotId !== "string" || !production.scenes.some((scene) => scene.shots.some((shot) => shot.id === body.shotId))) throw Error("Shot not found.");
+          workspace.shotId = body.shotId;
+        }
+        if (body.previewTab !== undefined) {
+          if (body.previewTab !== "blocking" && body.previewTab !== "final") throw Error("Invalid preview tab.");
+          workspace.previewTab = body.previewTab;
+        }
+        if (body.script !== undefined) {
+          if (typeof body.script !== "string" || body.script.length > 100000) throw Error("Narrative is too long.");
+          production.script = body.script;
+        }
+        production.workspace = workspace;
+        break;
+      }
+      case "save-script":
+        if (typeof body.script !== "string" || body.script.length > 100000) throw Error("Narrative is too long.");
+        production.script = body.script;
+        break;
+      case "assets": {
+        if (!production.script.trim()) throw Error("Save a narrative first.");
+        const output = await job("assets", characterExtractionInstructions(production.script, production.characters) + "\nExtract every distinct physical location (architecture and environment only), and significant props. Use prior location IDs where they match. Prior locations: " + JSON.stringify(production.locations.map(({ id, name, description }) => ({ id, name, description }))));
+        const characters = mergeExtractedCharacters(output, production.characters);
+        if (!Array.isArray(output.locations) || !output.locations.length || !Array.isArray(output.props)) throw Error("Invalid assets.");
+        const locations: Location[] = output.locations.map((item: { existingId: string; name: string; description: string }) => {
+          const previous = production.locations.find((entry) => entry.id === item.existingId || entry.name === item.name);
+          return { ...(previous ?? { id: crypto.randomUUID(), references: [], versions: [] }), name: String(item.name), description: String(item.description) };
+        });
+        if (new Set(locations.map((item) => item.id)).size !== locations.length || locations.some((item) => !item.name.trim() || !item.description.trim())) throw Error("Invalid or duplicate location.");
+        const retained = production.characters.filter((character) => !characters.some((item) => item.id === character.id) && production.scenes.some((scene) => scene.actors.some((actor) => actor.characterId === character.id)));
+        production.characters = [...characters, ...retained];
+        production.props = output.props;
+        production.extractedScript = production.script;
+        for (const previous of production.locations) {
+          if (!locations.some((item) => item.id === previous.id) && production.scenes.some((scene) => scene.locationId === previous.id)) locations.push(previous);
+        }
+        production.locations = locations;
+        production.workspace = { ...workspaceFrom(production), step: "Assets" };
+        break;
+      }
+      case "upload-master":
+        if (!location || location.references.length >= 4) throw Error("A location can have up to four master images.");
+        location.references.push(await upload());
+        location.candidate = undefined;
+        break;
+      case "remove-master":
+        if (!location) throw Error("Location not found.");
+        location.references = location.references.filter((ref) => ref.path !== body.path);
+        location.candidate = undefined;
+        break;
+      case "upload-character":
+        if (!production.characters.some((character) => character.id === body.characterId)) throw Error("Character not found.");
+        production.characterImages[body.characterId] = await upload();
+        break;
+      case "analyze": {
+        if (!location?.references.length) throw Error("Upload the location references first.");
+        const images = await Promise.all(location.references.map(async (ref) => {
+          const { data, error } = await storage.download(ref.path);
+          if (error || !data) throw Error("Could not read master reference.");
+          return Buffer.from(await data.arrayBuffer()).toString("base64");
+        }));
+        const raw = await job("location", "Reference view directions: " + JSON.stringify(location.references.map((ref) => ref.direction)), images);
+        location.candidate = { id: crypto.randomUUID(), space: compileSpace(raw, location.id, location.name), references: [...location.references] };
+        break;
+      }
+      case "edit-location-part": {
+        if (!location) throw Error("Location not found.");
+        const base = location.candidate ?? location.versions.at(-1);
+        if (!base) throw Error("Analyze the location first.");
+        const candidate = structuredClone(base);
+        if (!location.candidate) { candidate.id = crypto.randomUUID(); delete candidate.material; }
+        const part = candidate.space.parts.find((item: { id: string }) => item.id === body.partId);
+        if (!part) throw Error("Part not found.");
+        if (body.remove === true) candidate.space.parts = candidate.space.parts.filter((item: { id: string }) => item.id !== body.partId);
+        else {
+          for (const key of ["position", "dimensions"] as const) {
+            if (Array.isArray(body[key]) && body[key].length === 3 && body[key].every((value: unknown) => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 500 && (key === "position" || value > 0.01))) part[key] = body[key];
+          }
+          if (typeof body.yawDeg === "number" && Number.isFinite(body.yawDeg)) part.yawDeg = body.yawDeg;
+          if (["stand", "sit", "blocked", "passable"].includes(body.usable)) part.usable = body.usable;
+        }
+        location.candidate = candidate;
+        break;
+      }
+      case "approve":
+        if (!location?.candidate) throw Error("Analyze the location first.");
+        location.versions.push(location.candidate);
+        delete location.candidate;
+        break;
+      case "upload-material": {
+        const version = location?.versions.find((item) => item.id === body.versionId);
+        if (!version) throw Error("Approve a location first.");
+        version.material = await upload();
+        break;
+      }
+      case "scenes": {
+        if (production.extractedScript !== production.script) throw Error("Extract assets from the saved narrative first.");
+        if (!production.locations.length || production.locations.some((item) => !item.versions.length)) throw Error("Approve each location first.");
+        const output = await job("scenes", "Plan the entire narrative in chronological order, splitting each distinct action or time/location change into a scene. Give every scene one or more cinematic shots. Honor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). For each shot choose type, action, focusId and shoulderId (empty if absent). Include optional dialogue and lighting as empty strings when absent. Characters may be absent in establishing shots. Return all scenes and all shots.\nContext: " + JSON.stringify(planContext(production)) + "\nNarrative: " + production.script);
+        production.scenes = mergeScenes(output, production);
+        production.workspace = { step: "Storyboard", shotId: production.scenes[0]?.shots[0]?.id, previewTab: "blocking" };
+        break;
+      }
+      case "restage":
+        if (!scene) throw Error("Scene not found.");
+        scene.versionId = production.locations.find((item) => item.id === scene.locationId)?.versions.at(-1)?.id ?? scene.versionId;
+        break;
+      case "edit-shot":
+        if (!shot) throw Error("Shot not found.");
+        for (const [key, min, max] of [["yaw", -180, 180], ["height", -2, 8], ["distance", 0.1, 5], ["fov", 0, 100]] as const) {
+          if (typeof body[key] === "number" && Number.isFinite(body[key])) shot[key] = Math.max(min, Math.min(max, body[key]));
+        }
+        if (typeof body.master === "boolean") shot.master = body.master;
+        if (SHOT_TYPES.includes(body.type)) shot.type = body.type;
+        if (typeof body.actionText === "string") shot.action = body.actionText.slice(0, 4000);
+        break;
+      case "edit-lighting":
+        if (!scene || typeof body.lighting !== "string") throw Error("Invalid scene lighting.");
+        scene.lighting = body.lighting.slice(0, 1000);
+        break;
+      case "edit-actor": {
+        const actor = scene?.actors.find((item) => item.characterId === body.characterId);
+        if (!actor) throw Error("Actor not found.");
+        for (const key of ["partId", "pose", "facingId", "placement"] as const) if (typeof body[key] === "string") actor[key] = body[key].slice(0, 100);
+        break;
+      }
+      case "upload-result":
+        if (!shot) throw Error("Shot not found.");
+        shot.result = await upload();
+        production.workspace = { ...workspaceFrom(production), shotId: shot.id, previewTab: "final" };
+        break;
+      case "image-url": {
+        if (typeof body.path !== "string" || !body.path.startsWith(`${user.id}/${project.id}/`)) throw Error("Invalid image path.");
+        const download = typeof body.downloadName === "string" ? body.downloadName.replace(/[^\p{L}\p{M}\p{N}._-]/gu, "-").slice(0, 120) || "reference.jpg" : undefined;
+        const { data, error } = await storage.createSignedUrl(body.path, 3600);
+        if (error || !data) throw Error("Could not open image.");
+        if (!download) return NextResponse.json({ url: data.signedUrl });
+        const url = new URL(data.signedUrl);
+        // The SDK double-encodes Unicode download query values.
+        url.searchParams.set("download", download);
+        return NextResponse.json({ url: url.toString() });
+      }
+      case "image-data": {
+        if (typeof body.path !== "string" || !body.path.startsWith(`${user.id}/${project.id}/`)) throw Error("Invalid image path.");
+        const { data, error } = await storage.download(body.path);
+        if (error || !data) throw Error("Could not read image.");
+        return NextResponse.json({ imageBase64: Buffer.from(await data.arrayBuffer()).toString("base64") });
+      }
+      default: throw Error("Unknown production action.");
+    }
+    const state = { ...project.state, production };
+    const { data: saved, error: updateError } = await db.from("visual_continuity_projects").update({ state, revision: project.revision + 1, updated_at: new Date().toISOString() })
+      .eq("id", project.id).eq("revision", project.revision).select(columns).maybeSingle();
+    if (updateError || !saved) throw Error(updateError?.message ?? "Project changed during the operation.");
+    return NextResponse.json({ project: saved });
+  } catch (error) {
+    if (uploaded.length) await storage.remove(uploaded);
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
+  }
+}

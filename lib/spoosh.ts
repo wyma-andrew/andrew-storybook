@@ -30,6 +30,7 @@ export type ApiSchema = {
   };
   "3d-blocking/projects/:id": {
     GET: { data: BlockingProject };
+    DELETE: { data: { deleted: boolean; cleanupError?: string } };
     PATCH: { data: BlockingProject; body: { revision: number; state: BlockingProjectState } | { revision: number; approvedDialogueLocation: NonNullable<BlockingProjectState["locationSpec"]> } | { revision: number; approvedStudioLocation: { locationId: string; locationSpec: NonNullable<BlockingProjectState["locationSpec"]> } } };
   };
   "3d-blocking/plan": {
@@ -38,6 +39,7 @@ export type ApiSchema = {
   "visual-continuity/projects": ApiSchema["3d-blocking/projects"];
   "visual-continuity/projects/:id": ApiSchema["3d-blocking/projects/:id"];
   "visual-continuity/plan": ApiSchema["3d-blocking/plan"];
+  "visual-continuity/production": { POST: { data: { project?: BlockingProject; url?: string; imageBase64?: string }; body: { projectId: string; revision: number; action: string } & Record<string, unknown> } };
   "visual-continuity/assets": { POST: { data: BlockingProject; body: { projectId: string; revision: number } } };
   "dhamma-video/plan": {
     POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };

@@ -51,6 +51,7 @@ app/
     (movie-recap)/movie-recaps/ Recap CRUD, source/logo upload, episodes, default and episode render
     (dhamma-video)/dhamma-video/ Transcript-to-visual planning, Codex connection controls, image generation
     3d-blocking/                Project CRUD, admin-gated Codex CLI character extraction and semantic shot planning
+    visual-continuity/         Production project CRUD, generic 3D jobs and private reference uploads
     labs/voice/                Authenticated proxy to the VoxCPM2 lab worker
     labs/prompt/               Admin-only: storyboard / asset-extraction preview, sandbox runs
     (app)/                       Shared layout.tsx keeps Sidebar, mobile nav, and the Codex CLI panel
@@ -63,7 +64,7 @@ app/
       dhamma-video/            Sermon visual editor, preview, and MP4 export (URL: /dhamma-video)
     account/                   Email display and password change
     tools/                     Grid of secondary tools; legacy visual-continuity URLs redirect to the Lab
-    visual-continuity/         Buddha Story Studio production project list and /:id script-driven editor
+    visual-continuity/         Buddha Story Studio production project list and /:id generic 3D production editor
     admin/                     User manager: accounts and per-user feature access
     no-access/                 Shown when a feature is not enabled for the account
     labs/voice/                Burmese narration test bench: project list + per-project line editor
@@ -217,6 +218,10 @@ Retries create new runs. Reports poll only while active, and stale attempts can
 be retried. Review sorts and filters seekable warnings by duration, timestamp,
 and severity, and can download the complete report JSON. Project deletion
 cascades through settings and runs.
+
+### Buddha Story Studio
+
+The production project editor at `/visual-continuity/:id` uses `components/visual-continuity/ProductionEditor.tsx` and the generic spatial engine in `lib/production-3d/`. The revisioned `/api/visual-continuity/production` action route saves workspace selection, script, extracted character/location/prop assets, private images, location drafts and approved versions, scenes and shots under `visual_continuity_projects.state.production` (version 2). The shared authenticated Terminal CLI worker extracts assets, analyzes one to four location-only reference images, and plans semantic scenes and shots. The spatial engine resolves generic structural geometry (including tilted roof/beam boxes and open voids), reference-derived exposure and shadow settings, poses and cameras deterministically in the browser. Runtime staging resolves supported interaction positions while retaining semantic anchors; shared mesh geometry drives pose-aware camera composition, dialogue-axis coverage, and deterministic projection/obstruction warnings. The location approval view reports structural omissions. Scenes pin a location version until explicitly restaged. The three-pane Storyboard workspace groups lazy 3D shot thumbnails on the left, the selected 3D/final preview and editable camera/staging in the center, and exportable blocking PNG, ordered Flow references, prompt and final upload on the right. Private JPEG objects are stored in the owner-scoped `studio-references` bucket and viewed via signed URLs. Prior Palace, Forest and Studio v1 state remains available through the legacy editor. Both project lists support confirmed permanent deletion; production cleanup removes private reference files from the deleted project’s owner-scoped folder.
 
 ## Main feature flows
 
@@ -623,7 +628,7 @@ voice_over_segments.start_shot_id / end_shot_id -> shots.id
 | `shots` | Ordered prompts (image, video, optional sound), overrides, references, beat, framing scale, motion mode, and continuity state |
 | `voice_over_segments` | Anonymous narration snapshots, overrides, and inclusive shot ranges |
 | `prompt_lab_runs` | Prompt Lab sandbox runs (storyboard or asset extraction): prompts as sent, model, context, raw/parsed output, usage, optional source asset run |
-| `visual_continuity_projects`, `blocking_projects` | Independent production and Lab tables respectively, with the same owner-scoped revisioned project JSON: script, character descriptors, shot plans, frame settings and reference approvals. Forest retains its existing predefined environment and planner. Palace and supported royal audience chambers store independent versioned location snapshots (geometry, transforms, materials, lighting and asset metadata). The semantic compiler expands bounded box recipes. The authenticated `3d-blocking/location` endpoint uses the existing Codex worker and returns an isolated candidate, camera and assumptions for visual approval; an explicit project PATCH imports it into an empty narrative draft. The Director plans three dialogue shots against the approved snapshot; regeneration writes only the Director plan. PATCH compares the previously persisted approved snapshot, permitting reference approval flags while protecting geometry, lighting and asset identities. Palace legacy coverage and Forest records remain compatible. Production project reads, writes and Director regeneration use `/api/visual-continuity/projects` and `/api/visual-continuity/plan`; Lab uses `/api/3d-blocking`. New production projects are script-driven (`state.studio`, `lib/visual-continuity-studio.ts`): `/api/visual-continuity/assets` extracts characters, locations and key objects through the existing worker character job; each supported audience-chamber location stores its own approved spec and Director plan, unsupported locations are labelled with no substitute environment, and `StudioEditor` reuses the analyzer, approval PATCH (`approvedStudioLocation`) and `PalacePreview` shot workspace per location. Stable UI lives in `components/visual-continuity`. The shared preview exports PNGs and composes visibility-aware ordered Flow references; realistic images are generated manually in Flow. |
+| `visual_continuity_projects`, `blocking_projects` | Independent owner-scoped revisioned production and Lab JSON projects. Production uses additive `state.production` v2 for generic assets, reusable location versions, scenes and shots. Legacy Palace, Forest and Studio v1 keep their earlier state and editors. |
 | `movie_recap_projects` | Recap source metadata, resumable upload state, configuration, and readiness |
 | `movie_recap_episodes` | Named beat ranges with their own narration script, run status, and one rendered MP4 |
 | `movie_recap_range_renders` | Legacy: rows from the removed beat-range render; nothing reads it |

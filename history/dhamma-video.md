@@ -114,3 +114,7 @@ Claude Code runs the same schemas and prompts in print mode with `--json-schema`
 ## 2026-12-22 — Typed commands in the Terminal CLI panel
 
 The panel accepts a fixed command set: `help`, `status`, `connect`, `use claude`, `use codex`, `clear`. `use …` calls an admin-gated worker `/provider` endpoint, which refuses while a job or sign-in is running. A real shell from the browser was rejected: it would give any admin session code execution on the worker computer. A runtime switch lasts until the worker restarts, which reverts to `TERMINAL_CLI_PROVIDER`.
+
+## 2026-12-22 — Generic Studio CLI log
+
+Expose the shared panel's job-event logger to the generic Studio editor, matching existing blocking planners' start, result and failure reporting. The panel scrolls to the newest event.

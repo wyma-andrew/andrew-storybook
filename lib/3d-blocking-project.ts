@@ -35,6 +35,7 @@ export type PalaceDirectorBeat = {
   directorReason: string;
 };
 export type BlockingProjectState = {
+  production?: import("./production-3d/model").Production;
   studio?: StudioState;
   spatialDialogueApproved?: true;
   palaceDirectorPlan?: PalaceDirectorBeat[];
@@ -230,6 +231,10 @@ export function isApprovedDialogueLocation(state: BlockingProjectState) {
 export function validBlockingState(value: unknown): value is BlockingProjectState {
   if (!value || typeof value !== "object") return false;
   const state = value as BlockingProjectState;
+  if (state.production !== undefined) {
+    const { production, ...legacy } = state;
+    return production.version === 2 && validBlockingState(legacy);
+  }
   if (state.studio !== undefined) {
     return state.palace === undefined && state.locationSpec === undefined && state.spatialDialogueApproved === undefined &&
       state.palaceDirectorPlan === undefined && state.palaceEnvironment === undefined && state.palaceKeyObjectApprovals === undefined &&

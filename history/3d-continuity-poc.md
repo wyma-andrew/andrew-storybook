@@ -1,6 +1,6 @@
 # 3D visual continuity proof of concept
 
-Covers: `components/visual-continuity/`, `app/(app)/visual-continuity/`, `app/api/visual-continuity/`, `experiments/visual-continuity/`, `app/(app)/tools/visual-continuity/`, `app/(app)/labs/visual-continuity/`, `app/api/3d-blocking/`, `lib/3d-blocking-planner.ts`, `lib/3d-blocking-project.ts`, `lib/visual-continuity-studio.ts`, `supabase/migrations/20261219160000_blocking_projects.sql`, `lib/dhamma-codex.ts` and `scripts/dhamma-codex-worker.mts` (blocking endpoint).
+Covers: `lib/production-3d/`, `components/visual-continuity/`, `app/(app)/visual-continuity/`, `app/api/visual-continuity/`, `experiments/visual-continuity/`, `app/(app)/tools/visual-continuity/`, `app/(app)/labs/visual-continuity/`, `app/api/3d-blocking/`, `lib/3d-blocking-planner.ts`, `lib/3d-blocking-project.ts`, `lib/visual-continuity-studio.ts`, `supabase/migrations/20261219160000_blocking_projects.sql`, `lib/dhamma-codex.ts` and `scripts/dhamma-codex-worker.mts` (blocking endpoint).
 
 ## 2026-12-19 — Test spatial continuity in a standalone scene
 
@@ -214,3 +214,75 @@ Each supported location takes its own Master Location JPEG, which the operator p
 The Director is the existing three-shot audience-chamber Director, run per location against its approved spec and the location's scene summary. King and Minister remain internal role slots (renderer actor names, red/blue placeholders, mark geometry); the prompt receives the real character names through `context.roles`. Flow prompts now map characters to those slots by order instead of by name, which is identical for the legacy King/Minister projects. The shot workspace reuses `PalacePreview` through a small save/plan adapter.
 
 Rejected: a generic location editor or new geometry recipes (out of V1 scope); mapping unsupported places to the nearest template (silent substitution); a separate extraction job type (would duplicate worker validation and locking). Verification used cached Phase 4D analyzer and Director responses as mocks, so no AI credits were spent; the worker must be restarted to accept the new job input.
+
+## 2026-12-22 — Generic production workflow
+
+After reviewing front and side palace Flow images, the user approved skipping the remaining P0 experiments and implementing the entire production path before further visual refinement. Supersedes the supported-audience-chamber gate and fixed dialogue coverage in the Script-driven Studio entry. Production stores additive version 2 data in `state.production`; legacy projects retain their original paths and are opened in the generic editor with an in-memory conversion of available script assets. The generic editor uses extracted character/location/prop assets, one to four directional master images per location, a location-only multi-image analyzer, draft geometry and explicit approval, reusable immutable location versions, semantic scene and shot planning, and deterministic staging and cameras. Scene references remain pinned until restaging. The analyzer and planner use the existing Terminal CLI single-job lock and credentials, without an alternate API provider. A private owner-scoped Supabase Storage bucket contains uploaded reference and final shot images. The environment material sheet is reused per location version; the master photograph remains optional per shot. Final realistic frames are generated manually in Flow and uploaded back to the shot. The P0 spike remains separate from production code. This delivers a first integrated MVP for the user to assess on an actual narrative; live AI generation and Flow verification remain pending. The updated local Codex worker was started and reported ready. Offline route verification exercised multi-view uploads, approval, scene planning, final-image upload, new location versions and stale revision rejection; the private storage migration was pushed successfully.
+
+## 2026-12-22 — Project removal
+
+Production and Lab project lists expose permanent deletion through an explicit confirmation. The session-bound delete handler uses the corresponding table's existing RLS; production deletion also removes uploaded files under the owner's specific project folder. Storage cleanup follows row deletion so a failed database delete cannot remove live reference assets. The user requested four standalone HTML/CSS layout concepts for review before changing the Studio layout; these live in `demo/studio-layouts/`.
+
+## 2026-12-22 — Approved Storyboard layout A
+
+The user selected the three-pane workstation from the standalone HTML/CSS concepts. Group shots by scene in a thumbnail rail, retain a central 3D blocking/final-image viewer and camera/staging controls, and keep the selected shot’s ordered Flow references, prompt, PNG download and final upload together in the right inspector. Preview thumbnails are lazy, low-resolution renders of each shot's pinned 3D version and semantic staging rather than separate stored images. The full-resolution blocking export remains the composition reference. The panes collapse to an accessible vertical workspace on narrow screens. Existing Script, Assets and 3D location authoring remain available through the production workflow navigation.
+
+## 2026-12-22 — Location approval comparison
+
+Display the primary master reference beside its 3D location preview during location editing and approval. Use the reference pinned to the displayed location version, so review compares the same physical source as the analyzer camera; stack the images on narrow screens.
+
+## 2026-12-22 — Generic Terminal CLI job visibility
+
+The generic production endpoint uses the same in-session Terminal CLI panel log as legacy blocking. Asset extraction, master-image analysis and scene/shot generation record their start, saved result counts or failure; the panel scrolls to the newest event. Ordinary project saves and image uploads do not appear as AI jobs.
+
+## 2026-12-22 — Optional advanced geometry
+
+The user found individual geometry part controls unclear and unnecessary for normal use. Keep master/3D comparison and approval prominent; hide part-level controls in a collapsed advanced section for exceptional repairs.
+
+## 2026-12-22 — Studio workflow usability
+
+Reuse the Stories header, toolbar, button and section conventions throughout Studio. The user requested persistent server-side workflow tabs, image downloads and an Analyze All action. Store the active workflow step, selected shot and preview tab in the revisioned production state; successful extraction/planning advances the saved tab, and changing tabs from Script saves edits. The script also autosaves after a short pause, matching Stories. Analyze All processes pending locations with master references one at a time through the existing worker lock and saves each candidate independently; retry resumes pending locations without recreating reviewed versions. Individual uploaded images use owner-scoped signed download URLs and the blocking/location preview PNGs export locally.
+
+## 2026-12-22 — Tab-only navigation
+
+The user preferred Stories-style navigation without duplicated next/continue/build buttons. Workflow tabs are the navigation, Script autosaves with a compact saving/saved status icon, and Extract Assets is offered in Assets. Toolbars contain real work actions (extraction, analysis, shot generation, download).
+
+## 2026-12-22 — Major architecture and reference lighting
+
+The current palace analysis explicitly omitted the timber ceiling, roof and clerestory under the previous simplified-box instruction. The user approved a minimal generic correction after inspecting the saved candidate. Supersede that instruction: preserve visible composition-defining architecture, including roof, ceiling, beams, openings, railings, pillars and surrounding walls, and omit fine decoration. Reuse existing box/arch/cylinder geometry with additive yaw/pitch/roll orientation, represent open apertures as non-solid markers plus separate solid wall segments, and reserve overhead components as blocked surfaces. The structured architectural review enumerates represented, partial, omitted or absent features; the compiler reports significant omissions, missing representation and solid walls covering opening markers before approval. Light exposure, softness, shadow strength and background color derive from the master alongside existing world-space key and ambient fill. Existing saved approved versions keep their original coordinates, camera, lights and rendering defaults. No palace-specific recipes, textures or new dependencies are introduced. Validation is limited to the current palace, with at most one analyzer request and one local smoke render; the candidate is isolated for review before replacing or approving a saved location.
+
+## 2026-12-23 — Roof closure, scale checks and interior bounce
+
+The first palace smoke render showed sky between the rear wall and the pitched roof. The renderer was correct: the analyzer returned a rectangular rear wall ending at the eaves and no gable, yet reported the wall as represented. `lib/production-3d/validate.js` now measures every level wall against the roof or ceiling above it. An interior wall that meets the eaves under a pitched roof is closed with an inferred gable, marked guessed and always reported. Any other shortfall is only reported. A marked opening in the wall is intentional and is never closed; low partitions are ignored. Rejected: closing silently, and closing every gap, because an open gable is a legitimate design.
+
+The throne looked small and distant because the analyzer mixed two scales. Measured against the master, FOV (58) and camera distance were sound, but the hall was about 1.8 times too large for its human-scale throne and 1.7 m eye height. The palace draft therefore scales the hall by 0.55, raises the eye height slightly (2.0 m) and sizes the throne group from image measurements. This is draft data, not code. For future analyses the schema asks for `referenceAnchors` (measured image boxes); the compiler projects those parts and warns on wrong size or position. It never rescales automatically. The new schema fields have not been exercised by a live analyzer request.
+
+Interiors receive `bounceRatio`, an additional upward bounce relative to the current ambient fill. It lights only undersides and vertical faces, so floor shadows and daylight direction remain, and night overrides dim it too. Compiled versions without the field render as before. Low box railings compile to a plain `balustrade` shape; carving stays with Flow. An opening is reported as blocked only when a wall fills over a quarter of it, because long openings that merely touch an end wall were false alarms.
+
+`experiments/visual-continuity/palace-draft/` holds the untouched `analysis.json`, the corrected `draft.json`, the master and the preview. It is not in any project. No AI request was made.
+
+## 2026-12-23 — Re-analyze All when nothing is pending
+
+A disabled "Analyze All (0)" was a dead end once every location had been analyzed. With no pending locations the button becomes "Re-analyze All (n)" and covers every location with master images. It confirms first, because it spends one AI request per location and replaces unapproved drafts with their manual edits; approved versions are kept. While any location is pending, the button still analyzes only pending ones, so retry after a failed Analyze All keeps its resume behavior. A failed Re-analyze All does not resume: the remaining locations are re-analyzed individually.
+
+## 2026-12-23 — Storyboard download names follow the reference list
+
+Storyboard frame and final-image downloads used the internal shot UUID, against the 2026-12-19 rule that no internal ID appears in a filename. The frame now downloads as `1-3D-blocking-frame-Scene-N-Shot-N.png`: the numbered name shown under Reference order, plus scene and shot so frames from different shots do not collide. Other references keep their list label (`2-Name.jpg`), and the final image is `Final-Flow-shot-Scene-N-Shot-N.jpg`. The 3D Locations preview downloads as `<location name>-3D-preview.png`.
+
+## 2026-12-23 — Download all shots as one ZIP
+
+Storyboard has one "Download all (ZIP)" action covering every shot: `3D-frames/` holds each blocking frame, rendered at full size on demand, and `Final-images/` holds uploaded Flow results. Files keep their single-download names. Anything that cannot be included is named in an error message rather than silently left out. Final images are read through an owner-scoped `image-data` action because client requests must go through Spoosh. `lib/zip.ts` writes an uncompressed archive; a ZIP dependency was rejected because PNG and JPEG gain nothing from compression.
+
+
+## 2026-12-23 — Deterministic production staging and cinematography
+
+The first saved generic production plan (three scenes, ten frames) selected coherent narrative beats but exposed a compiler failure: a directional offset relative to a broad floor put an actor beyond its edge, and the single wide-camera midpoint cropped heads in narrower shots. The user approved P1–P4 repairs without another AI request. The runtime resolver retains exact anchor IDs and semantic poses, validates support and collisions, and searches compatible nearby surfaces for unsupported or distant interacting actors. Broad ground anchors can resolve to a lower walkable platform above the ground if no nearby same-level candidate is suitable; this is reported. Seated bodies remain on their seat, keep its front direction when required, and sample reachable foot support. Rotated part containment follows the actual renderer's transform. The saved plan, approved geometry and lighting remain unchanged.
+
+The camera compiler now shares the actual posed mesh geometry with the renderer, fits the requested body/head region with headroom, derives interior limits from the ground footprint, and revalidates framing after restriction. Automatic coverage uses subject-facing angles, a consistent side of the dialogue axis, and offset composition; nonzero saved yaw is still relative to the authored reference direction, and explicit camera controls are respected. Candidate views are checked for projected shot size, head visibility and mesh obstruction; unresolved conditions produce review warnings. Rejected: project-specific placement recipes, changing the analyzer, regenerating narrative coverage, and adding camera-angle fields to the AI schema. Zero yaw is the legacy automatic default, so a deliberately authored zero cannot be distinguished from an untouched value. Support checks use authored level walkable surfaces and conservative pose footprints, with warnings when contact cannot be resolved. Tilted and irregular support surfaces need a future contact solver.
+
+Validation used only four saved representative frames: walking medium, standing close-up, seated close-up, and seated/kneeling dialogue over-shoulder. All focal heads fit; the unsupported visitor was relocated to supported positions within 2.4m of the speaker, with a reported lower-platform adjustment in the seated scene. The 13 focused production and geometry tests passed. No AI jobs or saved project-state writes were needed.
+
+
+## 2026-12-23 — Reference-row downloads and Unicode filenames
+
+The blocking-frame download belongs beside its numbered reference row, consistent with the character, material and master image downloads. The filename follows the displayed reference name, including Burmese letters and combining marks. The server adds the download query value to the signed URL once because the storage SDK double-encodes Unicode when given the download option. A read-only check confirmed the actual storage response returns the intended Burmese filename.
