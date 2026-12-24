@@ -12,7 +12,7 @@ import { MobileNavButton } from "@/components/MobileNav";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, referenceFileName } from "@/lib/production-3d/prompts.js";
+import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, referenceFileName, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
 import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
@@ -202,7 +202,7 @@ function Preview({ version, scene, shot, characters, props, review = [], onFrame
       const semanticColors = semanticProduction && scene ? semanticColorsForShot(semanticProduction, version, scene) : undefined;
       const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null, 1280, Boolean(scene && shot), semanticColors);
       if (downloadable) setPreviewPng(result.png);
-      setWarnings([...locationWarnings(version.space), ...resolved.warnings, ...result.observation.actors.filter((actor: { inFrame: boolean }) => !actor.inFrame).map((actor: { name: string }) => actor.name + " is outside the frame.")]);
+      setWarnings([...locationWarnings(version.space), ...resolved.warnings, ...result.observation.actors.filter((actor: { inFrame: boolean; missing?: boolean }) => !actor.inFrame && !actor.missing).map((actor: { name: string }) => actor.name + " is outside the frame.")]);
       if (scene && shot) onFrame?.(result.png, result.observation, shot.id, Boolean(semanticColors), semanticColors ? semanticColorLegend(semanticColors, result.observation) : "");
       setError("");
     } catch (error) {
@@ -214,7 +214,7 @@ function Preview({ version, scene, shot, characters, props, review = [], onFrame
   return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} label="Download" /></div>}</div>{error && <p className="text-danger">{error}</p>}{review.length + warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{[...review, ...warnings].map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
 }
 
-function ShotThumbnail({ version, scene, shot, characters, props }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"] }) {
+function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"]; onReview: (shotId: string, needsReview: boolean) => void }) {
   const container = useRef<HTMLSpanElement>(null);
   const renderedKey = useRef("");
   useEffect(() => {
@@ -229,13 +229,15 @@ function ShotThumbnail({ version, scene, shot, characters, props }: { version?: 
         const { actors, camera } = resolveShot(version.space, scene, shot, characters, props);
         renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224, false);
         renderedKey.current = key;
+        onReview(shot.id, camera.hidden.length > 0);
       } catch {
+        onReview(shot.id, false);
         element.replaceChildren();
       }
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [version, scene, shot, characters, props]);
+  }, [version, scene, shot, characters, props, onReview]);
   return <span className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded border border-line bg-sunken">
     <span className="absolute inset-0 grid place-items-center text-fg-3"><Box size={16} /></span>
     <span ref={container} className="absolute inset-0 [&>img]:h-full [&>img]:w-full [&>img]:object-cover" />
@@ -354,6 +356,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const location = production.locations.find((item) => item.id === current?.scene.locationId);
   const version = location?.versions.find((item) => item.id === current?.scene.versionId);
   const frameCallback = useCallback((png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => setFrame({ png, observation, shotId, semantic, legend }), []);
+  const [reviews, setReviews] = useState<Record<string, boolean>>({});
+  const reviewCallback = useCallback((shotId: string, needsReview: boolean) => setReviews((known) => known[shotId] === needsReview ? known : { ...known, [shotId]: needsReview }), []);
   const activeFrame = frame.shotId === current?.shot.id && frame.semantic === semanticColor ? frame : { png: "", observation: null, legend: "" };
   const currentIndex = shots.findIndex(({ shot }) => shot.id === current?.shot.id);
   const labelFor = (scene: Scene, shot: Shot) => `Scene-${production.scenes.indexOf(scene) + 1}-Shot-${scene.shots.indexOf(shot) + 1}`;
@@ -368,6 +372,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
     colorLegend: activeFrame.legend, props: production.props,
   }) : "";
+  const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
+  const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
     const analyzed = item.candidate ?? item.versions.at(-1);
@@ -423,7 +429,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     if (busy || !shots.length) return;
     setZipProgress({ current: 0, total: shots.length });
     const entries: ZipEntry[] = [];
-    const missing: string[] = [];
+    const missing: string[] = [], unresolved: string[] = [];
     try {
       for (const [index, { scene, shot }] of shots.entries()) {
         setZipProgress({ current: index + 1, total: shots.length });
@@ -433,6 +439,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           const shotVersion = production.locations.find((item) => item.id === scene.locationId)?.versions.find((item) => item.id === scene.versionId);
           if (!shotVersion) throw Error("Location version not found.");
           const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters, production.props);
+          if (camera.hidden.length) unresolved.push(labelFor(scene, shot));
           const { png } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene), 1280, false);
           entries.push({ name: `3D-frames/${frameNameFor(scene, shot)}`, bytes: base64Bytes(png.split(",")[1]) });
         } catch {
@@ -450,6 +457,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
       if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
+      if (unresolved.length) toast.error(`Needs review, a required character is hidden: ${unresolved.join(", ")}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");
     } finally {
@@ -612,10 +620,10 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   {scene.shots.map((shot, shotIndex) => {
                     const active = current?.shot.id === shot.id;
                     return <Button key={shot.id} variant="ghost" aria-pressed={active} disabled={busy} className={`!h-auto !w-full !min-w-0 !justify-start !gap-2 !rounded-md !border !p-1.5 !text-left !whitespace-normal ${active ? "!border-accent !bg-accent-dim" : "!border-transparent hover:!bg-hover"}`} onClick={() => selectShot(shot.id)}>
-                      <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} />
+                      <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} onReview={reviewCallback} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-medium capitalize">{shotIndex + 1} · {shot.type.replaceAll("-", " ")}</span>
-                        <span className={`mt-1 block text-[11px] ${shot.result ? "text-ok" : "text-fg-2"}`}>{shot.result ? "Final ready" : sceneVersion ? "3D ready" : "Awaiting location"}</span>
+                        <span className={`mt-1 block text-[11px] ${reviews[shot.id] ? "text-warn" : shot.result ? "text-ok" : "text-fg-2"}`}>{reviews[shot.id] ? "Needs review" : sceneVersion && reviews[shot.id] === undefined ? "Checking view" : shot.result ? "Final ready" : sceneVersion ? "3D ready" : "Awaiting location"}</span>
                       </span>
                     </Button>;
                   })}
@@ -631,7 +639,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <p className="text-xs text-fg-2">Scene {production.scenes.indexOf(current.scene) + 1} / Shot {current.scene.shots.indexOf(current.shot) + 1}</p>
                 <h2 className="mt-1 text-sm font-semibold">{location.name}</h2>
               </div>
-              <span className={`text-xs ${current.shot.result ? "text-ok" : "text-fg-2"}`}>{current.shot.result ? "Final ready" : "3D ready"}</span>
+              <span className={`text-xs ${missing.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
               <div className="flex gap-1">
                 <Button variant="ghost" size="sm" aria-label="Previous shot" disabled={busy || currentIndex <= 0} onClick={() => selectShot(shots[currentIndex - 1].shot.id)}><ChevronLeft size={16} /></Button>
                 <Button variant="ghost" size="sm" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>
@@ -714,6 +722,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
               </div>
               <div className="space-y-2 border-t border-line pt-3">
                 <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Final image prompt</h3><Copy value={prompt} label="Copy" /></div>
+                {missing.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {missing.join(", ")} must be visible in this shot. Change the camera before using this prompt.</p>}
+                {unreferenced.length > 0 && <p className="text-xs text-warn">No character reference image: {unreferenced.join(", ")}.</p>}
                 <Textarea readOnly rows={8} value={prompt} className="text-xs" />
               </div>
               <div className="grid gap-2 border-t border-line pt-3">
