@@ -4,7 +4,7 @@ import { objectDesignGroups } from "./prop-associations";
 import { cameraLabel, visibleObject } from "./visibility.js";
 
 export type SemanticMarker = { id: string; label: string; color: string; colorName: string; shadeElevation?: boolean };
-export type SemanticColors = { actors: SemanticMarker[]; parts: Record<string, SemanticMarker> };
+export type SemanticColors = { actors: SemanticMarker[]; parts: Record<string, SemanticMarker>; held?: (SemanticMarker | undefined)[] };
 
 const PALETTE = [
   ["red", "#ef4545"], ["blue", "#335cff"], ["purple", "#b34df0"],
@@ -77,16 +77,19 @@ export function semanticColorsForShot(production: Production, version: Version, 
   const markers = new Map(Array.from(identities, ([id, label], index) => [id, marker(id, label, index)]));
   const ids = partIdentities.get(version) ?? {};
   return {
+    ...(scene.actors.some(actor => actor.held) ? { held: scene.actors.map(actor => actor.held && markers.get(`prop:${actor.held.propId}`)) } : {}),
     actors: scene.actors.map(actor => markers.get(`character:${actor.characterId}`) ?? marker(`character:${actor.characterId}`, actor.characterId, markers.size)),
     parts: Object.fromEntries(version.space.parts.map(part => [part.id, markers.get(ids[part.id]) ?? (part.kind === "tree" ? VEGETATION : architecturalMarker(part))])),
   };
 }
 
-export function semanticColorLegend(colors: SemanticColors, observation: { actors: { inFrame: boolean }[]; objects: { id: string; pixels: number }[] }) {
+export function semanticColorLegend(colors: SemanticColors, observation: { actors: { inFrame: boolean; held?: { pixels: number; cropped: boolean } }[]; objects: { id: string; pixels: number }[] }) {
   const visible = new Map<string, SemanticMarker>();
   for (const [index, actor] of observation.actors.entries()) {
     const marker = colors.actors[index];
     if (actor.inFrame && marker) visible.set(marker.id, marker);
+    const held = colors.held?.[index];
+    if (held && actor.held && visibleObject(actor.held)) visible.set(held.id, held);
   }
   for (const object of observation.objects) {
     const marker = colors.parts[object.id];

@@ -1,4 +1,5 @@
-import type { DesignGroup, Production, PropAsset, Space, Version } from "./model.ts";
+import type { DesignGroup, Handheld, Production, PropAsset, Space, Version } from "./model.ts";
+import { normalizeHandheld } from "./pose-contacts.js";
 import { keyObjectParts, keyObjectRoots } from "./prompts.js";
 
 const normalize = (value: string) => value.normalize("NFKC").toLowerCase().trim();
@@ -12,12 +13,13 @@ function stableId(prefix: string, value: string) {
   return prefix + (hash >>> 0).toString(36);
 }
 
-export function mergePropAssets(previous: PropAsset[], extracted: (PropAsset & { existingId?: string })[]) {
+export function mergePropAssets(previous: PropAsset[], extracted: (Omit<PropAsset, "handheld"> & { existingId?: string; handheld?: unknown })[]) {
   const prior = previous.filter(prop => prop.source !== "location");
   const merged = extracted.map(prop => {
     const matches = prior.filter(item => normalize(item.name) === normalize(prop.name));
     const existing = prior.find(item => item.id && item.id === prop.existingId) ?? (matches.length === 1 ? matches[0] : matches.find(item => item.description === prop.description));
-    return { name: prop.name, description: prop.description, id: existing?.id ?? stableId("prop-", normalize(prop.name) + "\n" + prop.description) };
+    const handheld: Handheld | undefined = prop.handheld === undefined ? existing?.handheld : normalizeHandheld(prop.handheld);
+    return { ...(handheld ? { handheld } : {}), name: prop.name, description: prop.description, id: existing?.id ?? stableId("prop-", normalize(prop.name) + "\n" + prop.description) };
   });
   return [...new Map(merged.map(prop => [prop.id, prop])).values()];
 }

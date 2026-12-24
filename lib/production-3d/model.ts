@@ -2,15 +2,18 @@ import type { BlockingProjectState } from "../3d-blocking-project.ts";
 import type { CharacterAsset } from "../3d-blocking-planner.ts";
 import { compileSpace } from "./space.js";
 import { associateProps } from "./prop-associations.ts";
+import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
 
 export type Space = ReturnType<typeof compileSpace>;
 export type ImageRef = { path: string; direction: string };
 export type KeyObjectReference = { image: ImageRef; approved: boolean };
-export type PropAsset = { id?: string; name: string; description: string; source?: "location"; associationWarning?: string };
+export type PropAsset = { id?: string; name: string; description: string; source?: "location"; associationWarning?: string; handheld?: Handheld };
 export type DesignGroup = { name: string; description: string; rootIds: string[]; aliases?: string[] };
 export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef; keyObjects?: Record<string, KeyObjectReference>; designGroups?: DesignGroup[]; propAssociations?: Record<string, string[]>; associationWarnings?: string[] };
 export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; candidate?: Version };
-export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string };
+export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: number; grip: "two-hands" | "one-hand"; color: string };
+export type HeldProp = { propId: string; hold: string };
+export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp };
 export type Shot = { id: string; action: string; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
@@ -32,18 +35,20 @@ export function workspaceFrom(production: Production): ProductionWorkspace {
 }
 
 export const SHOT_TYPES = ["wide", "medium", "close-up", "over-shoulder"];
-export const POSES = ["stand", "sit-seat", "sit-floor", "kneel", "walk", "lie"];
+export const POSES = ["stand", "sit-seat", "sit-floor", "kneel", "walk", "lie", "sit-cross-legged"];
 export const textSchema = { type: "string" };
 const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const array = (items: object) => ({ type: "array", items });
 
 export function assetSchema(characters: object) {
-  return object({ characters, locations: array(object({ existingId: textSchema, name: textSchema, description: textSchema })), props: array(object({ existingId: textSchema, name: textSchema, description: textSchema })) });
+  return object({ characters, locations: array(object({ existingId: textSchema, name: textSchema, description: textSchema })), props: array(object({ existingId: textSchema, name: textSchema, description: textSchema,
+    handheld: object({ shape: { type: "string", enum: ["none", ...Object.keys(HELD_SHAPES)] }, size: { type: "number" }, grip: { type: "string", enum: GRIPS }, color: textSchema }) })) });
 }
 
 export const sceneSchema = object({ scenes: array(object({
   locationId: textSchema, action: textSchema, dialogue: textSchema, lighting: textSchema,
-  actors: array(object({ characterId: textSchema, partId: textSchema, pose: { type: "string", enum: POSES }, facingId: textSchema, placement: { type: "string", enum: ["on", "in-front", "left", "right", "behind"] } })),
+  actors: array(object({ characterId: textSchema, partId: textSchema, pose: { type: "string", enum: POSES }, facingId: textSchema, placement: { type: "string", enum: ["on", "in-front", "left", "right", "behind"] },
+    held: object({ propId: textSchema, hold: { type: "string", enum: HOLDS } }) })),
   shots: array(object({ action: textSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema })),
 })) });
 
@@ -52,7 +57,7 @@ export function planContext(production: Production) {
     characters: production.characters.map(({ id, name }) => ({ id, name })),
     locations: production.locations.map((location) => ({ id: location.id, name: location.name, description: location.description,
       parts: location.versions.at(-1)?.space.parts.map(({ id, name, kind, usable }) => ({ id, name, kind, usable })) ?? [] })),
-    props: production.props.map(({ name, description }) => ({ name, description })),
+    props: production.props.map(({ id, name, description, handheld }) => ({ id, name, description, ...(handheld ? { handheld } : {}) })),
   };
 }
 
@@ -65,7 +70,8 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
     if (!location || !version || !Array.isArray(scene.actors) || !Array.isArray(scene.shots) || !scene.shots.length) throw Error("Invalid scene or unapproved location.");
     return { id: crypto.randomUUID(), locationId: location.id, versionId: version.id,
       action: String(scene.action), dialogue: String(scene.dialogue ?? ""), lighting: String(scene.lighting ?? ""),
-      actors: scene.actors.filter((actor) => production.characters.some((character) => character.id === actor.characterId)),
+      actors: scene.actors.filter((actor) => production.characters.some((character) => character.id === actor.characterId)).map(({ held, ...actor }) =>
+        held && production.props.some((prop) => prop.id === held.propId && prop.handheld) ? { ...actor, held: { propId: held.propId, hold: String(held.hold) } } : actor),
       shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false })) };
   });
 }

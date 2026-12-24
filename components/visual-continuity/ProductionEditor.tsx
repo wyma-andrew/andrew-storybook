@@ -159,7 +159,7 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
   </article>;
 }
 
-function Preview({ version, scene, shot, characters, onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
+function Preview({ version, scene, shot, characters, props, onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [previewPng, setPreviewPng] = useState("");
@@ -167,7 +167,7 @@ function Preview({ version, scene, shot, characters, onFrame, downloadable = fal
   useEffect(() => {
     if (!container.current) return;
     try {
-      const resolved = scene && shot ? resolveShot(version.space, scene, shot, characters) : { actors: [], camera: version.space.analysisCamera, warnings: [] };
+      const resolved = scene && shot ? resolveShot(version.space, scene, shot, characters, props) : { actors: [], camera: version.space.analysisCamera, warnings: [] };
       const semanticColors = semanticProduction && scene ? semanticColorsForShot(semanticProduction, version, scene) : undefined;
       const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null, 1280, Boolean(scene && shot), semanticColors);
       if (downloadable) setPreviewPng(result.png);
@@ -179,23 +179,23 @@ function Preview({ version, scene, shot, characters, onFrame, downloadable = fal
       if (shot) onFrame?.("", null, shot.id, Boolean(semanticProduction), "");
       setError(error instanceof Error ? error.message : String(error));
     }
-  }, [version, scene, shot, characters, onFrame, downloadable, semanticProduction]);
+  }, [version, scene, shot, characters, props, onFrame, downloadable, semanticProduction]);
   return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} label="Download" /></div>}</div>{error && <p className="text-danger">{error}</p>}{warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
 }
 
-function ShotThumbnail({ version, scene, shot, characters }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"] }) {
+function ShotThumbnail({ version, scene, shot, characters, props }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"] }) {
   const container = useRef<HTMLSpanElement>(null);
   const renderedKey = useRef("");
   useEffect(() => {
     const element = container.current;
     if (!element || !version) return;
-    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov]);
+    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
     if (renderedKey.current === key) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
       try {
-        const { actors, camera } = resolveShot(version.space, scene, shot, characters);
+        const { actors, camera } = resolveShot(version.space, scene, shot, characters, props);
         renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224, false);
         renderedKey.current = key;
       } catch {
@@ -204,7 +204,7 @@ function ShotThumbnail({ version, scene, shot, characters }: { version?: Version
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [version, scene, shot, characters]);
+  }, [version, scene, shot, characters, props]);
   return <span className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded border border-line bg-sunken">
     <span className="absolute inset-0 grid place-items-center text-fg-3"><Box size={16} /></span>
     <span ref={container} className="absolute inset-0 [&>img]:h-full [&>img]:w-full [&>img]:object-cover" />
@@ -335,7 +335,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   }) : [];
   const prompt = current && version && activeFrame.observation ? shotPrompt({
     shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
-    colorLegend: activeFrame.legend,
+    colorLegend: activeFrame.legend, props: production.props,
   }) : "";
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
@@ -401,7 +401,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         try {
           const shotVersion = production.locations.find((item) => item.id === scene.locationId)?.versions.find((item) => item.id === scene.versionId);
           if (!shotVersion) throw Error("Location version not found.");
-          const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters);
+          const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters, production.props);
           const { png } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene), 1280, false);
           entries.push({ name: `3D-frames/${frameNameFor(scene, shot)}`, bytes: base64Bytes(png.split(",")[1]) });
         } catch {
@@ -581,7 +581,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   {scene.shots.map((shot, shotIndex) => {
                     const active = current?.shot.id === shot.id;
                     return <Button key={shot.id} variant="ghost" aria-pressed={active} disabled={busy} className={`!h-auto !w-full !min-w-0 !justify-start !gap-2 !rounded-md !border !p-1.5 !text-left !whitespace-normal ${active ? "!border-accent !bg-accent-dim" : "!border-transparent hover:!bg-hover"}`} onClick={() => selectShot(shot.id)}>
-                      <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} />
+                      <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-medium capitalize">{shotIndex + 1} · {shot.type.replaceAll("-", " ")}</span>
                         <span className={`mt-1 block text-[11px] ${shot.result ? "text-ok" : "text-fg-2"}`}>{shot.result ? "Final ready" : sceneVersion ? "3D ready" : "Awaiting location"}</span>
@@ -616,7 +616,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   <Button size="sm" variant={semanticColor ? "ghost" : "secondary"} aria-pressed={!semanticColor} disabled={busy} onClick={() => setSemanticColor(false)}>Original</Button>
                   <Button size="sm" variant={semanticColor ? "secondary" : "ghost"} aria-pressed={semanticColor} disabled={busy} onClick={() => setSemanticColor(true)}>Semantic Color</Button>
                 </div>
-                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
+                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
               </div>
               {previewTab === "final" && (current.shot.result ? <Reference key={current.shot.result.path} image={current.shot.result} project={project} label="Final Flow shot" downloadName={finalNameFor(current.scene, current.shot)} large /> : <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded border border-line text-center text-fg-2"><ImageIcon size={24} /><p className="text-sm">Upload the final image from Flow production.</p></div>)}
               <div className="mt-3 flex items-center justify-between gap-2 text-xs text-fg-2">
