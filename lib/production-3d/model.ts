@@ -3,7 +3,7 @@ import type { CharacterAsset } from "../3d-blocking-planner.ts";
 import { compileSpace, locationLighting } from "./space.js";
 import { associateProps } from "./prop-associations.ts";
 import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
-import { continueStaging, validLighting } from "./continuity.js";
+import { cleanUnshown, continueStaging, validLighting } from "./continuity.js";
 
 export type Space = ReturnType<typeof compileSpace>;
 export type ImageRef = { path: string; direction: string };
@@ -14,8 +14,8 @@ export type Version = { id: string; space: Space; references: ImageRef[]; materi
 export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; candidate?: Version };
 export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: number; grip: "two-hands" | "one-hand"; color: string };
 export type HeldProp = { propId: string; hold: string };
-export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number] };
-export type Shot = { id: string; action: string; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
+export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] } };
+export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
 export type ProductionStep = typeof PRODUCTION_STEPS[number];
@@ -39,6 +39,8 @@ export const SHOT_TYPES = ["wide", "medium", "close-up", "over-shoulder"];
 export const POSES = ["stand", "sit-seat", "sit-floor", "kneel", "walk", "lie", "sit-cross-legged"];
 export const textSchema = { type: "string" };
 const englishSchema = { type: "string", description: "Written in English, whatever language the narrative uses." };
+export const LANGUAGE_RULE = "Write scene actions, shot actions, unshown and lighting in English. Write dialogue in the original language and script of the narrative; never translate it.";
+export const UNSHOWN_RULE = "The blocking frame shows only each character's pose, position and facing, and a prop held in carry or offer. For each shot, list in unshown every physical part of its action that this cannot show, such as a gesture, bowing, drinking, contact between people, receiving or putting down an object, or an object tilting or changing. Name the character and describe one part per entry. Ignore facial expression, speech and mood. Use an empty list only when the frame shows the whole action. Keep the action itself as the narrative needs it.";
 const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const array = (items: object) => ({ type: "array", items });
 
@@ -48,11 +50,11 @@ export function assetSchema(characters: object) {
 }
 
 export const sceneSchema = object({ scenes: array(object({
-  locationId: textSchema, action: englishSchema, dialogue: textSchema, lighting: englishSchema, lightingChanges: { type: "boolean" },
+  locationId: textSchema, action: englishSchema, dialogue: { type: "string", description: "In the original language and script of the narrative, never translated. Empty when absent." }, lighting: englishSchema, lightingChanges: { type: "boolean" },
   actors: array(object({ characterId: textSchema, partId: textSchema, pose: { type: "string", enum: POSES }, facingId: textSchema, placement: { type: "string", enum: ["on", "in-front", "left", "right", "behind"] },
     movement: { type: "string", enum: ["stay", "move"] }, freeHands: { type: "string", enum: ["none", "one", "both"] },
     held: object({ propId: textSchema, hold: { type: "string", enum: HOLDS } }) })),
-  shots: array(object({ action: englishSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema })),
+  shots: array(object({ action: englishSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema, unshown: array(englishSchema) })),
 })) });
 
 export function planContext(production: Production) {
@@ -89,7 +91,7 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
       actors: planned.map(({ characterId, partId, pose, facingId, placement, held, freeHands }) => ({ characterId, partId, pose, facingId, placement,
         ...(held && production.props.some((prop) => prop.id === held.propId && prop.handheld) ? { held: { propId: held.propId, hold: String(held.hold) } } : {}),
         ...(freeHands === "one" || freeHands === "both" ? { freeHands } : {}) })),
-      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false })) };
+      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false })) };
     const movement = Object.fromEntries(planned.map((actor) => [actor.characterId, actor.movement]));
     merged.actors = continueStaging(version.space, merged, movement, placed, production.characters, production.props);
     return merged;

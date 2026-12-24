@@ -13,7 +13,7 @@ import { palaceDirectorSchema, palaceDirectorInstructions } from "../experiments
 import { SCRIPT_ASSET_SCHEMA, STUDIO_KEY_OBJECT_LIMIT, STUDIO_LOCATION_LIMIT, scriptAssetInstructions } from "../lib/visual-continuity-studio.ts";
 import { CHARACTER_SCHEMA, BLOCKING_SCRIPT_LIMIT, blockingBeatSchema, blockingPlanInstructions, characterExtractionInstructions, validCharacters } from "../lib/3d-blocking-planner.ts";
 
-import { assetSchema, sceneSchema } from "../lib/production-3d/model.ts";
+import { assetSchema, LANGUAGE_RULE, sceneSchema } from "../lib/production-3d/model.ts";
 import { spaceAnalyzerSchema, spaceAnalyzerPrompt } from "../lib/production-3d/space-analyzer.mjs";
 
 const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
@@ -111,6 +111,7 @@ function validInput(input: DhammaPlanInput | null) {
 }
 
 async function buildClaudePlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[]) {
+  const language = schemaDefinition === sceneSchema ? `${LANGUAGE_RULE} Ignore any other language preference.` : "Write every text value in English, whatever other instructions say.";
   const cwd = await mkdtemp(join(tmpdir(), "terminal-cli-claude-"));
   try {
     const content = [
@@ -122,7 +123,7 @@ async function buildClaudePlan(schemaDefinition: object, prompt: string, signal:
       "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
       "--json-schema", JSON.stringify(schemaDefinition), "--tools", "", "--no-session-persistence",
       "--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands",
-      "--append-system-prompt", "Return only the requested structured output. Write every text value in English, whatever other instructions say.",
+      "--append-system-prompt", `Return only the requested structured output. ${language}`,
       ...(claudeModel ? ["--model", claudeModel] : []),
     ], signal, cwd, JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n");
     const result = output.split("\n").flatMap((line) => {

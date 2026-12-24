@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/route", () => ({ supabaseRoute: async () => ({
 
 import { POST } from "@/app/api/visual-continuity/production/route";
 import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
-import { productionFrom, type Production } from "./model";
+import { LANGUAGE_RULE, productionFrom, UNSHOWN_RULE, type Production } from "./model";
 import { mergePropAssets } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
 import { resolveShot } from "./shot.js";
@@ -70,9 +70,12 @@ it("saves a full generic story with private masters, version pinning and final i
   const approved = await run("approve", { locationId });
   const versionId = approved.locations[0].versions[0].id;
   await run("upload-material", { locationId, versionId, image });
-  mock.job.mockResolvedValueOnce({ scenes: [{ locationId, action: "Traveler walks", dialogue: "", lighting: "", actors: [{ characterId, partId: "ground", pose: "walk", placement: "on", facingId: "" }], shots: [{ type: "wide", action: "Traveler walks through clearing", focusId: characterId, shoulderId: "" }] }] });
+  mock.job.mockResolvedValueOnce({ scenes: [{ locationId, action: "Traveler walks", dialogue: "", lighting: "", actors: [{ characterId, partId: "ground", pose: "walk", placement: "on", facingId: "" }], shots: [{ type: "wide", action: "Traveler walks through clearing", focusId: characterId, shoulderId: "", unshown: ["Traveler waves"] }] }] });
   const planned = await run("scenes");
   const sceneId = planned.scenes[0].id;
+  const instruction = String(mock.job.mock.calls.at(-1)?.[2]);
+  for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE]) expect(instruction).toContain(rule);
+  expect(planned.scenes[0].shots[0].unshown).toEqual(["Traveler waves"]);
   const shotId = planned.scenes[0].shots[0].id;
   expect(planned.workspace).toEqual({ step: "Storyboard", shotId, previewTab: "blocking" });
   const uploaded = await run("upload-result", { sceneId, shotId, image });
@@ -98,7 +101,12 @@ it("saves a full generic story with private masters, version pinning and final i
     productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].actors[0].mark = [1, 2];
     const edited = await run(action, { sceneId, ...details });
     expect(edited.scenes[0].actors[0].mark).toEqual("pose" in details ? [1, 2] : undefined);
+    expect(edited.scenes[0].shots[0].unshown).toEqual("pose" in details ? undefined : ["Traveler waves"]);
   }
+  productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].shots[0].unshown = ["Traveler waves"];
+  const reworded = await run("edit-shot", { sceneId, shotId, actionText: "Traveler rests" });
+  expect(reworded.scenes[0].shots[0]).toMatchObject({ action: "Traveler rests" });
+  expect(reworded.scenes[0].shots[0]).not.toHaveProperty("unshown");
 });
 
 it("configures an existing prop as handheld and carries its approved reference across locations", async () => {
