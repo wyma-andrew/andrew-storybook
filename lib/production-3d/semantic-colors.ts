@@ -1,6 +1,7 @@
 import type { Production, Scene, Version } from "./model";
 import { keyObjectParts } from "./prompts.js";
 import { objectDesignGroups } from "./prop-associations";
+import { cameraLabel, visibleObject } from "./visibility.js";
 
 export type SemanticMarker = { id: string; label: string; color: string; colorName: string; shadeElevation?: boolean };
 export type SemanticColors = { actors: SemanticMarker[]; parts: Record<string, SemanticMarker> };
@@ -89,7 +90,7 @@ export function semanticColorLegend(colors: SemanticColors, observation: { actor
   }
   for (const object of observation.objects) {
     const marker = colors.parts[object.id];
-    if (object.pixels >= 3 && marker) visible.set(marker.id, marker);
+    if (visibleObject(object) && marker) visible.set(marker.id, { ...marker, label: cameraLabel(marker.label) });
   }
   if (!visible.size) return "";
   return `Semantic color legend (Image 1):\n${[...visible.values()].map(marker => `- ${marker.colorName} (${marker.color}): ${marker.label}`).join("\n")}\nSemantic colors are identification guides only for characters, objects and architectural categories. Lighter horizontal tops and darker vertical faces on floor and elevation markers help distinguish existing levels. Preserve the visible floor levels, platform heights, stair boundaries and adjacent structures exactly as composed in Image 1. Use approved reference images for actual object designs, materials and colors, replacing marker hues and shading with photorealistic surfaces.`;
