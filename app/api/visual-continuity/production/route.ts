@@ -179,7 +179,7 @@ export async function POST(request: Request) {
       case "scenes": {
         if (production.extractedScript !== production.script) throw Error("Extract assets from the saved narrative first.");
         if (!production.locations.length || production.locations.some((item) => !item.versions.length)) throw Error("Approve each location first.");
-        const output = await job("scenes", "Plan the entire narrative in chronological order, splitting each distinct action or time/location change into a scene. Give every scene one or more cinematic shots. Honor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). Use sit-cross-legged with placement on for folded legs on a floor or a wide level seat, and sit-seat for legs hanging down. When the narrative has an actor holding a prop that has handheld data, set held.propId to its exact ID and hold to carry or offer (extended toward the facing character); otherwise use an empty propId with carry. Keep held on that actor in each scene until the narrative puts down or hands over the prop, with one holder per prop in a scene. For each shot choose type, action, focusId and shoulderId (empty if absent). Include optional dialogue and lighting as empty strings when absent. Characters may be absent in establishing shots. Return all scenes and all shots.\nContext: " + JSON.stringify(planContext(production)) + "\nNarrative: " + production.script);
+        const output = await job("scenes", "Plan the entire narrative in chronological order, splitting each distinct action or time/location change into a scene. Give every scene one or more cinematic shots. Honor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). When the narrative places someone beside or under a named thing, anchor them to that part with a relative placement, not to the broad ground. Set movement to stay when the actor remains where the previous scene in the same location left them, and to move only when the narrative has them arrive, leave or relocate. Use sit-cross-legged with placement on for folded legs on a floor or a wide level seat, and sit-seat for legs hanging down. When the narrative has an actor holding a prop that has handheld data, set held.propId to its exact ID and hold to carry or offer (extended toward the facing character); otherwise use an empty propId with carry. Keep held on that actor in each scene until the narrative puts down or hands over the prop, with one holder per prop in a scene. Set freeHands to the number of empty hands the actor's action needs (none, one or both), even when it conflicts with a held prop; do not drop, duplicate or pass on the prop to resolve it. For each shot choose type, action, focusId and shoulderId (empty if absent). focusId is a character ID, a part ID, or the ID of a prop held in that scene. Write scene actions, shot actions and lighting in English. Every scene needs a lighting description: start from the location's lighting, repeat it while the time and weather stay the same, and set lightingChanges to true only when the narrative changes them. Leave dialogue empty when absent. Characters may be absent in establishing shots. Return all scenes and all shots.\nContext: " + JSON.stringify(planContext(production)) + "\nNarrative: " + production.script);
         production.scenes = mergeScenes(output, production);
         production.workspace = { step: "Storyboard", shotId: production.scenes[0]?.shots[0]?.id, previewTab: "blocking" };
         break;
@@ -187,6 +187,7 @@ export async function POST(request: Request) {
       case "restage":
         if (!scene) throw Error("Scene not found.");
         scene.versionId = production.locations.find((item) => item.id === scene.locationId)?.versions.at(-1)?.id ?? scene.versionId;
+        for (const actor of scene.actors) delete actor.mark;
         break;
       case "edit-shot":
         if (!shot) throw Error("Shot not found.");
@@ -204,6 +205,7 @@ export async function POST(request: Request) {
       case "edit-actor": {
         const actor = scene?.actors.find((item) => item.characterId === body.characterId);
         if (!actor) throw Error("Actor not found.");
+        if (typeof body.partId === "string" || typeof body.placement === "string") delete actor.mark;
         for (const key of ["partId", "pose", "facingId", "placement"] as const) if (typeof body[key] === "string") actor[key] = body[key].slice(0, 100);
         if (body.held === null) delete actor.held;
         else if (body.held !== undefined) {

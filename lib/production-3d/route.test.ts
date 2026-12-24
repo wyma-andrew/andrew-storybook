@@ -94,6 +94,11 @@ it("saves a full generic story with private masters, version pinning and final i
   expect(stale.status).toBe(409);
   const restaged = await run("restage", { sceneId });
   expect(restaged.scenes[0].versionId).toBe(restaged.locations[0].versions[1].id);
+  for (const [action, details] of [["restage", {}], ["edit-actor", { characterId, placement: "on" }], ["edit-actor", { characterId, pose: "kneel" }]] as const) {
+    productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].actors[0].mark = [1, 2];
+    const edited = await run(action, { sceneId, ...details });
+    expect(edited.scenes[0].actors[0].mark).toEqual("pose" in details ? [1, 2] : undefined);
+  }
 });
 
 it("configures an existing prop as handheld and carries its approved reference across locations", async () => {

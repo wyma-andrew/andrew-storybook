@@ -18,6 +18,7 @@ import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/
 import { locationWarnings } from "@/lib/production-3d/space.js";
 import { createZip, type ZipEntry } from "@/lib/zip";
 import { HELD_SHAPES, HOLDS, GRIPS } from "@/lib/production-3d/pose-contacts.js";
+import { planWarnings } from "@/lib/production-3d/continuity.js";
 import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
 
 const panel = "rounded-lg border border-line-2 bg-panel p-4 space-y-3";
@@ -189,7 +190,7 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
   </article>;
 }
 
-function Preview({ version, scene, shot, characters, props, onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
+function Preview({ version, scene, shot, characters, props, review = [], onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; review?: string[]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [previewPng, setPreviewPng] = useState("");
@@ -210,7 +211,7 @@ function Preview({ version, scene, shot, characters, props, onFrame, downloadabl
       setError(error instanceof Error ? error.message : String(error));
     }
   }, [version, scene, shot, characters, props, onFrame, downloadable, semanticProduction]);
-  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} label="Download" /></div>}</div>{error && <p className="text-danger">{error}</p>}{warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
+  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} label="Download" /></div>}</div>{error && <p className="text-danger">{error}</p>}{review.length + warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{[...review, ...warnings].map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
 }
 
 function ShotThumbnail({ version, scene, shot, characters, props }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"] }) {
@@ -646,7 +647,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   <Button size="sm" variant={semanticColor ? "ghost" : "secondary"} aria-pressed={!semanticColor} disabled={busy} onClick={() => setSemanticColor(false)}>Original</Button>
                   <Button size="sm" variant={semanticColor ? "secondary" : "ghost"} aria-pressed={semanticColor} disabled={busy} onClick={() => setSemanticColor(true)}>Semantic Color</Button>
                 </div>
-                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
+                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} review={planWarnings(production, current.scene, current.shot)} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
               </div>
               {previewTab === "final" && (current.shot.result ? <Reference key={current.shot.result.path} image={current.shot.result} project={project} label="Final Flow shot" downloadName={finalNameFor(current.scene, current.shot)} large /> : <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded border border-line text-center text-fg-2"><ImageIcon size={24} /><p className="text-sm">Upload the final image from Flow production.</p></div>)}
               <div className="mt-3 flex items-center justify-between gap-2 text-xs text-fg-2">
