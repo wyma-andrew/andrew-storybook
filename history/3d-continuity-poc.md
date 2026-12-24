@@ -339,3 +339,9 @@ The Environment Material Reference already belongs to the approved location vers
 Use a tapered base, narrow stem and flared dish inside the original cylinder envelope for tall round props with explicit lamp names. Keep the shared planning builder intact because changing its meshes could alter camera composition. The display group retains its ID, transform and material for color and depth passes. Avoid external assets and inferred details. Narrow stems reveal background pixels and may change visibility in other views.
 
 Live revision 126, Scene 2 Shot 1, 1280 × 720 Semantic Color. The left lamp remained fully visible and the right remained cropped. Visible IDs, screen thirds, crop flags, camera, prompt and six ordered references matched. The saved Palace version lacks a material sheet and Shot 1 has Master Location enabled. No project writes or AI requests. Await review before extending the pilot.
+
+## 2026-12-25 — Architectural boundary shading
+
+Keep approved platform boxes intact. In Semantic Color, darken vertical faces and brighten a narrow band inside each level walkable platform's top perimeter. Local dimensions keep the band aligned with rotated slabs. Depth testing hides occluded boundaries. Avoid outlines through objects and invented stair treads because the approved stairs are single slabs.
+
+Scene 2 Shot 2, revision 126, compared with lamp checkpoint 66923bb. The left gallery and step show risers. The dais, front stair slab and upper platform show only top faces. The minister's support boundary is visible. Camera, observation, prompt and seven ordered attachments matched. No project writes or Flow generation.
