@@ -5,7 +5,13 @@ Mandatory working rules are in `AGENTS.md`. Full reasoning, rejected options,
 and earlier experiments are in `history/`, especially
 `history/3d-continuity-poc.md` for Buddha Story Studio.
 
-## Active handoff — Spatial Relationship Prompt PoC (2026-12-24)
+## Active handoff — Render-only lamp pilot (2026-12-25)
+
+- Scene 2 Shot 1 only. Pedestal lamp silhouettes use tapered cylinders in the display path. Camera planning retains the approved primitives. Visible IDs, crops, attachment order and prompt matched the baseline. Await review.
+- Live revision 126 has no saved Palace material sheet. Master Location is enabled for Scene 2 Shots 1 and 3 only among the shots pinned to this version.
+- Exports: `/Users/waiyanminaung/.codex/visualizations/2026/12/23/01a2a44b-955c-7623-b30a-52b5c788f2b5/lamp-pilot/`.
+
+## Spatial Relationship Prompt PoC (2026-12-24)
 
 - Implemented deterministic spatial instructions using existing level surfaces,
   contact and footprint checks, opposing stair edge adjacency and selected-frame
@@ -127,6 +133,8 @@ and earlier experiments are in `history/`, especially
   reset, or regenerate existing project data without user approval.
 
 ## Change log (recent decisions)
+
+- 2026-12-25: Render-only lamp pilot ready for review.
 
 - 2026-12-24: Spatial Relationship Prompt PoC approved for checkpoint with Architectural Semantic Color.
 
