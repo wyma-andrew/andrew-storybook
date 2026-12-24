@@ -6,7 +6,8 @@ import { characterExtractionInstructions, mergeExtractedCharacters } from "@/lib
 import type { BlockingProject } from "@/lib/3d-blocking-project";
 import { productionFrom, mergeScenes, planContext, SHOT_TYPES, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location } from "@/lib/production-3d/model";
 import { compileSpace } from "@/lib/production-3d/space.js";
-import { associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
+import { HOLDS, normalizeHandheld } from "@/lib/production-3d/pose-contacts.js";
+import { approvedLocationReference, associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
 
 export const maxDuration = 300;
 const bucket = "studio-references";
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
         if (new Set(locations.map((item) => item.id)).size !== locations.length || locations.some((item) => !item.name.trim() || !item.description.trim())) throw Error("Invalid or duplicate location.");
         const retained = production.characters.filter((character) => !characters.some((item) => item.id === character.id) && production.scenes.some((scene) => scene.actors.some((actor) => actor.characterId === character.id)));
         production.characters = [...characters, ...retained];
-        production.props = mergePropAssets(production.props, output.props);
+        production.props = mergePropAssets(production.props, output.props, new Set(production.scenes.flatMap(item => item.actors.flatMap(actor => actor.held?.propId ?? []))));
         production.extractedScript = production.script;
         for (const previous of production.locations) {
           if (!locations.some((item) => item.id === previous.id) && production.scenes.some((scene) => scene.locationId === previous.id)) locations.push(previous);
@@ -150,16 +151,28 @@ export async function POST(request: Request) {
       }
       case "upload-key-object":
       case "approve-key-object": {
-        const version = location?.versions.find(item => item.id === body.versionId);
         const prop = production.props.find(item => item.id === body.propId);
-        if (!version || !prop?.id || !version.propAssociations?.[prop.id]?.length) throw Error("No associated prop in this approved location.");
-        version.keyObjects ??= {};
-        if (body.action === "upload-key-object") {
-          version.keyObjects[prop.id] = { image: await upload(), approved: false };
+        const version = location?.versions.find(item => item.id === body.versionId);
+        const standalone = body.locationId === undefined && body.versionId === undefined;
+        if (!prop?.id || (standalone ? !prop.handheld : !version?.propAssociations?.[prop.id]?.length)) throw Error("No associated prop in this approved location.");
+        const previous = standalone ? prop.reference : version!.keyObjects?.[prop.id];
+        if (body.action === "approve-key-object" && (!previous?.image.path || typeof body.approved !== "boolean")) throw Error("Upload a key object reference first.");
+        const asset = body.action === "upload-key-object" ? { image: await upload(), approved: false } : { ...previous!, approved: body.approved as boolean };
+        if (standalone) prop.reference = asset;
+        else version!.keyObjects = { ...version!.keyObjects, [prop.id]: asset };
+        break;
+      }
+      case "edit-prop": {
+        const prop = production.props.find(item => item.id === body.propId);
+        if (!prop?.id || prop.source === "location") throw Error("Prop not found.");
+        const handheld = normalizeHandheld(body.handheld);
+        if (!handheld && body.handheld !== null) throw Error("Invalid handheld settings.");
+        if (handheld) {
+          prop.handheld = handheld;
+          prop.reference ??= approvedLocationReference(production, prop.id);
         } else {
-          const asset = version.keyObjects[prop.id];
-          if (!asset?.image.path || typeof body.approved !== "boolean") throw Error("Upload a key object reference first.");
-          asset.approved = body.approved;
+          if (production.scenes.some(item => item.actors.some(actor => actor.held?.propId === prop.id))) throw Error("Remove this prop from the actors holding it first.");
+          delete prop.handheld;
         }
         break;
       }
@@ -192,6 +205,13 @@ export async function POST(request: Request) {
         const actor = scene?.actors.find((item) => item.characterId === body.characterId);
         if (!actor) throw Error("Actor not found.");
         for (const key of ["partId", "pose", "facingId", "placement"] as const) if (typeof body[key] === "string") actor[key] = body[key].slice(0, 100);
+        if (body.held === null) delete actor.held;
+        else if (body.held !== undefined) {
+          const propId = body.held.propId;
+          if (!HOLDS.includes(body.held.hold) || !production.props.some(prop => prop.id === propId && prop.handheld)) throw Error("Invalid handheld prop.");
+          if (scene!.actors.some(other => other !== actor && other.held?.propId === propId)) throw Error("Another actor already holds this prop.");
+          actor.held = { propId, hold: body.held.hold };
+        }
         break;
       }
       case "upload-result":

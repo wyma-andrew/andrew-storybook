@@ -7,7 +7,7 @@ import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
 export type Space = ReturnType<typeof compileSpace>;
 export type ImageRef = { path: string; direction: string };
 export type KeyObjectReference = { image: ImageRef; approved: boolean };
-export type PropAsset = { id?: string; name: string; description: string; source?: "location"; associationWarning?: string; handheld?: Handheld };
+export type PropAsset = { id?: string; name: string; description: string; source?: "location"; associationWarning?: string; handheld?: Handheld; reference?: KeyObjectReference };
 export type DesignGroup = { name: string; description: string; rootIds: string[]; aliases?: string[] };
 export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef; keyObjects?: Record<string, KeyObjectReference>; designGroups?: DesignGroup[]; propAssociations?: Record<string, string[]>; associationWarnings?: string[] };
 export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; candidate?: Version };

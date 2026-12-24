@@ -17,6 +17,7 @@ import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
 import { createZip, type ZipEntry } from "@/lib/zip";
+import { HELD_SHAPES, HOLDS, GRIPS } from "@/lib/production-3d/pose-contacts.js";
 import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
 
 const panel = "rounded-lg border border-line-2 bg-panel p-4 space-y-3";
@@ -129,6 +130,34 @@ function Reference({ image, project, label, description, large = false, download
 
 type FrameObservation = ReturnType<typeof renderShot>["observation"];
 
+function HandheldReference({ prop, project, busy, run }: { prop: PropAsset; project: BlockingProject; busy: boolean; run: Run }) {
+  const { handheld, reference: asset } = prop;
+  const save = (change: Record<string, unknown> | null) => void run("edit-prop", { propId: prop.id, handheld: change && { ...handheld, ...change } });
+  return <div className="space-y-3 border-t border-line pt-3">
+    <label className="block text-xs text-fg-2">Handheld form
+      <Select value={handheld?.shape ?? "none"} disabled={busy} onChange={(shape) => { if (shape !== (handheld?.shape ?? "none")) save(shape === "none" ? null : { shape, size: 0 }); }}>
+        <SelectOption value="none" label="Not handheld" />
+        {Object.entries(HELD_SHAPES).map(([shape, { label }]) => <SelectOption key={shape} value={shape} label={label} />)}
+      </Select>
+    </label>
+    {handheld && <>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="min-w-0 text-xs text-fg-2">Grip<Select value={handheld.grip} disabled={busy} onChange={(grip) => save({ grip })}>{GRIPS.map((grip) => <SelectOption key={grip} value={grip} label={grip} />)}</Select></label>
+        <label className="min-w-0 text-xs text-fg-2">Longest side (m)<Input type="number" step={0.01} defaultValue={handheld.size} disabled={busy} onBlur={(event) => { const size = Number(event.target.value); if (size > 0 && size !== handheld.size) save({ size }); }} /></label>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-fg-2">Handheld reference · all locations</p>
+        <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "Approved" : asset ? "Pending approval" : "Reference needed"}</span>
+      </div>
+      {asset && <Reference image={asset.image} project={project} label={prop.name} description="Object reference" />}
+      <div className="flex flex-wrap items-center gap-2">
+        {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { propId: prop.id, approved: !asset.approved })}>{asset.approved ? "Revoke approval" : "Approve"}</Button>}
+        <Upload disabled={busy} label={asset ? "Replace image" : "Upload image"} onUpload={image => run("upload-key-object", { propId: prop.id, image })} />
+      </div>
+    </>}
+  </div>;
+}
+
 function PropReferenceCard({ prop, production, project, busy, run }: { prop: PropAsset; production: Production; project: BlockingProject; busy: boolean; run: Run }) {
   const bindings = production.locations.flatMap(location => location.versions.flatMap((version, index) => {
     const rootIds = prop.id ? version.propAssociations?.[prop.id] : undefined;
@@ -137,8 +166,9 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
   return <article className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
     <h3 className="font-semibold">{prop.name}</h3>
     <p className="text-sm text-fg-2">{prop.description}</p>
-    {!bindings.length && <p className="text-xs text-warn">{prop.associationWarning ?? "Approve the associated 3D location first."}</p>}
+    {!bindings.length && !prop.handheld && <p className="text-xs text-warn">{prop.associationWarning ?? "Approve the associated 3D location first."}</p>}
     {!bindings.length && <Copy value={`Photorealistic isolated reference of ${prop.name}: ${prop.description}. Plain neutral background.`} />}
+    {prop.id && prop.source !== "location" && <HandheldReference key={JSON.stringify(prop.handheld)} prop={prop} project={project} busy={busy} run={run} />}
     {bindings.map(({ location, version, index, rootIds }) => {
       const asset = prop.id ? version.keyObjects?.[prop.id] : undefined;
       const details = { locationId: location.id, versionId: version.id, propId: prop.id };
@@ -649,6 +679,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <div className="grid grid-cols-2 gap-2">
                   <label className="min-w-0 text-xs text-fg-2">Placement<Select value={actor.placement} onChange={(placement) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, placement })} disabled={busy}>{["on", "in-front", "left", "right", "behind"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select></label>
                   <label className="min-w-0 text-xs text-fg-2">Pose<Select value={actor.pose} onChange={(pose) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, pose })} disabled={busy}>{POSES.map((pose) => <SelectOption key={pose} value={pose} label={pose} />)}</Select></label>
+                  {production.props.some((prop) => prop.handheld) && <label className="min-w-0 text-xs text-fg-2">Holding<Select value={actor.held?.propId ?? "none"} onChange={(propId) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, held: propId === "none" ? null : { propId, hold: actor.held?.hold ?? HOLDS[0] } })} disabled={busy}><SelectOption value="none" label="Nothing" />{production.props.flatMap((prop) => prop.id && prop.handheld ? <SelectOption key={prop.id} value={prop.id} label={prop.name} /> : [])}</Select></label>}
+                  {actor.held && <label className="min-w-0 text-xs text-fg-2">Hold<Select value={actor.held.hold} onChange={(hold) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, held: { propId: actor.held?.propId, hold } })} disabled={busy}>{HOLDS.map((hold) => <SelectOption key={hold} value={hold} label={hold} />)}</Select></label>}
                 </div>
               </div>)}
               {location.versions.at(-1)?.id !== version.id && <Button variant="secondary" disabled={busy} onClick={() => void run("restage", { sceneId: current.scene.id })}>Restage using latest location</Button>}

@@ -30,7 +30,11 @@ vi.mock("@/lib/supabase/route", () => ({ supabaseRoute: async () => ({
 
 import { POST } from "@/app/api/visual-continuity/production/route";
 import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
-import { productionFrom } from "./model";
+import { productionFrom, type Production } from "./model";
+import { mergePropAssets } from "./prop-associations";
+import { shotAttachments, shotPrompt } from "./prompts.js";
+import { resolveShot } from "./shot.js";
+import { compileSpace } from "./space.js";
 
 it("saves a full generic story with private masters, version pinning and final image", async () => {
   mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: structuredClone(EMPTY_BLOCKING_STATE) };
@@ -90,4 +94,101 @@ it("saves a full generic story with private masters, version pinning and final i
   expect(stale.status).toBe(409);
   const restaged = await run("restage", { sceneId });
   expect(restaged.scenes[0].versionId).toBe(restaged.locations[0].versions[1].id);
+});
+
+it("configures an existing prop as handheld and carries its approved reference across locations", async () => {
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+  const place = (id: string) => ({ id, name: id, description: "", references: [], versions: [{ id: `${id}-v1`, references: [],
+    space: compileSpace({ setting: "exterior", bounds: [12, 5, 12], parts: [{ id: "crate", name: "Crate", kind: "prop", shape: "box", position: [3, 0.5, 0], dimensions: [1, 1, 1], yawDeg: 0 }] }, id, id),
+    keyObjects: { crate: { approved: true, image: { path: "crate.jpg", direction: "" } } } }] });
+  const actor = (characterId: string) => ({ characterId, partId: "ground", pose: "stand", placement: "on", facingId: "" });
+  const scene = (id: string) => ({ id, locationId: id, versionId: `${id}-v1`, action: "", dialogue: "", lighting: "", actors: [actor("a"), actor("b")],
+    shots: [{ id: `${id}-shot`, action: "Waits", type: "medium", focusId: "a", shoulderId: "", yaw: 0, height: 0, distance: 1, fov: 0, master: false }] });
+  const saved = { version: 2, script: "Story", extractedScript: "Story", characterImages: {}, characters: [{ id: "a", name: "Merchant" }, { id: "b", name: "Guard" }],
+    props: [{ id: "prop-scroll", name: "Scroll", description: "Rolled palm leaf" }, { id: "prop-cart", name: "Cart", description: "Ox cart" }],
+    locations: [place("market"), place("gate")], scenes: [scene("market"), scene("gate")] } as unknown as Production;
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production: saved } };
+  mock.files.clear();
+  mock.job.mockClear();
+  const post = async (action: string, details: Record<string, unknown> = {}) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, ...details }) }));
+    return { status: response.status, payload: await response.json() };
+  };
+  const reload = () => productionFrom((JSON.parse(JSON.stringify(mock.row)) as BlockingProject).state);
+  const run = async (action: string, details: Record<string, unknown> = {}) => {
+    const { status, payload } = await post(action, details);
+    expect(status, JSON.stringify(payload)).toBe(200);
+    return reload();
+  };
+  const scroll = (production: Production) => production.props.find(prop => prop.id === "prop-scroll")!;
+  const flow = (production: Production, index: number, pixels = 120) => {
+    const current = production.scenes[index];
+    const shot = current.shots[0];
+    const version = production.locations.find(item => item.id === current.locationId)!.versions[0];
+    const { actors } = resolveShot(version.space, current, shot, production.characters, production.props);
+    const visible = { screen: "centre", region: "centre", edges: [], cropped: false, pixels };
+    const observation = { objects: [{ id: "crate", ...visible, pixels: 200, partial: false }], keyLight: "", spatialRelationships: [],
+      actors: actors.map((item: { name: string; pose: string; held?: object }) => ({ name: item.name, pose: item.pose, view: "in profile", inFrame: true, bodyParts: [], ...visible, ...(item.held ? { held: { ...item.held, ...visible } } : {}) })) } as unknown as Parameters<typeof shotAttachments>[0]["observation"];
+    const attachments = shotAttachments({ version, scene: current, shot, characters: production.characters, characterImages: {}, props: production.props, observation, blockingFilename: "frame.png" });
+    return { attachments, files: attachments.map(item => item.filename), prompt: shotPrompt({ shot, space: version.space, observation, attachments, props: production.props }) };
+  };
+
+  expect((await post("upload-key-object", { propId: "prop-scroll", image })).status).toBe(400);
+  expect((await post("edit-prop", { propId: "prop-scroll", handheld: { shape: "cloud" } })).status).toBe(400);
+  expect(mock.files.size).toBe(0);
+  const scenes = JSON.stringify(reload().scenes);
+  let production = await run("edit-prop", { propId: "prop-scroll", handheld: { shape: "rod", size: 0.4, grip: "one-hand" } });
+  expect(scroll(production)).toMatchObject({ id: "prop-scroll", handheld: { shape: "rod", size: 0.4, grip: "one-hand" } });
+  expect(JSON.stringify(production.scenes)).toBe(scenes);
+  expect((await post("approve-key-object", { propId: "prop-scroll", approved: true })).status).toBe(400);
+
+  for (const sceneId of ["market", "gate"]) production = await run("edit-actor", { sceneId, characterId: "a", held: { propId: "prop-scroll", hold: "carry" } });
+  expect((await post("edit-actor", { sceneId: "gate", characterId: "b", held: { propId: "prop-scroll", hold: "offer" } })).payload.error).toContain("already holds");
+  expect((await post("edit-actor", { sceneId: "gate", characterId: "b", held: { propId: "prop-cart", hold: "carry" } })).status).toBe(400);
+  expect((await post("edit-prop", { propId: "prop-scroll", handheld: null })).payload.error).toContain("actors holding it");
+
+  production = await run("upload-key-object", { propId: "prop-scroll", image });
+  expect(scroll(production).reference).toMatchObject({ approved: false });
+  expect(flow(production, 0).files).toEqual(["frame.png", "2-Crate.jpg"]);
+  expect(flow(production, 0).prompt).toContain("carrying the Scroll in the right hand");
+  production = await run("approve-key-object", { propId: "prop-scroll", approved: true });
+  const path = scroll(production).reference!.image.path;
+  expect(Buffer.from(mock.files.get(path)!).toString("base64")).toBe(image);
+  expect((await (await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: 0, action: "image-data", path }) }))).json()).imageBase64).toBe(image);
+
+  for (const index of [0, 1]) {
+    const { attachments, files, prompt } = flow(production, index);
+    expect(files).toEqual(["frame.png", "2-Crate.jpg", "3-Scroll.jpg"]);
+    expect(attachments[2].image?.path).toBe(path);
+    expect(prompt.match(/^Image \d+: .+? —/gm)).toEqual(attachments.map(item => `Image ${item.number}: ${item.filename} —`));
+    const hidden = flow(production, index, 4);
+    expect(hidden.files).toEqual(["frame.png", "2-Crate.jpg"]);
+    expect(hidden.prompt).not.toContain("Scroll");
+  }
+  expect(production.locations.every(location => !location.versions[0].keyObjects?.["prop-scroll"])).toBe(true);
+
+  const extracted = mergePropAssets(production.props, [{ existingId: "prop-scroll", name: "Palm-leaf scroll", description: "New text", handheld: { shape: "flat", size: 0.2, grip: "two-hands", color: "" } }]);
+  expect(extracted[0]).toMatchObject({ id: "prop-scroll", handheld: scroll(production).handheld, reference: scroll(production).reference });
+  expect(mergePropAssets(production.props, []).map(prop => prop.id)).toEqual(["prop-scroll"]);
+  expect(mergePropAssets(production.props, [], new Set(["prop-cart"])).map(prop => prop.id)).toEqual(["prop-scroll", "prop-cart"]);
+
+  production = await run("upload-key-object", { propId: "prop-scroll", image });
+  expect(scroll(production).reference).toMatchObject({ approved: false });
+  expect(flow(production, 1).files).toEqual(["frame.png", "2-Crate.jpg"]);
+  production = await run("edit-actor", { sceneId: "market", characterId: "a", held: null });
+  expect(production.scenes[0].actors[0]).toEqual(actor("a"));
+  expect(mock.job).not.toHaveBeenCalled();
+});
+
+it("reuses an approved location image when a matched prop becomes handheld", async () => {
+  const reference = { approved: true, image: { path: "owner/project/jar.jpg", direction: "" } };
+  const space = compileSpace({ setting: "exterior", bounds: [12, 5, 12], parts: [{ id: "jar", name: "Clay jar", kind: "prop", shape: "cylinder", position: [2, 0.2, 0], dimensions: [0.3, 0.4, 0.3], yawDeg: 0 }] }, "yard", "Yard");
+  const production = { version: 2, script: "", extractedScript: "", characterImages: {}, characters: [], scenes: [], props: [{ id: "prop-jar", name: "Clay jar", description: "" }],
+    locations: [{ id: "yard", name: "Yard", description: "", references: [], versions: [{ id: "v1", space, references: [], keyObjects: { "prop-jar": reference } }] }] };
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: 0, action: "edit-prop", propId: "prop-jar", handheld: { shape: "vessel", size: 0, grip: "two-hands" } }) }));
+  expect(response.status).toBe(200);
+  const saved = productionFrom((mock.row as unknown as BlockingProject).state);
+  expect(saved.props[0]).toMatchObject({ reference, handheld: { shape: "vessel", size: 0.28 } });
+  expect(saved.locations[0].versions[0].keyObjects?.["prop-jar"]).toEqual(reference);
 });
