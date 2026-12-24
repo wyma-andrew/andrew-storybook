@@ -6,6 +6,7 @@ import { characterExtractionInstructions, mergeExtractedCharacters } from "@/lib
 import type { BlockingProject } from "@/lib/3d-blocking-project";
 import { productionFrom, mergeScenes, planContext, SHOT_TYPES, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location } from "@/lib/production-3d/model";
 import { compileSpace } from "@/lib/production-3d/space.js";
+import { associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
 
 export const maxDuration = 300;
 const bucket = "studio-references";
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
         break;
       case "assets": {
         if (!production.script.trim()) throw Error("Save a narrative first.");
-        const output = await job("assets", characterExtractionInstructions(production.script, production.characters) + "\nExtract every distinct physical location (architecture and environment only), and significant props. Use prior location IDs where they match. Prior locations: " + JSON.stringify(production.locations.map(({ id, name, description }) => ({ id, name, description }))));
+        const output = await job("assets", characterExtractionInstructions(production.script, production.characters) + "\nExtract every distinct physical location (architecture and environment only), and significant props. Use prior location IDs where they match. Use prior prop IDs where the same design recurs, or an empty existingId for new props. Prior locations: " + JSON.stringify(production.locations.map(({ id, name, description }) => ({ id, name, description }))) + "\nPrior props: " + JSON.stringify(production.props.filter(prop => prop.source !== "location").map(({ id, name, description }) => ({ id, name, description }))));
         const characters = mergeExtractedCharacters(output, production.characters);
         if (!Array.isArray(output.locations) || !output.locations.length || !Array.isArray(output.props)) throw Error("Invalid assets.");
         const locations: Location[] = output.locations.map((item: { existingId: string; name: string; description: string }) => {
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
         if (new Set(locations.map((item) => item.id)).size !== locations.length || locations.some((item) => !item.name.trim() || !item.description.trim())) throw Error("Invalid or duplicate location.");
         const retained = production.characters.filter((character) => !characters.some((item) => item.id === character.id) && production.scenes.some((scene) => scene.actors.some((actor) => actor.characterId === character.id)));
         production.characters = [...characters, ...retained];
-        production.props = output.props;
+        production.props = mergePropAssets(production.props, output.props);
         production.extractedScript = production.script;
         for (const previous of production.locations) {
           if (!locations.some((item) => item.id === previous.id) && production.scenes.some((scene) => scene.locationId === previous.id)) locations.push(previous);
@@ -112,7 +113,9 @@ export async function POST(request: Request) {
           return Buffer.from(await data.arrayBuffer()).toString("base64");
         }));
         const raw = await job("location", "Reference view directions: " + JSON.stringify(location.references.map((ref) => ref.direction)), images);
-        location.candidate = { id: crypto.randomUUID(), space: compileSpace(raw, location.id, location.name), references: [...location.references] };
+        const space = compileSpace(raw, location.id, location.name);
+        const { groups, warnings } = validatedDesignGroups(space, raw.designGroups);
+        location.candidate = { id: crypto.randomUUID(), space, references: [...location.references], designGroups: groups, associationWarnings: warnings };
         break;
       }
       case "edit-location-part": {
@@ -120,7 +123,7 @@ export async function POST(request: Request) {
         const base = location.candidate ?? location.versions.at(-1);
         if (!base) throw Error("Analyze the location first.");
         const candidate = structuredClone(base);
-        if (!location.candidate) { candidate.id = crypto.randomUUID(); delete candidate.material; }
+        if (!location.candidate) { candidate.id = crypto.randomUUID(); delete candidate.material; delete candidate.keyObjects; delete candidate.propAssociations; }
         const part = candidate.space.parts.find((item: { id: string }) => item.id === body.partId);
         if (!part) throw Error("Part not found.");
         if (body.remove === true) candidate.space.parts = candidate.space.parts.filter((item: { id: string }) => item.id !== body.partId);
@@ -143,6 +146,21 @@ export async function POST(request: Request) {
         const version = location?.versions.find((item) => item.id === body.versionId);
         if (!version) throw Error("Approve a location first.");
         version.material = await upload();
+        break;
+      }
+      case "upload-key-object":
+      case "approve-key-object": {
+        const version = location?.versions.find(item => item.id === body.versionId);
+        const prop = production.props.find(item => item.id === body.propId);
+        if (!version || !prop?.id || !version.propAssociations?.[prop.id]?.length) throw Error("No associated prop in this approved location.");
+        version.keyObjects ??= {};
+        if (body.action === "upload-key-object") {
+          version.keyObjects[prop.id] = { image: await upload(), approved: false };
+        } else {
+          const asset = version.keyObjects[prop.id];
+          if (!asset?.image.path || typeof body.approved !== "boolean") throw Error("Upload a key object reference first.");
+          asset.approved = body.approved;
+        }
         break;
       }
       case "scenes": {
@@ -200,7 +218,7 @@ export async function POST(request: Request) {
       }
       default: throw Error("Unknown production action.");
     }
-    const state = { ...project.state, production };
+    const state = { ...project.state, production: associateProps(production) };
     const { data: saved, error: updateError } = await db.from("visual_continuity_projects").update({ state, revision: project.revision + 1, updated_at: new Date().toISOString() })
       .eq("id", project.id).eq("revision", project.revision).select(columns).maybeSingle();
     if (updateError || !saved) throw Error(updateError?.message ?? "Project changed during the operation.");

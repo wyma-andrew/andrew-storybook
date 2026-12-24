@@ -1,10 +1,14 @@
 import type { BlockingProjectState } from "../3d-blocking-project.ts";
 import type { CharacterAsset } from "../3d-blocking-planner.ts";
 import { compileSpace } from "./space.js";
+import { associateProps } from "./prop-associations.ts";
 
 export type Space = ReturnType<typeof compileSpace>;
 export type ImageRef = { path: string; direction: string };
-export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef };
+export type KeyObjectReference = { image: ImageRef; approved: boolean };
+export type PropAsset = { id?: string; name: string; description: string; source?: "location"; associationWarning?: string };
+export type DesignGroup = { name: string; description: string; rootIds: string[]; aliases?: string[] };
+export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef; keyObjects?: Record<string, KeyObjectReference>; designGroups?: DesignGroup[]; propAssociations?: Record<string, string[]>; associationWarnings?: string[] };
 export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; candidate?: Version };
 export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string };
 export type Shot = { id: string; action: string; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
@@ -12,15 +16,15 @@ export type Scene = { id: string; locationId: string; versionId: string; action:
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
 export type ProductionStep = typeof PRODUCTION_STEPS[number];
 export type ProductionWorkspace = { step: ProductionStep; shotId?: string; previewTab?: "blocking" | "final" };
-export type Production = { version: 2; workspace?: ProductionWorkspace; script: string; characters: CharacterAsset[]; characterImages: Record<string, ImageRef>; locations: Location[]; props: { name: string; description: string }[]; scenes: Scene[]; extractedScript: string };
+export type Production = { version: 2; workspace?: ProductionWorkspace; script: string; characters: CharacterAsset[]; characterImages: Record<string, ImageRef>; locations: Location[]; props: PropAsset[]; scenes: Scene[]; extractedScript: string };
 
 export function productionFrom(state: BlockingProjectState): Production {
-  return state.production ?? {
+  return associateProps(state.production ?? {
     version: 2, script: state.script, characters: state.characters, characterImages: {},
     locations: (state.studio?.locations ?? []).map(({ id, name, description }) => ({ id, name, description, references: [], versions: [] })),
-    props: (state.studio?.keyObjects ?? []).map(({ name, description }) => ({ name, description })),
+    props: (state.studio?.keyObjects ?? []).map(({ id, name, description }) => ({ id, name, description })),
     scenes: [], extractedScript: "",
-  };
+  });
 }
 
 export function workspaceFrom(production: Production): ProductionWorkspace {
@@ -34,7 +38,7 @@ const object = (properties: Record<string, object>) => ({ type: "object", additi
 const array = (items: object) => ({ type: "array", items });
 
 export function assetSchema(characters: object) {
-  return object({ characters, locations: array(object({ existingId: textSchema, name: textSchema, description: textSchema })), props: array(object({ name: textSchema, description: textSchema })) });
+  return object({ characters, locations: array(object({ existingId: textSchema, name: textSchema, description: textSchema })), props: array(object({ existingId: textSchema, name: textSchema, description: textSchema })) });
 }
 
 export const sceneSchema = object({ scenes: array(object({
@@ -48,7 +52,7 @@ export function planContext(production: Production) {
     characters: production.characters.map(({ id, name }) => ({ id, name })),
     locations: production.locations.map((location) => ({ id: location.id, name: location.name, description: location.description,
       parts: location.versions.at(-1)?.space.parts.map(({ id, name, kind, usable }) => ({ id, name, kind, usable })) ?? [] })),
-    props: production.props,
+    props: production.props.map(({ name, description }) => ({ name, description })),
   };
 }
 
@@ -65,3 +69,13 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
       shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false })) };
   });
 }
+
+export type FlowAttachment = {
+  number: number;
+  role: "blocking" | "character" | "material" | "key-object" | "master";
+  label: string;
+  filename: string;
+  description: string;
+  instruction: string;
+  image?: ImageRef;
+};

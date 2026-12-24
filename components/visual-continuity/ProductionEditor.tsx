@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, RefreshCw, Sparkles, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
 import { ConfirmDialog, Input, Textarea, Select, SelectOption, useFilePicker, toast } from "@geckoui/geckoui";
@@ -10,10 +10,11 @@ import { Toolbar, ToolbarButton } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
-import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version } from "@/lib/production-3d/model";
+import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { materialSheetPrompt, shotPrompt, characterPrompt } from "@/lib/production-3d/prompts.js";
+import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, referenceFileName } from "@/lib/production-3d/prompts.js";
 import { renderShot } from "@/lib/production-3d/render.js";
+import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
 import { createZip, type ZipEntry } from "@/lib/zip";
 import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
@@ -27,7 +28,7 @@ function base64Bytes(value: string) {
   return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
 }
 function fileName(value: string) {
-  return value.replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") || "reference";
+  return referenceFileName(value);
 }
 function startDownload(url: string, name: string) {
   const link = document.createElement("a");
@@ -56,19 +57,36 @@ async function jpeg(file: File) {
 
 function Upload({ label, disabled, onUpload, primary = false }: { label: string; disabled: boolean; onUpload: (image: string) => Promise<unknown>; primary?: boolean }) {
   const [error, setError] = useState("");
-  const { openFilePicker } = useFilePicker<HTMLDivElement>({
+  const uploading = useRef(false);
+  const { dropzoneRef, dragging, loading, openFilePicker } = useFilePicker<HTMLDivElement>({
     accept: "image/*",
+    onError: error => setError(error.message),
     onChange: async (_files, files) => {
       files.forEach(({ preview }) => URL.revokeObjectURL(preview));
-      if (!files[0]) return;
-      try { await onUpload(await jpeg(files[0])); setError(""); }
-      catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+      if (disabled || uploading.current || !files.length) return;
+      if (files.length > 1) { setError("Drop one image at a time."); return; }
+      uploading.current = true;
+      setError("");
+      try {
+        const result = await onUpload(await jpeg(files[0]));
+        if (result === false) setError("Upload did not complete. Try again.");
+      } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+      finally { uploading.current = false; }
     },
   });
-  return <><Button size="sm" variant={primary ? "primary" : "secondary"} disabled={disabled} onClick={() => void openFilePicker({ multiple: false })}><UploadIcon size={13} /> {label}</Button>{error && <p className="text-danger text-sm">{error}</p>}</>;
+  const active = dragging && !disabled && !loading;
+  return <div ref={dropzoneRef} className="w-full min-w-0 basis-full">
+    <Button type="button" size="sm" variant={primary ? "primary" : "secondary"} disabled={disabled || loading}
+      onClick={() => void openFilePicker({ multiple: false })}
+      className={`w-full !h-auto !justify-between !gap-2 !border !border-dashed !px-3 !py-2 ${active ? "!border-accent !bg-accent-dim !text-fg" : primary ? "!border-accent" : "!border-line-2"}`}>
+      <span className="flex items-center justify-center gap-1.5">{loading ? <Loader2 size={14} className="animate-spin" /> : <UploadIcon size={14} />} {label}</span>
+      <span className="shrink-0 text-[10px] font-normal opacity-75">{loading ? "Uploading…" : active ? "Drop image here" : "or drag and drop"}</span>
+    </Button>
+    {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+  </div>;
 }
 
-function Reference({ image, project, label, description, large = false, downloadName }: { image: ImageRef; project: BlockingProject; label: string; description?: string; large?: boolean; downloadName?: string }) {
+function Reference({ image, project, label, description, large = false, downloadName, copyName = label }: { image: ImageRef; project: BlockingProject; label: string; description?: string; large?: boolean; downloadName?: string; copyName?: string }) {
   const { trigger } = useWrite((api) => api("visual-continuity/production").POST());
   const { trigger: signDownload, loading: downloading } = useWrite((api) => api("visual-continuity/production").POST());
   const [url, setUrl] = useState("");
@@ -91,10 +109,16 @@ function Reference({ image, project, label, description, large = false, download
     <div className="absolute right-2 top-2 rounded-md border border-line bg-panel">{downloadButton}</div>
   </div>;
   if (description) return <div className="flex min-w-0 items-center gap-2">
-    <a href={url || undefined} target={url ? "_blank" : undefined} rel="noreferrer" className="flex min-w-0 flex-1 items-center gap-2">
+    <a href={url || undefined} target={url ? "_blank" : undefined} rel="noreferrer" className="shrink-0">
       {url ? <Image unoptimized src={url} alt={label} width={160} height={96} className="aspect-video w-18 shrink-0 rounded border border-line object-contain bg-sunken" /> : <span className="grid aspect-video w-18 shrink-0 place-items-center rounded bg-sunken"><ImageIcon size={16} className="text-fg-3" /></span>}
-      <div className="min-w-0"><p className="break-words text-xs font-medium text-fg">{label}</p><p className="mt-1 text-xs text-fg-2">{description}</p></div>
     </a>
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-1">
+        <p className="min-w-0 break-words text-xs font-medium text-fg">{label}</p>
+        <MiniButton ghost className="shrink-0 !h-auto !p-1" aria-label={`Copy ${copyName}`} title="Copy name" onClick={() => void navigator.clipboard.writeText(copyName).then(() => toast.success("Name copied"), () => toast.error("Could not copy name"))}><CopyIcon size={13} /></MiniButton>
+      </div>
+      <p className="mt-1 text-xs text-fg-2">{description}</p>
+    </div>
     {downloadButton}
   </div>;
   return <div className="relative max-w-fit">
@@ -103,7 +127,39 @@ function Reference({ image, project, label, description, large = false, download
   </div>;
 }
 
-function Preview({ version, scene, shot, characters, onFrame, downloadable = false }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; downloadable?: boolean; onFrame?: (png: string, prompt: string, visible: string[], shotId: string) => void }) {
+type FrameObservation = ReturnType<typeof renderShot>["observation"];
+
+function PropReferenceCard({ prop, production, project, busy, run }: { prop: PropAsset; production: Production; project: BlockingProject; busy: boolean; run: Run }) {
+  const bindings = production.locations.flatMap(location => location.versions.flatMap((version, index) => {
+    const rootIds = prop.id ? version.propAssociations?.[prop.id] : undefined;
+    return rootIds?.length ? [{ location, version, index, rootIds }] : [];
+  }));
+  return <article className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
+    <h3 className="font-semibold">{prop.name}</h3>
+    <p className="text-sm text-fg-2">{prop.description}</p>
+    {!bindings.length && <p className="text-xs text-warn">{prop.associationWarning ?? "Approve the associated 3D location first."}</p>}
+    {!bindings.length && <Copy value={`Photorealistic isolated reference of ${prop.name}: ${prop.description}. Plain neutral background.`} />}
+    {bindings.map(({ location, version, index, rootIds }) => {
+      const asset = prop.id ? version.keyObjects?.[prop.id] : undefined;
+      const details = { locationId: location.id, versionId: version.id, propId: prop.id };
+      return <div key={version.id} className="space-y-3 border-t border-line pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-fg-2">{location.name} · v{index + 1} · {rootIds.length} {rootIds.length === 1 ? "object" : "shared instances"}</p>
+          <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "Approved" : asset ? "Pending approval" : "Reference needed"}</span>
+        </div>
+        {version.references[0] && <Reference image={version.references[0]} project={project} label="Master Location" description="Object design source" downloadName={`${location.name}-${version.references[0].direction}`} />}
+        {asset && <Reference image={asset.image} project={project} label={prop.name} description="Object reference" />}
+        <div className="flex flex-wrap items-center gap-2">
+          <Copy value={keyObjectPrompt(version, rootIds, prop)} label="Copy object prompt" />
+          {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { ...details, approved: !asset.approved })}>{asset.approved ? "Revoke approval" : "Approve"}</Button>}
+          <Upload disabled={busy} label={asset ? "Replace image" : "Upload image"} onUpload={image => run("upload-key-object", { ...details, image })} />
+        </div>
+      </div>;
+    })}
+  </article>;
+}
+
+function Preview({ version, scene, shot, characters, onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [previewPng, setPreviewPng] = useState("");
@@ -112,17 +168,18 @@ function Preview({ version, scene, shot, characters, onFrame, downloadable = fal
     if (!container.current) return;
     try {
       const resolved = scene && shot ? resolveShot(version.space, scene, shot, characters) : { actors: [], camera: version.space.analysisCamera, warnings: [] };
-      const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null);
+      const semanticColors = semanticProduction && scene ? semanticColorsForShot(semanticProduction, version, scene) : undefined;
+      const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null, 1280, Boolean(scene && shot), semanticColors);
       if (downloadable) setPreviewPng(result.png);
       setWarnings([...locationWarnings(version.space), ...resolved.warnings, ...result.observation.actors.filter((actor: { inFrame: boolean }) => !actor.inFrame).map((actor: { name: string }) => actor.name + " is outside the frame.")]);
-      if (scene && shot) onFrame?.(result.png, shotPrompt({ shot: { ...shot, action: shot.action }, space: { ...version.space, lightingNote: scene.lighting }, observation: result.observation, includeMaster: shot.master }), result.observation.actors.filter((actor: { inFrame: boolean }) => actor.inFrame).map((actor: { name: string }) => actor.name), shot.id);
+      if (scene && shot) onFrame?.(result.png, result.observation, shot.id, Boolean(semanticColors), semanticColors ? semanticColorLegend(semanticColors, result.observation) : "");
       setError("");
     } catch (error) {
       setPreviewPng("");
-      if (shot) onFrame?.("", "", [], shot.id);
+      if (shot) onFrame?.("", null, shot.id, Boolean(semanticProduction), "");
       setError(error instanceof Error ? error.message : String(error));
     }
-  }, [version, scene, shot, characters, onFrame, downloadable]);
+  }, [version, scene, shot, characters, onFrame, downloadable, semanticProduction]);
   return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} label="Download" /></div>}</div>{error && <p className="text-danger">{error}</p>}{warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
 }
 
@@ -139,7 +196,7 @@ function ShotThumbnail({ version, scene, shot, characters }: { version?: Version
       observer.disconnect();
       try {
         const { actors, camera } = resolveShot(version.space, scene, shot, characters);
-        renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224);
+        renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224, false);
         renderedKey.current = key;
       } catch {
         element.replaceChildren();
@@ -195,13 +252,14 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const projectRef = useRef(initial);
   const busyRef = useRef(false);
   const [script, setScript] = useState(productionFrom(initial.state).script);
-  const production = project.state.production ?? productionFrom(project.state);
+  const production = useMemo(() => productionFrom(project.state), [project.state]);
   const [step, setStep] = useState<ProductionStep>(workspaceFrom(production).step);
   const [error, setError] = useState("");
   const [directions, setDirections] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState(workspaceFrom(production).shotId ?? "");
   const [showLegacy, setShowLegacy] = useState(false);
-  const [frame, setFrame] = useState({ png: "", prompt: "", visible: [] as string[], shotId: "" });
+  const [semanticColor, setSemanticColor] = useState(false);
+  const [frame, setFrame] = useState({ png: "", observation: null as FrameObservation | null, shotId: "", semantic: false, legend: "" });
   const [previewTab, setPreviewTab] = useState<"blocking" | "final">(workspaceFrom(production).previewTab ?? "blocking");
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
   const [runningAction, setRunningAction] = useState<{ action: string; locationId?: string } | null>(null);
@@ -264,14 +322,21 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const current = shots.find(({ shot }) => shot.id === selected) ?? shots[0];
   const location = production.locations.find((item) => item.id === current?.scene.locationId);
   const version = location?.versions.find((item) => item.id === current?.scene.versionId);
-  const frameCallback = useCallback((png: string, prompt: string, visible: string[], shotId: string) => setFrame({ png, prompt, visible, shotId }), []);
-  const activeFrame = frame.shotId === current?.shot.id ? frame : { png: "", prompt: "", visible: [] as string[] };
+  const frameCallback = useCallback((png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => setFrame({ png, observation, shotId, semantic, legend }), []);
+  const activeFrame = frame.shotId === current?.shot.id && frame.semantic === semanticColor ? frame : { png: "", observation: null, legend: "" };
   const currentIndex = shots.findIndex(({ shot }) => shot.id === current?.shot.id);
   const labelFor = (scene: Scene, shot: Shot) => `Scene-${production.scenes.indexOf(scene) + 1}-Shot-${scene.shots.indexOf(shot) + 1}`;
   const frameNameFor = (scene: Scene, shot: Shot) => `1-3D-blocking-frame-${labelFor(scene, shot)}.png`;
   const finalNameFor = (scene: Scene, shot: Shot) => `Final-Flow-shot-${labelFor(scene, shot)}`;
-  const frameFileName = current ? frameNameFor(current.scene, current.shot) : "";
-  const visibleActors = current?.scene.actors.filter((actor) => activeFrame.visible.includes(production.characters.find((item) => item.id === actor.characterId)?.name ?? "")) ?? [];
+  const frameFileName = current ? frameNameFor(current.scene, current.shot).replace(/\.png$/, semanticColor ? "-Semantic-Color.png" : ".png") : "";
+  const attachments = current && version && activeFrame.observation ? shotAttachments({
+    version, scene: current.scene, shot: current.shot, characters: production.characters, characterImages: production.characterImages, props: production.props,
+    observation: activeFrame.observation, blockingFilename: frameFileName,
+  }) : [];
+  const prompt = current && version && activeFrame.observation ? shotPrompt({
+    shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
+    colorLegend: activeFrame.legend,
+  }) : "";
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
     const analyzed = item.candidate ?? item.versions.at(-1);
@@ -337,7 +402,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           const shotVersion = production.locations.find((item) => item.id === scene.locationId)?.versions.find((item) => item.id === scene.versionId);
           if (!shotVersion) throw Error("Location version not found.");
           const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters);
-          const { png } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene));
+          const { png } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene), 1280, false);
           entries.push({ name: `3D-frames/${frameNameFor(scene, shot)}`, bytes: base64Bytes(png.split(",")[1]) });
         } catch {
           missing.push(`${labelFor(scene, shot)} 3D frame`);
@@ -437,9 +502,10 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         </div>
       </section>
       {!!production.props.length && <section>
-        <SectionHead title="Prop Prompts" count={`${production.props.length} detected`} />
+        <SectionHead title="Prop References" count={`${production.props.length} detected`} />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
-          {production.props.map((prop, index) => <article className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4" key={index}><h3 className="font-semibold">{prop.name}</h3><p className="text-sm text-fg-2">{prop.description}</p><div className="mt-auto"><Copy value={`Photorealistic reference of ${prop.name}: ${prop.description}. Plain neutral background.`} /></div></article>)}
+          {production.props.map(prop => <PropReferenceCard key={prop.id} prop={prop} production={production} project={project} busy={busy} run={run} />)}
+          {production.locations.flatMap(location => location.versions.flatMap(version => (version.associationWarnings ?? []).map((warning, index) => <p key={version.id + index} className="text-xs text-warn">{location.name}: {warning}</p>)))}
         </div>
       </section>}
     </div>}
@@ -481,8 +547,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           {candidate && <>
             {item.candidate ? <div className="flex justify-end border-t border-line pt-3"><Button variant="primary" size="sm" disabled={busy} onClick={() => void run("approve", { locationId: item.id })}><CheckCircle2 size={14} /> Approve 3D location</Button></div> :
               <div className="space-y-3 border-t border-line pt-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Environment material sheet</h3><div className="flex flex-wrap items-center gap-2"><Copy value={materialSheetPrompt(candidate.space)} label="Copy prompt" /><Upload disabled={busy} label={candidate.material ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-material", { locationId: item.id, versionId: candidate.id, image })} /></div></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Environment material sheet</h3><Copy value={materialSheetPrompt(candidate.space)} label="Copy prompt" /></div>
                 {candidate.material && <Reference image={candidate.material} project={project} label="Environment Material Reference" downloadName={`${item.name}-materials`} />}
+                <Upload disabled={busy} label={candidate.material ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-material", { locationId: item.id, versionId: candidate.id, image })} />
               </div>}
             <PartEditor key={candidate.id} version={candidate} busy={loading} onSave={(details) => run("edit-location-part", { locationId: item.id, ...details })} />
           </>}
@@ -545,7 +612,11 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             </div>
             <div className="border-b border-line bg-sunken p-3">
               <div className={previewTab === "blocking" ? "space-y-2" : "hidden"}>
-                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} onFrame={frameCallback} />
+                <div className="flex flex-wrap items-center gap-1" aria-label="Blocking color mode">
+                  <Button size="sm" variant={semanticColor ? "ghost" : "secondary"} aria-pressed={!semanticColor} disabled={busy} onClick={() => setSemanticColor(false)}>Original</Button>
+                  <Button size="sm" variant={semanticColor ? "secondary" : "ghost"} aria-pressed={semanticColor} disabled={busy} onClick={() => setSemanticColor(true)}>Semantic Color</Button>
+                </div>
+                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
               </div>
               {previewTab === "final" && (current.shot.result ? <Reference key={current.shot.result.path} image={current.shot.result} project={project} label="Final Flow shot" downloadName={finalNameFor(current.scene, current.shot)} large /> : <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded border border-line text-center text-fg-2"><ImageIcon size={24} /><p className="text-sm">Upload the final image from Flow production.</p></div>)}
               <div className="mt-3 flex items-center justify-between gap-2 text-xs text-fg-2">
@@ -597,26 +668,20 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             <div className="space-y-4 p-3 @min-[1080px]:max-h-[calc(100dvh-240px)] @min-[1080px]:overflow-y-auto">
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold">Reference order</h3>
-                <div className="flex items-center gap-3">
-                  {activeFrame.png ? <Image unoptimized src={activeFrame.png} alt="3D blocking frame" width={160} height={90} className="aspect-video w-20 shrink-0 rounded border border-line object-cover" /> : <span className="grid aspect-video w-20 shrink-0 place-items-center rounded bg-sunken"><Box size={16} className="text-fg-3" /></span>}
-                  <div className="min-w-0 flex-1"><p className="text-xs font-medium">1. 3D blocking frame</p><p className="mt-1 text-xs text-fg-2">Composition</p></div>
-                  <MiniButton ghost disabled={!activeFrame.png} aria-label="Download 3D frame" title="Download 3D frame" onClick={() => startDownload(activeFrame.png, frameFileName)}><DownloadIcon size={14} /></MiniButton>
-                </div>
-                {visibleActors.map((actor, index) => {
-                  const name = production.characters.find((item) => item.id === actor.characterId)?.name ?? "Character";
-                  const image = production.characterImages[actor.characterId];
-                  return <div className="border-t border-line pt-3" key={actor.characterId}>{image ? <Reference image={image} project={project} label={`${index + 2}. ${name}`} description="Character identity" /> : <p className="text-xs text-danger">{index + 2}. Missing reference for {name}</p>}</div>;
-                })}
-                <div className="border-t border-line pt-3">{version.material ? <Reference image={version.material} project={project} label={`${visibleActors.length + 2}. Material sheet`} description="Materials only" /> : <p className="text-xs text-fg-2">{visibleActors.length + 2}. Upload the material sheet in 3D locations.</p>}</div>
+                {attachments.map(attachment => attachment.role === "blocking" ? <div className="flex items-center gap-3" key={attachment.filename}>
+                  <Image unoptimized src={activeFrame.png} alt={attachment.label} width={160} height={90} className="aspect-video w-20 shrink-0 rounded border border-line object-cover" />
+                  <div className="min-w-0 flex-1"><p className="text-xs font-medium">{attachment.number}. {attachment.label}</p><p className="mt-1 text-xs text-fg-2">{attachment.description}</p></div>
+                  <MiniButton ghost aria-label="Download 3D frame" title="Download 3D frame" onClick={() => startDownload(activeFrame.png, attachment.filename)}><DownloadIcon size={14} /></MiniButton>
+                </div> : attachment.image && <div key={attachment.filename} className="border-t border-line pt-3"><Reference image={attachment.image} project={project} label={`${attachment.number}. ${attachment.label}`} copyName={attachment.label} description={attachment.description} downloadName={attachment.filename.slice(0, -4)} /></div>)}
+                {!attachments.length && <p className="text-xs text-fg-2">Waiting for blocking frame.</p>}
                 <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
                   <span className="text-xs text-fg-2">Master photo</span>
                   <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, master: !current.shot.master })}>{current.shot.master ? "On" : "Off"}</Button>
                 </div>
-                {current.shot.master && version.references[0] && <Reference image={version.references[0]} project={project} label={`${visibleActors.length + 3}. Master location`} description="Appearance only" />}
               </div>
               <div className="space-y-2 border-t border-line pt-3">
-                <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Final image prompt</h3><Copy value={activeFrame.prompt} label="Copy" /></div>
-                <Textarea readOnly rows={8} value={activeFrame.prompt} className="text-xs" />
+                <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Final image prompt</h3><Copy value={prompt} label="Copy" /></div>
+                <Textarea readOnly rows={8} value={prompt} className="text-xs" />
               </div>
               <div className="grid gap-2 border-t border-line pt-3">
                 <Upload primary disabled={busy} label={current.shot.result ? "Replace final image" : "Upload final image"} onUpload={(image) => run("upload-result", { sceneId: current.scene.id, shotId: current.shot.id, image })} />

@@ -1,130 +1,141 @@
-# Project memory — current decisions
+# Project memory — current decisions and session handoff
 
-The latest decisions only, for any assistant (Claude, Codex, ChatGPT) or person
-starting a new session. When a decision changes, replace its line here and add
-one line to the change log. Full reasoning and rejected options live in
-`history/<feature>.md`; the code map lives in `ARCHITECTURE.md`.
+Read this first, then `ARCHITECTURE.md` and the relevant feature history.
+Mandatory working rules are in `AGENTS.md`. Full reasoning, rejected options,
+and earlier experiments are in `history/`, especially
+`history/3d-continuity-poc.md` for Buddha Story Studio.
 
-## Visual Continuity: generic 3D (approved 2026-12-22, integrated MVP)
+## Active handoff — Spatial Relationship Prompt PoC (2026-12-24)
 
-- 3D is a required step: location reference images → reusable 3D location →
-  scenes staged in it → 3D shot previews → final image prompts.
-- No special-case location types. The throne-room / King-Minister system is
-  legacy and stays only for old projects.
-- A 3D location belongs to a Location. It is built once from that location's
-  images only (never from scene content), approved, and reused by every scene there.
-- 3D location versions are kept. A scene stays on its version until the user
-  chooses to restage.
-- Geometry is generic parts. Kinds: ground, wall, pillar, platform, seat,
-  door, tree, prop, roof, ceiling, beam, railing, opening. Preserve visible
-  structural architecture and openings as actual gaps; omit fine decoration.
-  No kind is required when absent from the reference.
-- Each part also has these fields:
-  - `shape`: box, cylinder, arch, stalk-cluster, canopy-tree or mass
-  - `parentId`: for example a seat's back, canopy or footstool points to the seat
-  - `frontDeg`, optional pitch and roll for angled geometry
-  - `usable`: stand, sit, blocked or passable
-  - `materialIndex`
-  - `visibility`: visible, partial or guessed
-- If the analysis is incomplete, a simple base (ground, plus a wall for
-  interiors) is added and marked guessed.
-- A Scene has: order, locationId, characters (0..N), action, optional dialogue,
-  optional timeOfDay/lighting that overrides the location's lighting, and shots (1..N).
-- Poses: stand, sit-seat, sit-floor (cross-legged), kneel, walk, lie. An
-  unknown pose becomes stand, with a warning.
-- Shot types: wide, medium, close-up, over-shoulder. They are computed from the
-  characters and the geometry. The user can adjust yaw, height, distance and
-  FOV. There is no free orbit.
-- AI makes semantic choices only: part ID, pose and shot type. Code computes
-  every coordinate. Staging picks parts by ID, never by "largest". Unsupported
-  staging is resolved against compatible walkable surfaces, preferring nearby
-  interaction positions. Any repair or unresolved contact is reported.
-- Camera framing uses actual posed actor mesh bounds, subject-facing default
-  angles and a consistent dialogue axis. It fits and validates the shot region,
-  headroom, obstruction and actual location bounds. Nonzero saved yaw and
-  explicit lens/offset controls remain available. These are runtime calculations
-  using the pinned approved location and existing shot plan.
-- Problems show as specific, fixable warnings. Architecture review reports
-  visible partial or omitted major structural features before approval. Nothing
-  is blocked. The unsupported-location gate is to be removed.
-- Interior walls that meet the eaves under a pitched roof get an inferred,
-  reported gable; other wall-to-roof gaps are only reported. Marked openings stay open.
-- The analyzer returns measured image boxes for key parts; the compiler warns
-  when their projected size or position disagrees. Scale is never auto-corrected.
-- No hardcoded King/Minister, throne, Buddha-era or Bimbisara in the new code
-  or prompts.
-- New locations store reference-derived exposure, softness, shadow strength,
-  ambient fill and background color in addition to existing world-space lights.
-- The 3D fixes geometry, not materials.
-  - The composition-neutral Environment Material Reference (a 3×2 sheet) is
-    attached by default.
-  - The full location photo is off by default and can be switched on per shot.
-- Each Location has 1–4 reference images, each with a view direction. Location
-  and character images go into owner-only private storage (a Supabase Storage
-  bucket with RLS, added with `db push`).
-- Data lives under a new key, `production` (v2), in the
-  `visual_continuity_projects.state` column.
-  - Old projects (palace, Forest, `studio` v1) still load.
-  - They are upgraded in memory when opened and written only when the user saves.
-  - After a code rollback, v2-only edits are not visible.
-- Phases, one commit each:
-  - P0: throwaway spike.
-  - P1: one scene works end to end in the browser.
-  - P2: location reuse, versions and lighting.
-  - P3: cameras.
-  - P4: more poses and staging.
-  - P5: location part editor.
-  - P6: references, prompts and cleanup.
-- Studio tracks the current workflow tab, selected shot and preview tab in
-  the server project state. Analyze All runs pending locations sequentially
-  and becomes a confirmed Re-analyze All when none are pending;
-  individual reference and rendered images have direct download actions.
-- Download names follow the reference list plus scene and shot numbers, never
-  internal IDs. Individual download icons sit alongside their reference rows;
-  filenames preserve Unicode names. "Download all (ZIP)" packs every shot's 3D frame and any
-  uploaded final image; character images and material sheets are not included.
-- Storyboard workspace uses approved Layout A: scene/shot thumbnail rail,
-  central 3D and final-image preview with camera/staging controls, and a
-  Flow production inspector for ordered references, prompts and uploads.
-- Status: P0 palace front and side Flow tests passed the user review. The user
-  approved proceeding straight to the full generic production workflow without
-  additional P0 experiments. The production editor and private reference bucket
-  are integrated; the updated local Codex worker started and reports ready.
-  Full-story AI/Flow output has not yet been tested.
+- Implemented deterministic spatial instructions using existing level surfaces,
+  contact and footprint checks, opposing stair edge adjacency and selected-frame
+  depth observations. Include only visible, unambiguous relationships. Actor
+  support follows resolved transforms, not authored anchors.
+- Material Sheet attaches from the approved version independently of the
+  per-shot Master Location switch. No attachment control changes needed.
+- Validated Scene 2 Shots 1–2 using the revision 123 fixture and previously
+  captured observations; material-only attachments tested in memory because this
+  fixture has no sheet. No state writes or new AI calls. User approved the PoC.
+- Exports: `~/.codex/visualizations/2026/12/23/01a2a44b-955c-7623-b30a-52b5c788f2b5/spatial-relationship-poc/`.
 
-## Terminal CLI worker
+## Architectural Semantic Color PoC (2026-12-24)
 
-- One worker runs either Codex or Claude Code, chosen by
-  `TERMINAL_CLI_PROVIDER=codex|claude` or the panel command
-  `use claude` / `use codex`. The UI calls it "Terminal CLI".
-- Image generation (`/image`) is not supported under Claude.
-- The `claude` CLI needs its own sign-in (`claude auth login`). Programs
-  started inside a Claude app session cannot use the app's sign-in.
+- Architectural Semantic Color enhancement approved, implemented and validated
+  locally on saved revision 123, Scene 2 Shots 1–2 only. Geometry templates deferred.
+- Existing color markers for characters and prop designs are retained. Architecture
+  uses deterministic category markers from part kinds and walkable-surface names/
+  descriptions; floor, platform, steps and corridor faces get render-only
+  orientation-dependent shading. No geometry edges were needed.
+- Both before/after Semantic Color exports preserved camera, staging, lighting,
+  visibility observations, attachment order and the saved fixture. No AI jobs.
+  Artifacts: `~/.codex/visualizations/2026/12/23/01a2a44b-955c-7623-b30a-52b5c788f2b5/architecture-semantic-poc/`.
+- Test project: `/visual-continuity/e285961b-ed13-4b9a-97b0-0138dfbc86c7`,
+  Scene 2 Shots 1–2, saved revision 123 at validation time.
+- Earlier Flow results with and without Master Location both turned two visible
+  oil-lamp cylinders into wooden posts and placed real lamps elsewhere. The
+  local visibility and approved design mapping were correct: `lamp-dais-left`
+  is fully visible, `lamp-dais-right` is bottom-cropped; the front lamps and urns
+  are outside the frame. The geometry silhouette is the likely remaining
+  recognition problem. Master Location also influences architectural appearance.
+- Optional Original / Semantic Color mode in `ProductionEditor.tsx` recolors
+  existing render materials only (`semantic-colors.ts`, `render.js`), with a
+  visible-only Flow legend in `prompts.js`. Original remains default.
+- Colors derive from project-wide character IDs and shared prop-design IDs
+  (including fallback design groups); architecture uses category colors and vegetation is green.
+  Colors are identification markers; approved images determine actual appearance.
+  Palette is deterministic for the current identity set and currently not
+  persisted across changes to that set.
+- Validation: two full-size WebGL PNGs, identical visibility observation,
+  camera/staging, attachment order and saved project state. Prompt differences
+  are the color legend, marker-colored feet wording and semantic PNG filename.
+  TypeScript, targeted ESLint and 13 focused tests passed. Live Studio toggle
+  verification was interrupted; no new Flow output has been generated.
+- Validation artifacts (Original and Semantic Color PNGs, full Flow prompts
+  and attachment lists) are in
+  `~/.codex/visualizations/2026/12/23/01a2a41a-e81c-7d82-88c4-2e7a5d3ab8b9/semantic-color-poc/`.
+- If approved later, compare a Flow output using the semantic PNG and matching
+  prompt/attachments against the previous Original results. Only after review
+  consider generic low-poly lamp/vessel/seat/foot silhouettes in the render
+  path. Preserve approved geometry, transforms, IDs, camera, staging, plans,
+  lighting and asset approvals. No Palace-specific recipes or regeneration.
 
-## Working agreements
+## Buddha Story Studio — approved production model
 
-- Ask before running any AI or worker job. One request at a time.
-- Ask before any git change. Never kill the user's `next dev`.
-- Before changing a feature, read its `history/` file and stop on conflicts
-  (see `AGENTS.md`).
+- Required workflow: Script → Assets → 3D Locations → Storyboard → manual
+  Flow rendering and result upload. Generic locations only; Palace/Forest and
+  King/Minister-specific renderers are legacy.
+- Analyze each Location from its own 1–4 directional reference images, approve
+  an immutable reusable 3D version, and pin each scene to its version until
+  explicitly restaged. Preserve visible major architecture and actual openings;
+  omit fine decoration. No geometry is mandatory when absent from the image.
+- Use generic parts with stable IDs, dimensions, transforms, parent relationships,
+  material indices, affordances and visibility. Missing base geometry is marked
+  guessed; only eligible interior eave-to-pitched-roof gaps get inferred gables
+  with warnings. Image-anchor scale discrepancies and other structural problems
+  are reported, never silently corrected or blocked.
+- AI selects semantic part IDs, poses and shot types only. Code computes
+  coordinates, support and contact, projects actual posed mesh bounds, and
+  validates camera framing/obstruction. Keep dialogue-axis continuity and
+  user-adjustable yaw, height, distance and FOV. No free orbit.
+- A scene has actors, action, optional dialogue and lighting override, and
+  numbered shots. Supported poses: stand, sit-seat, sit-floor, kneel, walk, lie.
+  Shot types: wide, medium, close-up, over-shoulder.
+- Approved geometry is authoritative for placement and camera composition.
+  Reference-derived world-space lighting, exposure, softness, shadows, ambient
+  fill and background color are retained on each version.
+- Production data is version 2 under `visual_continuity_projects.state.production`.
+  Legacy projects load and migrate in memory; persist only on save. Private
+  owner-scoped JPEGs use Supabase Storage with RLS. See Architecture for paths.
 
-## Change log (one line each, newest first)
+## Reference and Flow rules
 
-- 2026-12-23: Moved the blocking frame download into its reference row and preserved Unicode reference filenames.
+- Attachment 1 is always the selected blocking frame. The 3×2 composition-neutral
+  Environment Material Reference attaches when uploaded. Full Master Location
+  is off by default, selectable per shot, and controls appearance only.
+- Prop Assets have persistent IDs; approved location versions map each prop design
+  to one or more root IDs plus descendants. Shared designs reuse one reference
+  without changing instance transforms. The Assets tab owns isolated reference
+  prompts, upload and approval. Replacing an image resets approval.
+- Analyzer supplies design groups and aliases in its existing response. Legacy
+  versions resolve clear matches locally; ambiguity produces warnings. No
+  additional AI call or individual geometry-root selection is required.
+- Selected-frame depth-aware object/body-part observations drive semantic
+  mapping. A single ordered attachment list supplies the inspector and prompt;
+  only available and, for prop designs, approved visible references attach once.
+  Preserve contiguous reference numbers, actual crop, identity and Unicode names.
 
-- 2026-12-23: Approved and implemented deterministic staging/contact, pose-aware shot framing, dialogue angles and projection/obstruction validation on existing plans.
+## Current Studio UI
 
-- 2026-12-23: Download names follow the reference list; added Download all (ZIP) for shots.
-- 2026-12-23: Analyze All becomes a confirmed Re-analyze All when no location is pending.
-- 2026-12-23: Added wall-to-roof closure and warnings, image-anchor scale checks, interior bounce light and plain balustrades.
-- 2026-12-22: Approved preserving major architecture and openings, generic pitch/roll, configurable world-space lighting and pre-approval structural warnings.
+- Approved 3-pane Storyboard: scene/shot rail, 3D/final preview and controls,
+  ordered Flow references/prompt/upload inspector. Workspace selection is saved.
+- Analyze All processes pending locations sequentially; when none are pending,
+  confirmed Re-analyze All replaces drafts while keeping approved versions.
+- Dedicated full-width image drop/upload row; reference copy icons copy names
+  without numbering. Individual downloads follow displayed names plus shot
+  numbering; bulk ZIP contains Original 3D frames and uploaded final images.
 
-- 2026-12-22: Matched Studio navigation and toolbars to Stories; added persisted workspace selection, sequential Analyze All and image downloads.
+## Terminal CLI and working agreements
 
-- 2026-12-22: Approved Layout A, the three-pane Storyboard production workspace.
+- One worker uses Codex or Claude Code (`TERMINAL_CLI_PROVIDER=codex|claude`,
+  panel commands `use claude` / `use codex`). Claude requires its own CLI login;
+  `/image` is Codex-only.
+- Ask before running any AI/worker job or making git changes. One AI request at
+  a time. Never kill the user's `next dev`.
+- Read the matching history before feature changes; stop and ask if a requested
+  change contradicts a recorded decision. Keep explanations minimal.
+- Working tree contains uncommitted Studio work; preserve it. Do not commit,
+  reset, or regenerate existing project data without user approval.
 
-- 2026-12-22: After two palace Flow tests, proceed to the complete generic production MVP with manual Flow rendering and result upload; the remaining P0 tests are skipped.
+## Change log (recent decisions)
 
-- 2026-12-22: Added the six part fields after the P0 spike showed seat parts and bamboo being guessed from names.
-- 2026-12-22: Generic 3D direction approved; replaces the special-case audience-chamber system, Master-photo-off rule kept as default-off toggle.
-- 2026-12-22: Terminal CLI can run Claude Code as well as Codex.
+- 2026-12-24: Spatial Relationship Prompt PoC approved for checkpoint with Architectural Semantic Color.
+
+- 2026-12-24: Architectural Semantic Color and elevation shading validated.
+- 2026-12-24: Semantic Color PoC implemented and validated.
+  Session handoff compacted; older reasoning remains in feature history.
+- 2026-12-24: Automatic prop-to-object grouping, Assets approvals, image drops
+  and copy-name icons.
+- 2026-12-23: Deterministic staging/camera validation, depth-aware reference
+  mapping, structural review, named downloads and bulk ZIP.
+- 2026-12-22: Generic versioned Studio production workflow and Storyboard layout
+  approved; legacy location-specific workflow superseded.
