@@ -345,3 +345,21 @@ Live revision 126, Scene 2 Shot 1, 1280 × 720 Semantic Color. The left lamp rem
 Keep approved platform boxes intact. In Semantic Color, darken vertical faces and brighten a narrow band inside each level walkable platform's top perimeter. Local dimensions keep the band aligned with rotated slabs. Depth testing hides occluded boundaries. Avoid outlines through objects and invented stair treads because the approved stairs are single slabs.
 
 Scene 2 Shot 2, revision 126, compared with lamp checkpoint 66923bb. The left gallery and step show risers. The dais, front stair slab and upper platform show only top faces. The minister's support boundary is visible. Camera, observation, prompt and seven ordered attachments matched. No project writes or Flow generation.
+
+## 2026-12-25 — Camera-relative production Flow integration
+
+The user accepted the PoC and stopped exploratory generation. Checkpoint 46f92ff preserves the lamp and architectural display refinements. Keep the approved planner, location data, per-shot Master Location choice and attachment controls. Geometric contacts describe physical support even when a riser is hidden. Use the shot camera to project the direction of verified stair connections. Use the existing ID pass to report visible slab faces, frame edges and object regions. Avoid world-space directional labels in instructions and do not interpret a visible object as proof that its contact edge is visible.
+
+Use a shared 320 × 180 visibility cutoff for object descriptions, color legends and reference eligibility. Fewer than 10 pixels, or fewer than 20 for cropped fragments, are omitted. These are readability heuristics. Projected extent comparisons can identify partial visibility but cannot identify every occluder. Keep visible crops and hidden components constrained by the blocking frame. Preserve filenames, approval filters and the shared attachment list. A pinned material sheet controls architectural surfaces when present. Master Location remains independently optional for Flow and available for location analysis.
+
+Targeted tests cover camera reversal, depth IDs and crop edges, rear three-quarter views, fragment filtering and reference numbering. A read-only revision 126 copy retained its saved switches and data. The sheet was absent, so the material-only case used an in-memory fixture. No repeat of the image PoC, AI jobs or saved data changes.
+
+## 2026-12-25 — Production approval and material persistence
+
+Upload the JPEG to an approved location version in Locations. Shots use the version pinned by their scene. Attach the blocking frame first, then visible character references, the material sheet if present, approved visible object designs and the optional Master Location last. Use the inspector order and its matching Flow prompt. Without a sheet, an enabled Master provides appearance guidance. Location analysis still uses Master references. Semantic colors identify elements. The blocking image controls composition and occlusion.
+
+The isolated production route fixture used mocked storage and a revisioned row to avoid writing to a real project. Reloading serialized state resolved the pinned sheet and returned identical JPEG bytes. Both Master settings produced matching prompt and attachment sequences. This checks application persistence with mocks. Small fragments and partial occlusions remain resolution dependent, and generated images can depart from approved architecture.
+
+## 2026-12-25 — Visual Continuity V1 closed
+
+The user approved V1 for production after the isolated persistence check passed. Close the PoC at production commit d84f9b8 with checkpoint 46f92ff retained. The supported workflow and limitations above define the release scope. Exact architectural fidelity in generated images remains outside that scope.
