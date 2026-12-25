@@ -16,12 +16,15 @@ is ignored.
 - This supersedes "Theme is a user choice" below, and every "both palettes" or
   "per theme" requirement in the older entries.
 
-## 2026-12-26 — Less rounding: full rounding is for circles only
+## 2026-12-26 — Less rounding: full rounding is for circles and switch tabs
 
 **Decision, by the user:** fully rounded pills looked too round beside the cards.
-Tab bars are `rounded-[10px]` with `rounded-[7px]` tabs, and text tags, status
-badges and hashtag chips are `rounded-md`. `rounded-full` stays only on true
-circles (avatars, icon and play buttons, step numbers, dots) and progress bars.
+Text tags, status badges and hashtag chips are `rounded-md`. `rounded-full` stays
+on true circles (avatars, icon and play buttons, step numbers, dots), progress
+bars and switch tabs.
+
+Switch tabs (a tab bar and the tabs in it) were briefly `rounded-[10px]` /
+`rounded-[7px]` the same day. The user found full rounding looks better there.
 
 The Movie Recap Projects / Archive underline tabs use the same tab bar.
 

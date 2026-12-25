@@ -75,8 +75,8 @@ function MovieRecapList() {
       <TopBar><div className="text-[19px] font-medium">Movie Recap</div><div className="ml-auto"><LinkButton variant="primary" href="/movie-recap/new"><Plus size={16} /> New project</LinkButton></div></TopBar>
       <Body><Wrap wide>
         <div className="mb-3 flex items-baseline gap-2.5"><h1 className="text-xl font-semibold">Your Recap Projects</h1><span className="text-[13px] text-fg-3">{projects?.length ?? 0} projects</span></div>
-        <nav aria-label="Recap lists" className="mb-5 flex w-fit gap-1 rounded-[10px] border border-line bg-panel-3 p-1">
-          {([["projects", "Projects", projects?.length ?? 0], ["archive", "Archive", archiveVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "archive" ? "/movie-recap?tab=archive" : "/movie-recap"} replace scroll={false} className={`rounded-[7px] px-4 py-1.5 text-[13px] font-medium no-underline ${tab === key ? "bg-accent text-on-accent" : "text-fg-2 hover:bg-hover hover:text-fg"}`} aria-current={tab === key ? "page" : undefined}>{label} <span className="opacity-70">{count}</span></Link>)}
+        <nav aria-label="Recap lists" className="mb-5 flex w-fit gap-1 rounded-full border border-line bg-panel-3 p-1">
+          {([["projects", "Projects", projects?.length ?? 0], ["archive", "Archive", archiveVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "archive" ? "/movie-recap?tab=archive" : "/movie-recap"} replace scroll={false} className={`rounded-full px-4 py-1.5 text-[13px] font-medium no-underline ${tab === key ? "bg-accent text-on-accent" : "text-fg-2 hover:bg-hover hover:text-fg"}`} aria-current={tab === key ? "page" : undefined}>{label} <span className="opacity-70">{count}</span></Link>)}
         </nav>
         {tab === "archive" ? <ArchiveVideos videos={archiveVideos} /> : <>
         {error && <p className="text-danger">Couldn&apos;t load projects: {error.error}</p>}
