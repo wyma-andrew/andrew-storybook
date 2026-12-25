@@ -632,7 +632,7 @@ Checks: all 113 tests in `lib/production-3d`, TypeScript and ESLint passed. On t
 
 ## 2026-12-25 — Semantic Color by default
 
-The Storyboard preview opens in Semantic Color. This replaces the PoC default of Original, which was chosen while the mode was experimental. The user now uses Semantic Color for Flow and kept forgetting to select it. Original stays one click away: a single Semantic Color switch replaces the two buttons, and off means Original. The choice is still not saved, so a reload returns to Semantic Color. Thumbnails and the bulk ZIP are unchanged.
+The Storyboard preview opens in Semantic Color. This replaces the PoC default of Original, which was chosen while the mode was experimental. The user now uses Semantic Color for Flow and kept forgetting to select it. Original stays one click away: an Original / Semantic tab pill sits over the 3D preview. It is not part of the exported frame. The choice is still not saved, so a reload returns to Semantic Color. Thumbnails and the bulk ZIP are unchanged.
 
 ## 2026-12-25 — Order-independent Flow references
 
@@ -660,7 +660,7 @@ The References list has "Download all". It saves one ZIP with the shown blocking
 
 ## 2026-12-25 — Storyboard controls collapsed by default
 
-Camera, Staging and Shot details start collapsed, because the user does not need them for every shot. An opened section stays open while moving between shots, and a reload collapses all again. "Restage using active location" stays visible while Staging is collapsed, since it signals an outdated location version.
+Camera, Staging and Shot details start collapsed, because the user does not need them for every shot. An opened section stays open while moving between shots, and a reload collapses all again. "Restage using active location" stays visible while Staging is collapsed, since it signals an outdated location version. Review warnings under a 3D preview, in Storyboard and 3D Locations, are collapsed the same way and always show their count.
 
 ## 2026-12-25 — Shot selection in localStorage
 

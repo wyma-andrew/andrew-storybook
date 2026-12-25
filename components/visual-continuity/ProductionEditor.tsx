@@ -240,6 +240,17 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
   </article>;
 }
 
+function ReviewWarnings({ messages }: { messages: string[] }) {
+  const [open, setOpen] = useState(false);
+  if (!messages.length) return null;
+  return <div role="status" className="mt-3">
+    <Button variant="ghost" size="sm" aria-expanded={open} className="!h-auto !px-0 !py-0 !font-semibold !text-warn hover:!bg-transparent" onClick={() => setOpen((value) => !value)}>
+      Review warnings ({messages.length}) {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+    </Button>
+    {open && <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-2">{messages.map((message, index) => <li key={index}>{message}</li>)}</ul>}
+  </div>;
+}
+
 function Preview({ version, scene, shot, characters, props, review = [], onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; review?: string[]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -261,7 +272,7 @@ function Preview({ version, scene, shot, characters, props, review = [], onFrame
       setError(error instanceof Error ? error.message : String(error));
     }
   }, [version, scene, shot, characters, props, onFrame, downloadable, semanticProduction]);
-  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}{review.length + warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{[...review, ...warnings].map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
+  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}<ReviewWarnings messages={[...review, ...warnings]} /></>;
 }
 
 function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"]; onReview: (shotId: string, needsReview: boolean) => void }) {
@@ -764,28 +775,27 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         </aside>
         {current && version && location ? <>
           <section className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-fg-2">Scene {production.scenes.indexOf(current.scene) + 1} / Shot {current.scene.shots.indexOf(current.shot) + 1}</p>
-                <h2 className="mt-1 text-sm font-semibold">{location.name}</h2>
-              </div>
-              <span className={`text-xs ${missing.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
-              <div className="flex gap-1">
-                <Button variant="ghost" size="sm" aria-label="Previous shot" disabled={busy || currentIndex <= 0} onClick={() => selectShot(shots[currentIndex - 1].shot.id)}><ChevronLeft size={16} /></Button>
-                <Button variant="ghost" size="sm" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>
-              </div>
+            <div className="border-b border-line px-4 py-3">
+              <p className="text-xs text-fg-2">Scene {production.scenes.indexOf(current.scene) + 1} / Shot {current.scene.shots.indexOf(current.shot) + 1}</p>
+              <h2 className="mt-1 text-sm font-semibold">{location.name}</h2>
             </div>
-            <div className="border-b border-line px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
               <div role="group" aria-label="Preview" className="inline-flex gap-1 rounded-full border border-line bg-sunken p-1">
                 {([["blocking", "3D Preview"], ["final", "Final image"]] as const).map(([tab, label]) => <Button key={tab} variant="ghost" size="sm" aria-pressed={previewTab === tab} disabled={busy} className={`!rounded-full !px-4 ${previewTab === tab ? "!bg-raised !text-fg" : "!text-fg-2"}`} onClick={() => changePreview(tab)}>{label}</Button>)}
               </div>
+              <div className="ml-auto flex items-center gap-3">
+                <span className={`text-xs ${missing.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Previous shot" disabled={busy || currentIndex <= 0} onClick={() => selectShot(shots[currentIndex - 1].shot.id)}><ChevronLeft size={16} /></Button>
+                  <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>
+                </div>
+              </div>
             </div>
-            <div className="border-b border-line bg-sunken p-3">
-              <div className={previewTab === "blocking" ? "space-y-2" : "hidden"}>
-                <label className="flex w-fit items-center gap-2 text-xs text-fg-2">
-                  <Switch checked={semanticColor} disabled={busy} onChange={setSemanticColor} />
-                  Semantic Color
-                </label>
+            <div className="border-b border-line bg-sunken p-4">
+              <div className={previewTab === "blocking" ? "relative" : "hidden"}>
+                <div role="group" aria-label="Blocking color mode" className="absolute right-3 top-3 z-10 inline-flex rounded-md bg-panel/60 p-0.5 shadow-md backdrop-blur-sm">
+                  {([[false, "Original"], [true, "Semantic"]] as const).map(([semantic, label]) => <Button key={label} variant="ghost" size="sm" aria-pressed={semanticColor === semantic} disabled={busy} className={`!h-6 !rounded !px-2.5 !text-[11px] ${semanticColor === semantic ? "!bg-raised !text-fg" : "!bg-transparent !text-fg-2"}`} onClick={() => setSemanticColor(semantic)}>{label}</Button>)}
+                </div>
                 <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} review={planWarnings(production, current.scene, current.shot)} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
               </div>
               {previewTab === "final" && (current.shot.result ? <Reference key={current.shot.result.path} image={current.shot.result} project={project} label="Final Flow shot" downloadName={finalNameFor(current.scene, current.shot)} large /> : <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded border border-line text-center text-fg-2"><ImageIcon size={24} /><p className="text-sm">Upload the final image from Flow production.</p></div>)}
@@ -833,7 +843,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
               <h2 className="text-sm font-semibold">Flow production</h2>
               <span className="rounded border border-line px-2 py-1 text-xs text-fg-2">Shot {current.scene.shots.indexOf(current.shot) + 1}</span>
             </div>
-            <div className="space-y-4 p-3 @min-[1080px]:max-h-[calc(100dvh-300px)] @min-[1080px]:overflow-y-auto">
+            <div className="space-y-4 p-4 @min-[1080px]:max-h-[calc(100dvh-300px)] @min-[1080px]:overflow-y-auto">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">References</h3>
