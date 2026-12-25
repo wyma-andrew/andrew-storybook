@@ -603,3 +603,9 @@ V1 stays completed. In a new project the analyzer recorded tree roots as boxes a
 - **Regular forms stay regular.** Worked stone, slabs, blocks, bases and parts attached to seats or platforms keep their primitive. So does a root marked `sit`. The analyzer marks roots people can step over as `stand`, so that value does not keep a root as a block.
 
 Checked on saved data with no AI request: all 21 validation frames and the four test scenes are byte-identical to `df72444`. In the new project only its five box roots and two rocks changed form. Known limits: round tables and stools stay plain cylinders because no round form exists, and names in other languages still rely on kind and structure alone.
+
+## 2026-12-25 — Stop analysis, and scene generation in Storyboard
+
+- **Stop.** While any analysis runs, the 3D Locations toolbar shows Stop. It aborts the request, which also ends the CLI process on the worker, and cancels the rest of Analyze All. Locations that already finished stay saved. The stopped one saves nothing: the route checks the aborted signal before writing, because a late write would raise the revision and block the editor's next action. Only `analyze` has this check, so leaving the page never drops a normal save. Usage already spent on the stopped request is not recovered.
+- **Generate scenes & shots** moved from the 3D Locations toolbar to Storyboard, as its primary button. The user asked for this. It follows the 2026-12-22 rule that each tab offers its own work action, as Extract Assets does.
+- **Regenerating asks first.** Generation replaces every scene and shot, with their edits and final images. The button now sits beside that work, so it confirms when scenes exist.

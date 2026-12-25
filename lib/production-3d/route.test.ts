@@ -284,3 +284,20 @@ it("activates complete analyses and protects the active version, its images and 
   expect(missingCarryover(saved(), yard).map((message) => message.split(":")[0])).toEqual(["Material sheet", "Cart", "Clay urn"]);
   expect(yard.versions[0]).toMatchObject({ propAssociations: { cart: ["cart"] }, keyObjects });
 });
+
+it("saves nothing when an analysis is stopped", async () => {
+  const state = structuredClone(EMPTY_BLOCKING_STATE);
+  const production = productionFrom(state);
+  production.locations = [{ id: "yard", name: "Yard", description: "", references: [{ path: "a.jpg", direction: "Front" }], versions: [] }];
+  mock.files.set("a.jpg", new Uint8Array([255, 216]));
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...state, production } };
+  const controller = new AbortController();
+  mock.job.mockImplementationOnce(async () => {
+    controller.abort();
+    return { setting: "exterior", bounds: [12, 5, 12], architectureReview: [], designGroups: [],
+      parts: [{ id: "ground", kind: "ground", name: "Ground", shape: "box", position: [0, 0, 0], yawDeg: 0, dimensions: [12, 0.1, 12] }] };
+  });
+  const response = await POST(new Request("http://localhost/api", { method: "POST", signal: controller.signal, body: JSON.stringify({ projectId: "project", revision: 0, action: "analyze", locationId: "yard" }) }));
+  expect(response.status).toBe(499);
+  expect(mock.row.revision).toBe(0);
+});

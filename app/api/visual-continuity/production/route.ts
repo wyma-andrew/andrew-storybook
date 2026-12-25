@@ -257,6 +257,7 @@ export async function POST(request: Request) {
       }
       default: throw Error("Unknown production action.");
     }
+    if (body.action === "analyze" && request.signal.aborted) return new NextResponse(null, { status: 499 });
     const state = { ...project.state, production: associateProps(production) };
     const { data: saved, error: updateError } = await db.from("visual_continuity_projects").update({ state, revision: project.revision + 1, updated_at: new Date().toISOString() })
       .eq("id", project.id).eq("revision", project.revision).select(columns).maybeSingle();

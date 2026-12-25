@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, RefreshCw, Sparkles, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
-import { ConfirmDialog, Input, Textarea, Select, SelectOption, useFilePicker, toast } from "@geckoui/geckoui";
+import { ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
+import { ConfirmDialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, useFilePicker, toast } from "@geckoui/geckoui";
 import { useWrite } from "@/lib/spoosh";
 import { Button, MiniButton, LinkButton } from "@/components/ui/Button";
-import { Toolbar, ToolbarButton } from "@/components/ui/Toolbar";
+import { Toolbar } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
@@ -42,8 +42,8 @@ function startDownload(url: string, name: string) {
   link.remove();
 }
 
-function Download({ png, name, label = "Download 3D frame" }: { png: string; name: string; label?: string }) {
-  return <Button variant="secondary" size="sm" disabled={!png} onClick={() => startDownload(png, name)}><DownloadIcon size={13} /> {label}</Button>;
+function Download({ png, name }: { png: string; name: string }) {
+  return <MiniButton ghost disabled={!png} aria-label="Download 3D preview" title="Download 3D preview" onClick={() => startDownload(png, name)}><DownloadIcon size={14} /></MiniButton>;
 }
 
 async function jpeg(file: File) {
@@ -221,7 +221,7 @@ function Preview({ version, scene, shot, characters, props, review = [], onFrame
       setError(error instanceof Error ? error.message : String(error));
     }
   }, [version, scene, shot, characters, props, onFrame, downloadable, semanticProduction]);
-  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} label="Download" /></div>}</div>{error && <p className="text-danger">{error}</p>}{review.length + warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{[...review, ...warnings].map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
+  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}{review.length + warnings.length > 0 && <div role="status" className="space-y-1 border-t border-line p-3"><p className="text-xs font-semibold text-warn">Review warnings</p><ul className="list-disc pl-5 text-xs text-fg-2">{[...review, ...warnings].map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}</>;
 }
 
 function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"]; onReview: (shotId: string, needsReview: boolean) => void }) {
@@ -294,6 +294,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const [project, setProject] = useState(initial);
   const projectRef = useRef(initial);
   const busyRef = useRef(false);
+  const stopAnalysisRef = useRef(false);
   const [script, setScript] = useState(productionFrom(initial.state).script);
   const production = useMemo(() => productionFrom(project.state), [project.state]);
   const [step, setStep] = useState<ProductionStep>(workspaceFrom(production).step);
@@ -306,7 +307,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const [previewTab, setPreviewTab] = useState<"blocking" | "final">(workspaceFrom(production).previewTab ?? "blocking");
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
   const [runningAction, setRunningAction] = useState<{ action: string; locationId?: string } | null>(null);
-  const { trigger, loading } = useWrite((api) => api("visual-continuity/production").POST());
+  const { trigger, loading, abort } = useWrite((api) => api("visual-continuity/production").POST());
   const { logTerminalEvent } = useDhammaPlan();
   const { trigger: readImage } = useWrite((api) => api("visual-continuity/production").POST());
   const [zipProgress, setZipProgress] = useState<{ current: number; total: number } | null>(null);
@@ -324,7 +325,11 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       action === "scenes" ? "Generating scenes and shots" : null;
     if (job) logTerminalEvent(`${job} with Terminal CLI…`);
     try {
-      const { data, error } = await trigger({ body: { projectId: currentProject.id, revision: currentProject.revision, action, ...details }, invalidate: ["visual-continuity/projects", `visual-continuity/projects/${currentProject.id}`] });
+      const { data, error, aborted } = await trigger({ body: { projectId: currentProject.id, revision: currentProject.revision, action, ...details }, invalidate: ["visual-continuity/projects", `visual-continuity/projects/${currentProject.id}`] });
+      if (aborted) {
+        if (job) logTerminalEvent(`Stopped: ${analyzedLocation?.name ?? action}. Nothing was saved for it.`);
+        return false;
+      }
       if (!data?.project) throw Error(error?.error ?? "Operation failed.");
       projectRef.current = data.project;
       setProject(data.project);
@@ -391,6 +396,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     return !analyzed || JSON.stringify(analyzed.references) !== JSON.stringify(item.references);
   });
   const analyzableLocations = production.locations.filter((item) => item.references.length);
+  const locationsReady = production.locations.length > 0 && production.locations.every((item) => item.versions.length && !pendingLocations.includes(item));
+  const analyzing = batchProgress !== null || runningAction?.action === "analyze";
+  const generatingScenes = runningAction?.action === "scenes";
   const reanalyzing = !pendingLocations.length && analyzableLocations.length > 0;
   async function changeStep(next: ProductionStep) {
     if (next === step || busy) return;
@@ -409,12 +417,13 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     if (busy || !targets.length) return;
     const label = reanalyzing ? "Re-analyze All" : "Analyze All";
     const ids = targets.map((item) => item.id);
+    stopAnalysisRef.current = false;
     setBatchProgress({ current: 0, total: ids.length });
     logTerminalEvent(`${label}: ${ids.length} locations, one at a time.`);
     try {
       for (const [index, locationId] of ids.entries()) {
         setBatchProgress({ current: index + 1, total: ids.length });
-        if (!await run("analyze", { locationId })) {
+        if (stopAnalysisRef.current || !await run("analyze", { locationId })) {
           logTerminalEvent(`${label} stopped after ${index} of ${ids.length} locations. ${reanalyzing ? "Re-analyze the remaining locations individually." : "Retry to continue."}`);
           return;
         }
@@ -423,6 +432,23 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     } finally {
       setBatchProgress(null);
     }
+  }
+  function stopAnalysis() {
+    stopAnalysisRef.current = true;
+    abort();
+  }
+  function generateScenes() {
+    if (!production.scenes.length) return void run("scenes");
+    ConfirmDialog.show({
+      title: "Generate scenes & shots again?",
+      content: `Runs one AI request and replaces all ${production.scenes.length} scenes and ${shots.length} shots, including staging edits, camera edits and uploaded final images.`,
+      confirmButtonLabel: "Replace scenes & shots",
+      cancelButtonLabel: "Cancel",
+      onConfirm: ({ dismiss }) => {
+        dismiss();
+        void run("scenes");
+      },
+    });
   }
   function confirmReanalyzeAll() {
     ConfirmDialog.show({
@@ -498,16 +524,23 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     </header>
     {step !== "Script" && <Toolbar>
       {step === "Assets" && <>
-        <ToolbarButton disabled={busy || !script.trim()} onClick={() => void analyzeScript()}>{production.extractedScript ? <RefreshCw size={13} /> : <Sparkles size={13} />} {production.extractedScript ? "Re-extract assets" : "Extract assets"}</ToolbarButton>
+        <Button variant="primary" size="sm" disabled={busy || !script.trim()} onClick={() => void analyzeScript()}>{production.extractedScript ? <RefreshCw size={13} /> : <Sparkles size={13} />} {production.extractedScript ? "Re-extract assets" : "Extract assets"}</Button>
       </>}
       {step === "Locations" && <>
         <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `Analyzing ${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze All (${analyzableLocations.length})` : `Analyze All (${pendingLocations.length})`}</Button>
-        <ToolbarButton disabled={busy || !production.locations.length || production.locations.some((item) => !item.versions.length || pendingLocations.includes(item))} onClick={() => void run("scenes")} >Generate scenes & shots <ArrowRight size={13} /></ToolbarButton>
+        {analyzing && <Button variant="danger" size="sm" onClick={stopAnalysis}><Square size={13} /> Stop</Button>}
       </>}
       {step === "Storyboard" && <>
-        <span className="text-xs text-fg-2">{production.scenes.length} scenes · {shots.length} shots</span>
-        <ToolbarButton disabled={!activeFrame.png} onClick={() => startDownload(activeFrame.png, frameFileName)}><DownloadIcon size={13} /> Download frame</ToolbarButton>
-        <ToolbarButton disabled={busy || !shots.length} onClick={() => void downloadAllShots()}>{zipProgress ? <Loader2 size={13} className="animate-spin" /> : <DownloadIcon size={13} />} {zipProgress ? `Preparing ${zipProgress.current}/${zipProgress.total}` : "Download all (ZIP)"}</ToolbarButton>
+        <Button variant="primary" size="sm" disabled={busy || !locationsReady} onClick={generateScenes}>{generatingScenes ? <Loader2 size={13} className="animate-spin" /> : production.scenes.length ? <RefreshCw size={13} /> : <Sparkles size={13} />} {generatingScenes ? "Generating…" : production.scenes.length ? "Regenerate scenes & shots" : "Generate scenes & shots"}</Button>
+        {shots.length > 0 && <Menu floatingStrategy="fixed" placement="bottom-end" menuClassName="w-[210px] rounded-[10px] border border-line bg-panel-2 shadow-[0_12px_30px_rgba(0,0,0,.5)] py-1">
+          <MenuTrigger>
+            {({ toggleMenu }) => <MiniButton ghost className="!h-8 !min-w-8 shrink-0 justify-center !px-2" disabled={busy} onClick={toggleMenu} aria-label="More actions" title="More actions">
+              {zipProgress ? <><Loader2 size={14} className="animate-spin" /> Preparing {zipProgress.current}/{zipProgress.total}</> : <MoreVertical size={14} />}
+            </MiniButton>}
+          </MenuTrigger>
+          <MenuItem disabled={!activeFrame.png} onClick={() => startDownload(activeFrame.png, frameFileName)}><span className="flex items-center gap-2 text-[13px]"><DownloadIcon size={14} /> Download frame</span></MenuItem>
+          <MenuItem disabled={busy} onClick={() => void downloadAllShots()}><span className="flex items-center gap-2 text-[13px]"><DownloadIcon size={14} /> Download all (ZIP)</span></MenuItem>
+        </Menu>}
       </>}
     </Toolbar>}
     <div className="min-h-0 flex-1 overflow-auto">
@@ -622,10 +655,10 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         <aside className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel @min-[1080px]:sticky @min-[1080px]:top-3">
           <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-3">
             <h2 className="text-sm font-semibold">Scenes & shots</h2>
-            <span className="text-xs text-fg-2">{shots.length} shots</span>
+            <span className="text-xs text-fg-2">{production.scenes.length} scenes · {shots.length} shots</span>
           </div>
           <div className="max-h-[min(55vh,420px)] overflow-y-auto @min-[740px]:max-h-[calc(100dvh-240px)]">
-            {production.scenes.length === 0 && <p className="p-3 text-sm text-fg-2">Generate scenes and shots from 3D locations.</p>}
+            {production.scenes.length === 0 && <p className="p-3 text-sm text-fg-2">{locationsReady ? "Generate scenes and shots from 3D locations." : "Every location needs an active 3D version first. Check 3D Locations."}</p>}
             {production.scenes.map((scene, sceneIndex) => {
               const sceneLocation = production.locations.find((item) => item.id === scene.locationId);
               const sceneVersion = sceneLocation?.versions.find((item) => item.id === scene.versionId);
