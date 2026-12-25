@@ -7,6 +7,7 @@ import { ConfirmDialog, Menu, MenuItem, MenuTrigger, toast, useFilePicker } from
 import { Button, LoadingButton } from "@/components/ui/Button";
 import type { MovieRecapProject } from "@/lib/api/types";
 import { formatBytes, formatDuration, movieRecapPartCount, movieRecapPartSize } from "@/lib/movie-recap";
+import { findSourceForFile } from "@/lib/recap-sources";
 import { clearRenderHistory } from "@/lib/movie-recap-render-history";
 import { apiClient, useWrite } from "@/lib/spoosh";
 
@@ -160,6 +161,7 @@ export function MovieRecapSource({
   const { trigger: completeMultipart } = useWrite((api) => api("movie-recaps/:id/source/multipart/complete").POST());
   const { trigger: saveCover } = useWrite((api) => api("movie-recaps/:id/cover").POST());
   const { trigger: deleteProject, loading: deleting } = useWrite((api) => api("movie-recaps/:id").DELETE());
+  const { trigger: patchSource } = useWrite((api) => api("recap-sources/:id").PATCH());
   const router = useRouter();
   const [uploading, setUploading] = useState(false);
   const [percent, setPercent] = useState(0);
@@ -387,6 +389,7 @@ export function MovieRecapSource({
         uploadError("cover-unavailable", coverError, { projectId: active.id });
       }
       toast.success("Video upload complete.");
+      if (!replacing) void offerMarkSourceUsed(file.name);
     } catch (error) {
       if (selectedPreviewUrl && !previewAdopted) URL.revokeObjectURL(selectedPreviewUrl);
       uploadError("upload-stopped", error, { projectId: active?.id ?? null });
@@ -394,6 +397,31 @@ export function MovieRecapSource({
     } finally {
       setUploading(false);
     }
+  }
+
+  async function offerMarkSourceUsed(fileName: string) {
+    const { data, error } = await apiClient("recap-sources").GET();
+    if (error || !data) {
+      uploadError("source-lookup-failed", error?.error ?? "Could not list video sources.");
+      return;
+    }
+    const source = findSourceForFile(data, fileName);
+    if (!source || source.used) return;
+    ConfirmDialog.show({
+      title: "Move this source to Used?",
+      content: `“${source.title}” in Video sources has the same name as the video you uploaded.`,
+      confirmButtonLabel: "Move to Used",
+      cancelButtonLabel: "Keep in Unused",
+      onConfirm: async ({ dismiss }) => {
+        const result = await patchSource({ params: { id: source.id }, body: { used: true } });
+        if (result.error) {
+          toast.error(result.error.error);
+          return;
+        }
+        dismiss();
+        toast.success("Moved to Used");
+      },
+    });
   }
 
   // At this step the project IS the source: its name, framing and object key all

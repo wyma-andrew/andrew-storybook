@@ -54,3 +54,20 @@ Save, tabs and row buttons enlarged (about 40–44px tall, 15px text, bigger
 icons). Titles stay on one line (two-line wrap **rejected, by the user**). Other dialogs keep
 their default sizes.
 - The dialog has an `fg-3` gray border (`line-*` tokens are near-black in the dark theme, too faint) (**by the user**) so it stands out against the dark backdrop.
+
+## 2026-12-26 — Ask to move the source to Used after an upload
+
+**Decision, by the user:** when a new project's video finishes uploading and an
+Unused source has the same name, a confirm dialog asks whether to move it to
+Used. Nothing moves without the user's answer.
+
+- **Replaced, by the user, before it shipped:** moving the source automatically
+  when the project is created. The 2026-12-17 rejection of automatic marking
+  therefore still holds.
+- The match is stricter than the "This project" highlight (`findSourceForFile`):
+  with punctuation and case ignored, the file name must be the start of the
+  source title. Full equality would fail because downloaded file names are cut.
+  If several sources fit (parts of one series), the dialog does not appear.
+- "Keep in Unused" is not remembered; uploading the same video as another new
+  project asks again.
+- Replacing a project's video does not ask. A failed lookup is only logged.

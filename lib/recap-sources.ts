@@ -67,3 +67,27 @@ export function matchScore(source: Pick<RecapSource, "title" | "url">, names: st
     return score >= MATCH_THRESHOLD ? score : 0;
   }));
 }
+
+const MIN_TITLE_KEY_LENGTH = 10;
+
+function titleKey(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/\(\d{1,2}\)/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+}
+
+/**
+ * The one source this file was downloaded from, or null when unsure. Downloaders
+ * cut long titles, so the file name only has to be the start of the title.
+ * Stricter than matchScore because it interrupts with a dialog; see history/recap-sources.md 2026-12-26.
+ */
+export function findSourceForFile<T extends Pick<RecapSource, "title">>(sources: T[], fileName: string): T | null {
+  const key = titleKey(fileName.replace(/\.[a-z0-9]{2,4}$/i, ""));
+  if (key.length < MIN_TITLE_KEY_LENGTH) return null;
+  const exact = sources.filter((source) => titleKey(source.title) === key);
+  if (exact.length) return exact.length === 1 ? exact[0] : null;
+  const matches = sources.filter((source) => {
+    const title = titleKey(source.title);
+    // "Part 1" is not the start of "Part 10".
+    return title.startsWith(key) && !(/\d$/.test(key) && /^\d/.test(title.slice(key.length)));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
