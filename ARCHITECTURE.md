@@ -61,7 +61,7 @@ app/
       movie-recap/             Recap project list + five-step editor (URL: /movie-recap)
     account/                   Email display and password change
     tools/                     Grid of secondary tools; legacy visual-continuity URLs redirect to the Lab
-    visual-continuity/         Buddha Story Studio production project list and /:id generic 3D production editor
+    visual-continuity/         Buddha Stories list, /new create page and /:id generic 3D production editor
     admin/                     User manager: accounts and per-user feature access
     no-access/                 Shown when a feature is not enabled for the account
     labs/voice/                Burmese narration test bench: project list + per-project line editor

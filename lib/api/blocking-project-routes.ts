@@ -5,6 +5,13 @@ import { EMPTY_BLOCKING_STATE, PALACE_BLOCKING_STATE, createApprovedDialogueStat
 
 export type BlockingProjectTable = "blocking_projects" | "visual_continuity_projects";
 
+const NAME_ERROR = "Enter a title of up to 120 characters.";
+
+function projectName(input: unknown) {
+  const name = typeof input === "string" ? input.trim() : "";
+  return name.length <= 120 ? name : "";
+}
+
 export async function listBlockingProjects(table: BlockingProjectTable) {
   const { unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
@@ -18,8 +25,8 @@ export async function createBlockingProject(request: Request, table: BlockingPro
   const { unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
-  if (!name || name.length > 120) return NextResponse.json({ error: "Enter a project name of up to 120 characters." }, { status: 400 });
+  const name = projectName(body?.name);
+  if (!name) return NextResponse.json({ error: NAME_ERROR }, { status: 400 });
   if (table === "visual_continuity_projects" && body?.template !== undefined) return NextResponse.json({ error: "Production projects start empty." }, { status: 400 });
   const db = await supabaseRoute();
   const { data, error } = await db.from(table).insert({ name, state: body?.template === "palace-dialogue" ? PALACE_BLOCKING_STATE : EMPTY_BLOCKING_STATE }).select("id,name,updated_at,revision,state").single();
@@ -28,6 +35,18 @@ export async function createBlockingProject(request: Request, table: BlockingPro
 }
 
 const columns = "id,name,updated_at,revision,state";
+
+// The name is not part of the revisioned state, so a rename leaves the revision
+// alone and cannot conflict with a running analysis or an unsaved edit.
+async function renameBlockingProject(input: unknown, id: string, table: BlockingProjectTable) {
+  const name = projectName(input);
+  if (!name) return NextResponse.json({ error: NAME_ERROR }, { status: 400 });
+  const db = await supabaseRoute();
+  const { data, error } = await db.from(table).update({ name, updated_at: new Date().toISOString() }).eq("id", id).select(columns).maybeSingle();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  return NextResponse.json(data);
+}
 
 export async function getBlockingProject(id: string, table: BlockingProjectTable) {
   const { unauthorized } = await requireFeature("buddha_story_studio");
@@ -43,6 +62,7 @@ export async function updateBlockingProject(request: Request, id: string, table:
   const { unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
+  if (body?.name !== undefined) return renameBlockingProject(body.name, id, table);
   if (!Number.isInteger(body?.revision) || body.revision < 0) return NextResponse.json({ error: "Invalid blocking project state." }, { status: 400 });
   const db = await supabaseRoute();
   const { data: existing, error: readError } = await db.from(table).select("state,revision").eq("id", id).maybeSingle();

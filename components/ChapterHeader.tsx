@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, CircleCheck, CircleAlert, Pencil } from "lucide-react";
-import { Dialog, Input } from "@geckoui/geckoui";
 import { StoryControlsMenu } from "@/components/StoryControlsMenu";
-import { LoadingButton, MiniButton, Button } from "@/components/ui/Button";
+import { MiniButton } from "@/components/ui/Button";
+import { showRenameDialog } from "@/components/RenameDialog";
 import { MobileNavButton } from "@/components/MobileNav";
 import { useRead, useWrite } from "@/lib/spoosh";
 import type { SaveStatus } from "@/components/ScriptEditor";
@@ -20,46 +19,6 @@ const TABS = [
   // numbered ones reads as a settings page rather than the next thing you do.
   { key: "images", label: "4. Images" },
 ] as const;
-
-function RenameStoryForm({
-  currentTitle,
-  onSave,
-  dismiss,
-}: {
-  currentTitle: string;
-  onSave: (next: string) => Promise<void>;
-  dismiss: () => void;
-}) {
-  const [title, setTitle] = useState(currentTitle);
-  const [saving, setSaving] = useState(false);
-
-  async function handleSubmit() {
-    const trimmed = title.trim();
-    if (!trimmed) return;
-    setSaving(true);
-    try {
-      await onSave(trimmed);
-      dismiss();
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div>
-      <h2 className="mb-4 text-[16px] font-semibold">Rename story</h2>
-      <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Story title" />
-      <div className="mt-4 flex justify-end gap-2.5">
-        <Button variant="secondary" onClick={dismiss}>
-          Cancel
-        </Button>
-        <LoadingButton variant="primary" loading={saving} disabled={!title.trim()} onClick={handleSubmit}>
-          Save
-        </LoadingButton>
-      </div>
-    </div>
-  );
-}
 
 export function ChapterHeader({
   storyId,
@@ -80,10 +39,7 @@ export function ChapterHeader({
   }
 
   function openRenameDialog() {
-    Dialog.show({
-      className: "max-w-[420px] w-full",
-      content: ({ dismiss }) => <RenameStoryForm currentTitle={storyTitle} onSave={renameStory} dismiss={dismiss} />,
-    });
+    showRenameDialog({ heading: "Rename story", currentTitle: storyTitle, placeholder: "Story title", onSave: renameStory });
   }
 
   return (

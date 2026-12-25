@@ -674,3 +674,12 @@ Moving between shots, or between 3D Preview and Final image, waited for a full p
 ## 2026-12-25 — Final prompt in a modal
 
 The Flow production panel no longer shows the prompt text. The user rarely reads it, and the read-only text box looked editable. View opens it as plain text in a modal, and Copy prompt sits beside View in the panel footer. Warnings about hidden characters and missing references stay in the panel, so copying without opening the modal does not hide them.
+
+## 2026-12-26 — List, create and rename follow Stories
+
+**Decision, by the user:** Buddha Stories works like Stories. The list no longer has a name field beside a New project button. A dashed "Create Story" card opens `/visual-continuity/new`, and the title is required there. The pencil beside the title in the editor opens the same rename dialog Stories uses (`components/RenameDialog.tsx`). Cards use the Stories card layout. The Lab shares the list and create components, and its Palace Dialogue PoC template moved to the Lab's create page.
+
+- A rename does not raise the project revision, because the name is not part of the saved state. It cannot conflict with a running analysis or an unsaved edit.
+- Delete stays on the card, because this editor has no options menu like Story options. It is still permanent; there is no Trash here.
+- The order is unchanged: last updated first. Stories lists by creation, so a rename moves a Buddha Story to the front.
+- The "Untitled project" default is gone, because a title is now required.

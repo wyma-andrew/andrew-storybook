@@ -30,7 +30,7 @@ export type ApiSchema = {
   "3d-blocking/projects/:id": {
     GET: { data: BlockingProject };
     DELETE: { data: { deleted: boolean; cleanupError?: string } };
-    PATCH: { data: BlockingProject; body: { revision: number; state: BlockingProjectState } | { revision: number; approvedDialogueLocation: NonNullable<BlockingProjectState["locationSpec"]> } | { revision: number; approvedStudioLocation: { locationId: string; locationSpec: NonNullable<BlockingProjectState["locationSpec"]> } } };
+    PATCH: { data: BlockingProject; body: { name: string } | { revision: number; state: BlockingProjectState } | { revision: number; approvedDialogueLocation: NonNullable<BlockingProjectState["locationSpec"]> } | { revision: number; approvedStudioLocation: { locationId: string; locationSpec: NonNullable<BlockingProjectState["locationSpec"]> } } };
   };
   "3d-blocking/plan": {
     POST: { data: { beats: BlockingBeat[]; palaceProject?: BlockingProject }; body: { script: string; characters: CharacterAsset[] } | { palaceProjectId: string; revision: number } | { studioProjectId: string; locationId: string; revision: number } };

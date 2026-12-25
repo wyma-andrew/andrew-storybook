@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
+import { ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
 import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
 import { useWrite } from "@/lib/spoosh";
 import { Button, MiniButton, LinkButton } from "@/components/ui/Button";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
+import { showRenameDialog } from "@/components/RenameDialog";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
@@ -354,6 +355,7 @@ function savedShotView(projectId: string): ShotView | null {
 export function ProductionEditor({ project: initial, legacy }: { project: BlockingProject; legacy?: React.ReactNode }) {
   const [project, setProject] = useState(initial);
   const projectRef = useRef(initial);
+  const { trigger: rename } = useWrite((api) => api("visual-continuity/projects/:id").PATCH());
   const busyRef = useRef(false);
   const stopAnalysisRef = useRef(false);
   const [script, setScript] = useState(productionFrom(initial.state).script);
@@ -588,6 +590,18 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       setZippingReferences(false);
     }
   }
+  async function renameStory(name: string) {
+    const { data, error } = await rename({ params: { id: project.id }, body: { name }, invalidate: ["visual-continuity/projects", `visual-continuity/projects/${project.id}`] });
+    if (!data) {
+      toast.error(error?.error ?? "Could not rename the story.");
+      return false;
+    }
+    projectRef.current = { ...projectRef.current, name: data.name };
+    setProject((current) => ({ ...current, name: data.name }));
+  }
+  function openRenameDialog() {
+    showRenameDialog({ heading: "Rename story", currentTitle: project.name, placeholder: "Story title", maxLength: 120, onSave: renameStory });
+  }
   async function analyzeScript() {
     if (busy || !script.trim()) return;
     if (script !== production.script && !await run("save-script", { script })) return;
@@ -598,8 +612,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     <header className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-2 border-b border-line px-3 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-4 md:px-5 md:py-3.5">
       <div className="flex min-w-0 items-center gap-2 text-[16px] font-medium">
         <MobileNavButton className="-ml-1" />
-        <LinkButton variant="ghost" className="!h-auto !p-1" href="/visual-continuity" aria-label="Back to Buddha Story Studio"><ArrowLeft size={20} /></LinkButton>
+        <LinkButton variant="ghost" className="!h-auto !p-1" href="/visual-continuity" aria-label="Back to Buddha Stories"><ArrowLeft size={20} /></LinkButton>
         <span className="min-w-0 truncate">{project.name}</span>
+        <MiniButton ghost onClick={openRenameDialog} aria-label="Rename story"><Pencil size={13} /></MiniButton>
         {error && script !== production.script ? <CircleAlert size={15} className="shrink-0 text-danger" aria-label="Save failed" /> : busy || script !== production.script ? <Loader2 size={15} className="shrink-0 animate-spin text-fg-3" aria-label="Saving" /> : <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Saved" />}
       </div>
       <nav className="col-span-2 flex min-w-0 justify-self-stretch gap-1 overflow-x-auto rounded-full border border-line bg-panel-3 p-1 md:col-span-1 md:justify-self-center" aria-label="Production workflow">
