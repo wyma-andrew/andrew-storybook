@@ -1,4 +1,4 @@
-import type { DesignGroup, Handheld, Production, PropAsset, Space, Version } from "./model.ts";
+import type { DesignGroup, Handheld, Location, Production, PropAsset, Space, Version } from "./model.ts";
 import { normalizeHandheld } from "./pose-contacts.js";
 import { keyObjectParts, keyObjectRoots } from "./prompts.js";
 
@@ -35,6 +35,59 @@ export function approvedLocationReference(production: Production, propId: string
   return new Set(assets.map(asset => asset.image.path)).size === 1 ? assets[0] : undefined;
 }
 
+/** The version used for new scenes and restaging: the operator's choice, otherwise the newest. */
+export function activeVersion(location?: Location) {
+  return location?.versions.find(version => version.id === location.activeVersionId) ?? location?.versions.at(-1);
+}
+
+const sharesMaster = (one: Version, other: Version) => one.references.some(item => other.references.some(ref => ref.path === item.path));
+
+/**
+ * Makes a version the active one. Material and object images follow from the closest earlier version that has them.
+ * Images of objects found only in the location need a shared master image, because their design came from it.
+ */
+export function activateVersion(production: Production, locationId: string, version: Version) {
+  const location = production.locations.find(item => item.id === locationId)!;
+  const sources = [...new Set([activeVersion(location), ...location.versions.toReversed()])].filter(item => item !== undefined);
+  const material = sources.find(source => source.material && sharesMaster(source, version))?.material;
+  if (material) version.material ??= material;
+  location.versions.push(version);
+  delete location.candidate;
+  delete location.activeVersionId;
+  const linked = associateProps(production);
+  const target = linked.locations.find(item => item.id === locationId)!.versions.at(-1)!;
+  const fromLocation = new Map(linked.props.filter(prop => prop.source === "location").map(prop => [prop.id!, normalize(prop.name)]));
+  const named = (item: Version, name?: string) => Object.keys(item.propAssociations ?? {}).filter(id => name && fromLocation.get(id) === name);
+  version.keyObjects = { ...target.keyObjects };
+  for (const propId of Object.keys(target.propAssociations ?? {})) {
+    if (version.keyObjects[propId]) continue;
+    const name = fromLocation.get(propId);
+    for (const source of sources) {
+      if (name && !sharesMaster(source, version)) continue;
+      const sameName = name && named(target, name).length === 1 ? named(source, name) : [];
+      const asset = source.keyObjects?.[propId] ?? (sameName.length === 1 ? source.keyObjects?.[sameName[0]] : undefined);
+      if (asset?.image.path) { version.keyObjects[propId] = asset; break; }
+    }
+  }
+}
+
+/** Reference images an earlier version has and the active one lacks, so nothing is dropped unnoticed. */
+export function missingCarryover(production: Production, location: Location) {
+  const active = activeVersion(location);
+  if (!active) return [];
+  const nameOf = (id: string) => production.props.find(prop => prop.id === id)?.name ?? id;
+  const images = (version: Version) => Object.entries(version.keyObjects ?? {}).filter(([id, asset]) => asset.image.path && version.propAssociations?.[id]).map(([id]) => nameOf(id));
+  const current = new Set(images(active));
+  const earlier = location.versions.slice(0, location.versions.indexOf(active)).toReversed();
+  const lost = new Map<string, number>();
+  for (const version of earlier) {
+    const number = location.versions.indexOf(version) + 1;
+    if (version.material && !active.material && !lost.has("Material sheet")) lost.set("Material sheet", number);
+    for (const name of images(version)) if (!current.has(name) && !lost.has(name)) lost.set(name, number);
+  }
+  return [...lost].map(([name, number]) => `${name}: the image from version ${number} does not carry over to this version.`);
+}
+
 export function validatedDesignGroups(space: Space, raw: unknown) {
   const roots = new Set(keyObjectRoots(space).map(part => part.id));
   const groups: DesignGroup[] = [];
@@ -55,6 +108,7 @@ export function validatedDesignGroups(space: Space, raw: unknown) {
   return { groups, warnings };
 }
 
+const SAVED_MATCH = 1000;
 type Candidate = DesignGroup & { important: boolean };
 export function objectDesignGroups(version: Version): Candidate[] {
   const roots = keyObjectRoots(version.space);
@@ -111,7 +165,7 @@ export function associateProps(production: Production): Production {
     const matches = records.flatMap(record => {
       const saved = record.version.propAssociations?.[prop.id];
       const roots = new Set(keyObjectRoots(record.version.space).map(part => part.id));
-      if (saved?.length && saved.every(id => roots.has(id))) return [{ record, rootIds: saved, score: 1000 }];
+      if (saved?.length && saved.every(id => roots.has(id))) return [{ record, rootIds: saved, score: SAVED_MATCH }];
       const ranked = record.groups.map(group => ({ rootIds: group.rootIds, score: matchScore(prop, group) })).filter(item => item.score > 0);
       const maximum = Math.max(0, ...ranked.map(item => item.score));
       return ranked.filter(item => item.score === maximum).map(item => ({ record, ...item }));
@@ -124,7 +178,12 @@ export function associateProps(production: Production): Production {
     const conflict = proposals.some(other => other.prop !== prop && other.unique && other.matches.some(candidate =>
       matches.some(match => match.record === candidate.record && match.rootIds.some(id => candidate.rootIds.includes(id)))));
     if (!unique || conflict) {
-      prop.associationWarning = matches.length ? "Multiple possible 3D objects; association needs review." : "No confirmed object in an approved location.";
+      prop.associationWarning = matches.length ? "Multiple possible 3D objects; association needs review." : "No matching object in a 3D location.";
+      // An unclear match in another version must not detach the object from scenes pinned to this one.
+      for (const { record, rootIds, score } of matches) if (score === SAVED_MATCH && rootIds.every(id => !claimed.get(record)!.has(id))) {
+        record.associations[prop.id] = [...rootIds];
+        rootIds.forEach(id => claimed.get(record)!.add(id));
+      }
       continue;
     }
     for (const { record, rootIds } of matches) {

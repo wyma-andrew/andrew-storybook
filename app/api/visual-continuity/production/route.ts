@@ -4,10 +4,10 @@ import { supabaseRoute } from "@/lib/supabase/route";
 import { dhammaCodexConfig, runProductionJob } from "@/lib/dhamma-codex";
 import { characterExtractionInstructions, mergeExtractedCharacters } from "@/lib/3d-blocking-planner";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { productionFrom, mergeScenes, planContext, LANGUAGE_RULE, SHOT_TYPES, UNSHOWN_RULE, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location } from "@/lib/production-3d/model";
-import { compileSpace } from "@/lib/production-3d/space.js";
+import { productionFrom, mergeScenes, planContext, LANGUAGE_RULE, SHOT_TYPES, UNSHOWN_RULE, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location, type Version } from "@/lib/production-3d/model";
+import { compileSpace, isEmptySpace } from "@/lib/production-3d/space.js";
 import { HOLDS, normalizeHandheld } from "@/lib/production-3d/pose-contacts.js";
-import { approvedLocationReference, associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
+import { activateVersion, activeVersion, approvedLocationReference, associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
 
 export const maxDuration = 300;
 const bucket = "studio-references";
@@ -116,13 +116,16 @@ export async function POST(request: Request) {
         }));
         const raw = await job("location", "Reference view directions: " + JSON.stringify(location.references.map((ref) => ref.direction)), images);
         const space = compileSpace(raw, location.id, location.name);
+        if (isEmptySpace(space)) throw Error("The analysis returned no usable 3D structure. Nothing was changed.");
         const { groups, warnings } = validatedDesignGroups(space, raw.designGroups);
-        location.candidate = { id: crypto.randomUUID(), space, references: [...location.references], designGroups: groups, associationWarnings: warnings };
+        const version: Version = { id: crypto.randomUUID(), space, references: [...location.references], designGroups: groups, associationWarnings: warnings };
+        if (space.incomplete) location.candidate = version;
+        else activateVersion(production, location.id, version);
         break;
       }
       case "edit-location-part": {
         if (!location) throw Error("Location not found.");
-        const base = location.candidate ?? location.versions.at(-1);
+        const base = location.candidate ?? activeVersion(location);
         if (!base) throw Error("Analyze the location first.");
         const candidate = structuredClone(base);
         if (!location.candidate) { candidate.id = crypto.randomUUID(); delete candidate.material; delete candidate.keyObjects; delete candidate.propAssociations; }
@@ -141,12 +144,20 @@ export async function POST(request: Request) {
       }
       case "approve":
         if (!location?.candidate) throw Error("Analyze the location first.");
-        location.versions.push(location.candidate);
+        delete location.candidate.space.incomplete;
+        activateVersion(production, location.id, location.candidate);
+        break;
+      case "discard-candidate":
+        if (!location?.candidate) throw Error("No 3D draft to discard.");
         delete location.candidate;
+        break;
+      case "use-version":
+        if (!location?.versions.some((item) => item.id === body.versionId)) throw Error("Location version not found.");
+        location.activeVersionId = body.versionId;
         break;
       case "upload-material": {
         const version = location?.versions.find((item) => item.id === body.versionId);
-        if (!version) throw Error("Approve a location first.");
+        if (!version) throw Error("Analyze the location first.");
         version.material = await upload();
         break;
       }
@@ -155,7 +166,7 @@ export async function POST(request: Request) {
         const prop = production.props.find(item => item.id === body.propId);
         const version = location?.versions.find(item => item.id === body.versionId);
         const standalone = body.locationId === undefined && body.versionId === undefined;
-        if (!prop?.id || (standalone ? !prop.handheld : !version?.propAssociations?.[prop.id]?.length)) throw Error("No associated prop in this approved location.");
+        if (!prop?.id || (standalone ? !prop.handheld : !version?.propAssociations?.[prop.id]?.length)) throw Error("No associated prop in this location version.");
         const previous = standalone ? prop.reference : version!.keyObjects?.[prop.id];
         if (body.action === "approve-key-object" && (!previous?.image.path || typeof body.approved !== "boolean")) throw Error("Upload a key object reference first.");
         const asset = body.action === "upload-key-object" ? { image: await upload(), approved: true } : { ...previous!, approved: body.approved as boolean };
@@ -180,7 +191,7 @@ export async function POST(request: Request) {
       }
       case "scenes": {
         if (production.extractedScript !== production.script) throw Error("Extract assets from the saved narrative first.");
-        if (!production.locations.length || production.locations.some((item) => !item.versions.length)) throw Error("Approve each location first.");
+        if (!production.locations.length || production.locations.some((item) => !item.versions.length)) throw Error("Every location needs an active 3D version first.");
         const output = await job("scenes", "Plan the entire narrative in chronological order, splitting each distinct action or time/location change into a scene. Give every scene one or more cinematic shots. Honor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). When the narrative places someone beside or under a named thing, anchor them to that part with a relative placement, not to the broad ground. Set movement to stay when the actor remains where the previous scene in the same location left them, and to move when the narrative has them arrive, enter, approach, leave or relocate, or cross the space to reach someone. For an arrival or entry, use walk and anchor them to the doorway, step or path they come through, facing where they are heading; anchor them beside the person or object they approach only once they reach it. For a departure, use walk at the way out, facing where they go. Use sit-cross-legged with placement on for folded legs on a floor or a wide level seat, and sit-seat for legs hanging down. When the narrative has an actor holding a prop that has handheld data, set held.propId to its exact ID and hold to carry or offer (extended toward the facing character); otherwise use an empty propId with carry. Keep held on that actor in each scene until the narrative puts down or hands over the prop, with one holder per prop in a scene. Set freeHands to the number of empty hands the actor's action needs (none, one or both), even when it conflicts with a held prop; do not drop, duplicate or pass on the prop to resolve it. For each shot choose type, action, focusId and shoulderId (empty if absent). focusId is a character ID, a part ID, or the ID of a prop held in that scene. " + UNSHOWN_RULE + " " + LANGUAGE_RULE + " Every scene needs a lighting description: start from the location's lighting, repeat it while the time and weather stay the same, and set lightingChanges to true only when the narrative changes them. Leave dialogue empty when absent. Characters may be absent in establishing shots. Return all scenes and all shots.\nContext: " + JSON.stringify(planContext(production)) + "\nNarrative: " + production.script);
         production.scenes = mergeScenes(output, production);
         production.workspace = { step: "Storyboard", shotId: production.scenes[0]?.shots[0]?.id, previewTab: "blocking" };
@@ -188,7 +199,7 @@ export async function POST(request: Request) {
       }
       case "restage":
         if (!scene) throw Error("Scene not found.");
-        scene.versionId = production.locations.find((item) => item.id === scene.locationId)?.versions.at(-1)?.id ?? scene.versionId;
+        scene.versionId = activeVersion(production.locations.find((item) => item.id === scene.locationId))?.id ?? scene.versionId;
         for (const actor of scene.actors) delete actor.mark;
         break;
       case "edit-shot":

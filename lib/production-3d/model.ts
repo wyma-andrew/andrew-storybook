@@ -1,7 +1,7 @@
 import type { BlockingProjectState } from "../3d-blocking-project.ts";
 import type { CharacterAsset } from "../3d-blocking-planner.ts";
 import { compileSpace, locationLighting } from "./space.js";
-import { associateProps } from "./prop-associations.ts";
+import { activeVersion, associateProps } from "./prop-associations.ts";
 import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
 import { cleanUnshown, continueStaging, validLighting } from "./continuity.js";
 
@@ -12,7 +12,7 @@ export type KeyObjectReference = { image: ImageRef; approved: boolean };
 export type PropAsset = { id?: string; name: string; description: string; source?: "location"; associationWarning?: string; handheld?: Handheld; handheldSource?: "ai" | "manual"; reference?: KeyObjectReference };
 export type DesignGroup = { name: string; description: string; rootIds: string[]; aliases?: string[] };
 export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef; keyObjects?: Record<string, KeyObjectReference>; designGroups?: DesignGroup[]; propAssociations?: Record<string, string[]>; associationWarnings?: string[] };
-export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; candidate?: Version };
+export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; activeVersionId?: string; candidate?: Version };
 export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: number; grip: "two-hands" | "one-hand"; color: string };
 export type HeldProp = { propId: string; hold: string };
 export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] } };
@@ -61,9 +61,11 @@ export const sceneSchema = object({ scenes: array(object({
 export function planContext(production: Production) {
   return {
     characters: production.characters.map(({ id, name }) => ({ id, name })),
-    locations: production.locations.map((location) => ({ id: location.id, name: location.name, description: location.description,
-      lighting: location.versions.length ? locationLighting(location.versions.at(-1)!.space) : "",
-      parts: location.versions.at(-1)?.space.parts.map(({ id, name, kind, usable }) => ({ id, name, kind, usable })) ?? [] })),
+    locations: production.locations.map((location) => {
+      const space = activeVersion(location)?.space;
+      return { id: location.id, name: location.name, description: location.description, lighting: space ? locationLighting(space) : "",
+        parts: space?.parts.map(({ id, name, kind, usable }) => ({ id, name, kind, usable })) ?? [] };
+    }),
     props: production.props.map(({ id, name, description, handheld }) => ({ id, name, description, ...(handheld ? { handheld } : {}) })),
   };
 }
@@ -79,8 +81,8 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
   let previousLocation = "";
   return scenes.map((scene) => {
     const location = production.locations.find((item) => item.id === scene.locationId);
-    const version = location?.versions.at(-1);
-    if (!location || !version || !Array.isArray(scene.actors) || !Array.isArray(scene.shots) || !scene.shots.length) throw Error("Invalid scene or unapproved location.");
+    const version = activeVersion(location);
+    if (!location || !version || !Array.isArray(scene.actors) || !Array.isArray(scene.shots) || !scene.shots.length) throw Error("Invalid scene or location without a 3D version.");
     if (location.id !== previousLocation) placed = new Map();
     previousLocation = location.id;
     const planned = scene.actors.filter((actor) => production.characters.some((character) => character.id === actor.characterId));

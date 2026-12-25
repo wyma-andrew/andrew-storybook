@@ -30,8 +30,8 @@ vi.mock("@/lib/supabase/route", () => ({ supabaseRoute: async () => ({
 
 import { POST } from "@/app/api/visual-continuity/production/route";
 import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
-import { LANGUAGE_RULE, productionFrom, UNSHOWN_RULE, type Production } from "./model";
-import { mergePropAssets } from "./prop-associations";
+import { LANGUAGE_RULE, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
+import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
 import { resolveShot } from "./shot.js";
 import { compileSpace } from "./space.js";
@@ -63,12 +63,12 @@ it("saves a full generic story with private masters, version pinning and final i
   await run("upload-master", { locationId, image, direction: "Front" });
   await run("upload-master", { locationId, image, direction: "Left" });
   await run("upload-character", { characterId, image });
-  mock.job.mockResolvedValueOnce({ setting: "exterior", bounds: [12, 5, 12], parts: [] });
-  const draft = await run("analyze", { locationId });
-  expect(draft.locations[0].candidate?.space.parts[0].kind).toBe("ground");
+  mock.job.mockResolvedValueOnce({ setting: "exterior", bounds: [12, 5, 12], architectureReview: [], parts: [{ id: "ground", kind: "ground", name: "Ground", position: [0, -0.05, 0], yawDeg: 0, dimensions: [12, 0.1, 12] }] });
+  const analyzed = await run("analyze", { locationId });
+  expect(analyzed.locations[0].candidate).toBeUndefined();
+  expect(analyzed.locations[0].versions[0].space.parts[0].kind).toBe("ground");
   expect(mock.job.mock.calls.at(-1)?.[4]).toEqual([image, image]);
-  const approved = await run("approve", { locationId });
-  const versionId = approved.locations[0].versions[0].id;
+  const versionId = analyzed.locations[0].versions[0].id;
   await run("upload-material", { locationId, versionId, image });
   mock.job.mockResolvedValueOnce({ scenes: [{ locationId, action: "Traveler walks", dialogue: "", lighting: "", actors: [{ characterId, partId: "ground", pose: "walk", placement: "on", facingId: "" }], shots: [{ type: "wide", action: "Traveler walks through clearing", focusId: characterId, shoulderId: "", unshown: ["Traveler waves"] }] }] });
   const planned = await run("scenes");
@@ -210,4 +210,77 @@ it("reuses an approved location image when a matched prop becomes handheld", asy
   const saved = productionFrom((mock.row as unknown as BlockingProject).state);
   expect(saved.props[0]).toMatchObject({ reference, handheld: { shape: "vessel", size: 0.28 }, handheldSource: "manual" });
   expect(saved.locations[0].versions[0].keyObjects?.["prop-jar"]).toEqual(reference);
+});
+
+it("activates complete analyses and protects the active version, its images and pinned scenes", async () => {
+  const part = (id: string, kind: string, name: string, x: number) => ({ id, kind, name, shape: "box", position: [x, 0.5, 0], yawDeg: 0, dimensions: kind === "ground" ? [12, 0.1, 12] : [1, 1, 1] });
+  const analysis = (urn: string, extra: Record<string, unknown> = {}) => ({ setting: "exterior", bounds: [12, 5, 12], architectureReview: [],
+    parts: [part("ground", "ground", "Ground", 0), part(urn, "prop", "Clay urn", 2), part("cart", "prop", "Cart", -2)],
+    designGroups: [{ name: "Clay urn", description: "Clay", rootIds: [urn] }], ...extra });
+  const state = structuredClone(EMPTY_BLOCKING_STATE);
+  const production = productionFrom(state);
+  production.props = [{ id: "cart", name: "Cart", description: "" }];
+  production.locations = [{ id: "yard", name: "Yard", description: "", references: [{ path: "a.jpg", direction: "Front" }], versions: [] }];
+  mock.files.set("a.jpg", new Uint8Array([255, 216])).set("b.jpg", new Uint8Array([255, 216]));
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...state, production } };
+  const post = async (action: string, details: Record<string, unknown> = {}) => {
+    const { revision } = mock.row;
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision, action, locationId: "yard", ...details }) }));
+    return { status: response.status, payload: await response.json() };
+  };
+  const saved = () => productionFrom((mock.row as unknown as BlockingProject).state);
+  const run = async (action: string, details = {}) => {
+    const { status, payload } = await post(action, details);
+    expect(status, JSON.stringify(payload)).toBe(200);
+    return saved().locations[0];
+  };
+  const analyze = (raw: unknown) => { mock.job.mockResolvedValueOnce(raw); return run("analyze"); };
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+
+  let yard = await analyze(analysis("urn"));
+  const first = yard.versions[0];
+  const urnId = saved().props.find((prop) => prop.source === "location")!.id!;
+  await run("upload-material", { versionId: first.id, image });
+  await run("upload-key-object", { versionId: first.id, propId: "cart", image });
+  await run("upload-key-object", { versionId: first.id, propId: urnId, image });
+  yard = await run("approve-key-object", { versionId: first.id, propId: urnId, approved: false });
+  const { material, keyObjects } = yard.versions[0];
+  const live = (mock.row as unknown as BlockingProject).state.production!;
+  live.scenes = [{ id: "scene", locationId: "yard", versionId: first.id, action: "", dialogue: "", lighting: "", actors: [], shots: [] }];
+
+  const before = structuredClone(mock.row);
+  for (const parts of [[], [{ id: "broken", kind: "wall" }]]) {
+    mock.job.mockResolvedValueOnce(analysis("urn", { parts }));
+    expect(await post("analyze")).toMatchObject({ status: 400 });
+  }
+  mock.job.mockRejectedValueOnce(Error("offline"));
+  expect((await post("analyze")).status).toBe(400);
+  expect(mock.row).toEqual(before);
+
+  yard = await analyze(analysis("urn", { architectureReview: [{ kind: "wall", status: "omitted", note: "Long wall" }] }));
+  expect(yard.candidate?.space.incomplete).toEqual(["Architecture — wall omitted: Long wall."]);
+  expect(yard.versions).toHaveLength(1);
+  expect(planContext(saved()).locations[0].parts).toHaveLength(3);
+  expect((await run("discard-candidate")).candidate).toBeUndefined();
+
+  yard = await analyze(analysis("vase"));
+  const second = yard.versions[1];
+  expect(activeVersion(yard)!.id).toBe(second.id);
+  expect(second.material).toEqual(material);
+  expect(second.keyObjects!.cart).toEqual(keyObjects!.cart);
+  expect(Object.values(second.keyObjects!)).toContainEqual({ ...keyObjects![urnId], approved: false });
+  expect(missingCarryover(saved(), yard)).toEqual([]);
+  expect(saved().scenes[0].versionId).toBe(first.id);
+
+  yard = await run("use-version", { versionId: first.id });
+  expect(activeVersion(yard)!.id).toBe(first.id);
+  expect((await post("use-version", { versionId: "other" })).status).toBe(400);
+
+  (mock.row as unknown as BlockingProject).state.production!.locations[0].references = [{ path: "b.jpg", direction: "Front" }];
+  yard = await analyze(analysis("urn", { parts: [part("ground", "ground", "Ground", 0), part("one", "prop", "Cart", 2), { ...part("two", "prop", "Cart", 4), dimensions: [2, 2, 2] }], designGroups: [] }));
+  const third = yard.versions[2];
+  expect(activeVersion(yard)!.id).toBe(third.id);
+  expect(third.material).toBeUndefined();
+  expect(missingCarryover(saved(), yard).map((message) => message.split(":")[0])).toEqual(["Material sheet", "Cart", "Clay urn"]);
+  expect(yard.versions[0]).toMatchObject({ propAssociations: { cart: ["cart"] }, keyObjects });
 });

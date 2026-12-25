@@ -11,6 +11,7 @@ import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
+import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
 import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, referenceFileName, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
 import { renderShot } from "@/lib/production-3d/render.js";
@@ -161,6 +162,10 @@ function HandheldReference({ prop, project, busy, run }: { prop: PropAsset; proj
 }
 
 function PropReferenceCard({ prop, production, project, busy, run }: { prop: PropAsset; production: Production; project: BlockingProject; busy: boolean; run: Run }) {
+  const hasLocationVersion = production.locations.some(location => location.versions.length > 0);
+  const matchMessage = prop.associationWarning === "Multiple possible 3D objects; association needs review."
+    ? "ကိုက်ညီနိုင်တဲ့ 3D ပစ္စည်း တစ်ခုထက်ပိုပြီး တွေ့ပါတယ်။ ဘယ်ပစ္စည်းနဲ့ ချိတ်ရမလဲ ပြန်စစ်ဖို့ လိုပါတယ်။"
+    : "3D နေရာတွေမှာ ဒီပစ္စည်းနဲ့ ကိုက်ညီတဲ့ 3D ပစ္စည်း မတွေ့သေးပါဘူး။";
   const bindings = production.locations.flatMap(location => location.versions.flatMap((version, index) => {
     const rootIds = prop.id ? version.propAssociations?.[prop.id] : undefined;
     return rootIds?.length ? [{ location, version, index, rootIds }] : [];
@@ -168,7 +173,11 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
   return <article className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
     <h3 className="font-semibold">{prop.name}</h3>
     <p className="text-sm text-fg-2">{prop.description}</p>
-    {!bindings.length && !prop.handheld && <p className="text-xs text-warn">{prop.associationWarning ?? "Approve the associated 3D location first."}</p>}
+    {!bindings.length && !prop.handheld && (
+      hasLocationVersion
+        ? <p className="text-xs text-warn">{matchMessage}</p>
+        : <p className="text-xs text-fg-2">3D နေရာ တည်ဆောက်ပြီးရင် ဒီပစ္စည်းနဲ့ ကိုက်ညီတဲ့ 3D ပစ္စည်း ရှိမရှိ စစ်ပေးပါမယ်။</p>
+    )}
     {!bindings.length && <Copy value={`Photorealistic isolated reference of ${prop.name}: ${prop.description}. Plain neutral background.`} />}
     {prop.id && prop.source !== "location" && <HandheldReference key={JSON.stringify(prop.handheld)} prop={prop} project={project} busy={busy} run={run} />}
     {bindings.map(({ location, version, index, rootIds }) => {
@@ -325,8 +334,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         setStep("Assets");
       }
       if (action === "analyze") {
-        const candidate = saved.locations.find((item) => item.id === details.locationId)?.candidate;
-        logTerminalEvent(`3D location compiled: ${candidate?.space.parts.length ?? 0} parts, ${candidate ? locationWarnings(candidate.space).length : 0} warnings. Ready for visual approval.`);
+        const analyzed = saved.locations.find((item) => item.id === details.locationId);
+        const result = analyzed?.candidate ?? activeVersion(analyzed);
+        logTerminalEvent(`3D location compiled: ${result?.space.parts.length ?? 0} parts, ${result ? locationWarnings(result.space).length : 0} warnings. ${analyzed?.candidate ? "Needs review before use." : `Version ${analyzed?.versions.length} is active.`}`);
       }
       if (action === "scenes") {
         logTerminalEvent(`Storyboard saved: ${saved.scenes.length} scenes, ${saved.scenes.reduce((count, scene) => count + scene.shots.length, 0)} shots.`);
@@ -409,7 +419,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           return;
         }
       }
-      logTerminalEvent(`${label} complete: ${ids.length} locations ready for review.`);
+      logTerminalEvent(`${label} complete: ${ids.length} locations analyzed.`);
     } finally {
       setBatchProgress(null);
     }
@@ -417,7 +427,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   function confirmReanalyzeAll() {
     ConfirmDialog.show({
       title: "Re-analyze all locations?",
-      content: `Runs one AI request for each of ${analyzableLocations.length} location(s). Unapproved 3D drafts and their edits are replaced. Approved versions are kept, but every new draft needs approval before scenes can be generated.`,
+      content: `Runs one AI request for each of ${analyzableLocations.length} location(s). Complete results become active and unsaved 3D drafts are replaced. Earlier versions are kept, and existing scenes do not change.`,
       confirmButtonLabel: "Re-analyze All",
       cancelButtonLabel: "Cancel",
       onConfirm: ({ dismiss }) => {
@@ -492,7 +502,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       </>}
       {step === "Locations" && <>
         <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `Analyzing ${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze All (${analyzableLocations.length})` : `Analyze All (${pendingLocations.length})`}</Button>
-        <ToolbarButton disabled={busy || !production.locations.length || production.locations.some((item) => !item.versions.length || item.candidate || pendingLocations.includes(item))} onClick={() => void run("scenes")} >Generate scenes & shots <ArrowRight size={13} /></ToolbarButton>
+        <ToolbarButton disabled={busy || !production.locations.length || production.locations.some((item) => !item.versions.length || pendingLocations.includes(item))} onClick={() => void run("scenes")} >Generate scenes & shots <ArrowRight size={13} /></ToolbarButton>
       </>}
       {step === "Storyboard" && <>
         <span className="text-xs text-fg-2">{production.scenes.length} scenes · {shots.length} shots</span>
@@ -550,14 +560,16 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       </section>}
     </div>}
     {step === "Locations" && <div className="space-y-4">
-      <SectionHead title="3D Locations" count={`${production.locations.filter((item) => item.versions.length && !item.candidate && !pendingLocations.includes(item)).length} / ${production.locations.length} approved`} />
+      <SectionHead title="3D Locations" count={`${production.locations.filter((item) => item.versions.length && !pendingLocations.includes(item)).length} / ${production.locations.length} ready`} />
       {!production.locations.length && <p className="text-sm text-fg-2">Extract locations and upload master images in Assets.</p>}
       {production.locations.map((item) => {
-        const candidate = item.candidate ?? item.versions.at(-1);
+        const active = activeVersion(item);
+        const candidate = item.candidate ?? active;
+        const missingImages = item.candidate ? [] : missingCarryover(production, item);
         const master = candidate?.references[0] ?? item.references[0];
         return <section className={panel} key={item.id}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-            <div><h2 className="font-semibold">{item.name}</h2><p className="mt-1 text-xs text-fg-2">{item.references.length} master images · {item.versions.length} approved versions</p></div>
+            <div><h2 className="font-semibold">{item.name}</h2><p className="mt-1 text-xs text-fg-2">{item.references.length} master images · {item.versions.length} {item.versions.length === 1 ? "version" : "versions"}</p></div>
             <Button variant="secondary" size="sm" disabled={busy || !item.references.length} onClick={() => void run("analyze", { locationId: item.id })}>
               {runningAction?.action === "analyze" && runningAction.locationId === item.id ? <><Loader2 size={14} className="animate-spin" /> Analyzing…</> : <><Sparkles size={14} /> {candidate ? "Re-analyze" : "Analyze master images"}</>}
             </Button>
@@ -576,7 +588,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             <div className="min-w-0 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-medium">3D location</h3>
-                {candidate && <span className="text-xs text-fg-2">{item.candidate ? "Draft" : "Approved"}</span>}
+                {candidate && <span className={item.candidate?.space.incomplete ? "text-xs text-warn" : "text-xs text-fg-2"}>{item.candidate ? item.candidate.space.incomplete ? "Needs review" : "Draft" : `Version ${item.versions.indexOf(candidate) + 1} · Active`}</span>}
               </div>
               <div className="overflow-hidden rounded-md border border-line bg-sunken">
                 {candidate ? <Preview version={candidate} characters={production.characters} downloadable /> :
@@ -585,8 +597,16 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             </div>
           </div>
           {candidate && <>
-            {item.candidate ? <div className="flex justify-end border-t border-line pt-3"><Button variant="primary" size="sm" disabled={busy} onClick={() => void run("approve", { locationId: item.id })}><CheckCircle2 size={14} /> Approve 3D location</Button></div> :
+            {item.candidate ? <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+              <p className="text-xs text-fg-2">{item.candidate.space.incomplete ? "This result is incomplete. " : ""}{active ? `Version ${item.versions.indexOf(active) + 1} stays active until you use this one.` : "This location has no active version yet."}</p>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run("discard-candidate", { locationId: item.id })}>Discard</Button>
+                <Button variant="primary" size="sm" disabled={busy} onClick={() => void run("approve", { locationId: item.id })}><CheckCircle2 size={14} /> {item.candidate.space.incomplete ? "Use anyway" : "Use this version"}</Button>
+              </div>
+            </div> :
               <div className="space-y-3 border-t border-line pt-3">
+                {item.versions.length > 1 && <label className="block max-w-48 text-xs text-fg-2">Active version<Select value={candidate.id} onChange={(versionId) => void run("use-version", { locationId: item.id, versionId })} disabled={busy}>{item.versions.map((version, index) => <SelectOption key={version.id} value={version.id} label={`Version ${index + 1}`} />)}</Select></label>}
+                {missingImages.map((message) => <p key={message} className="text-xs text-warn">{message}</p>)}
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Environment material sheet</h3><Copy value={materialSheetPrompt(candidate.space)} label="Copy prompt" /></div>
                 {candidate.material && <Reference image={candidate.material} project={project} label="Environment Material Reference" downloadName={`${item.name}-materials`} />}
                 <Upload disabled={busy} label={candidate.material ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-material", { locationId: item.id, versionId: candidate.id, image })} />
@@ -693,7 +713,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   {actor.held && <label className="min-w-0 text-xs text-fg-2">Hold<Select value={actor.held.hold} onChange={(hold) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, held: { propId: actor.held?.propId, hold } })} disabled={busy}>{HOLDS.map((hold) => <SelectOption key={hold} value={hold} label={hold} />)}</Select></label>}
                 </div>
               </div>)}
-              {location.versions.at(-1)?.id !== version.id && <Button variant="secondary" disabled={busy} onClick={() => void run("restage", { sceneId: current.scene.id })}>Restage using latest location</Button>}
+              {activeVersion(location)?.id !== version.id && <Button variant="secondary" disabled={busy} onClick={() => void run("restage", { sceneId: current.scene.id })}>Restage using active location</Button>}
             </div>
             <div className="space-y-3 p-4">
               <h3 className="text-sm font-semibold">Shot details</h3>
@@ -734,7 +754,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             </div>
           </aside>
         </> : <section className="rounded-lg border border-line-2 bg-panel p-6 text-sm text-fg-2 @min-[740px]:col-span-1 @min-[1080px]:col-span-2">
-          {current ? "This scene has no approved 3D location." : "Your storyboard will appear here once scenes and shots have been generated."}
+          {current ? "This scene has no 3D location." : "Your storyboard will appear here once scenes and shots have been generated."}
         </section>}
       </div>
     </div>}

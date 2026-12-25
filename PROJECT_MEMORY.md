@@ -75,8 +75,9 @@ and earlier experiments are in `history/`, especially
 - Required workflow: Script → Assets → 3D Locations → Storyboard → manual
   Flow rendering and result upload. Generic locations only; Palace/Forest and
   King/Minister-specific renderers are legacy.
-- Analyze each Location from its own 1–4 directional reference images, approve
-  an immutable reusable 3D version, and pin each scene to its version until
+- Analyze each Location from its own 1–4 directional reference images. A
+  complete result becomes the active immutable 3D version; an incomplete one is
+  held as Needs review and the previous version stays active. Pin each scene to its version until
   explicitly restaged. Preserve visible major architecture and actual openings;
   omit fine decoration. No geometry is mandatory when absent from the image.
 - Use generic parts with stable IDs, dimensions, transforms, parent relationships,
@@ -106,7 +107,9 @@ and earlier experiments are in `history/`, especially
 - Prop Assets have persistent IDs; approved location versions map each prop design
   to one or more root IDs plus descendants. Shared designs reuse one reference
   without changing instance transforms. The Assets tab owns isolated reference
-  prompts, upload and approval. Replacing an image resets approval.
+  prompts and uploads. An uploaded or replaced image is in use at once, with an
+  optional Use image / Don't use control. AI fills handheld form, size, grip and
+  color; operator values always win.
 - Analyzer supplies design groups and aliases in its existing response. Legacy
   versions resolve clear matches locally; ambiguity produces warnings. No
   additional AI call or individual geometry-root selection is required.
@@ -120,7 +123,8 @@ and earlier experiments are in `history/`, especially
 - Approved 3-pane Storyboard: scene/shot rail, 3D/final preview and controls,
   ordered Flow references/prompt/upload inspector. Workspace selection is saved.
 - Analyze All processes pending locations sequentially; when none are pending,
-  confirmed Re-analyze All replaces drafts while keeping approved versions.
+  confirmed Re-analyze All replaces drafts while keeping earlier versions, which
+  can be made active again.
 - Dedicated full-width image drop/upload row; reference copy icons copy names
   without numbering. Individual downloads follow displayed names plus shot
   numbering; bulk ZIP contains Original 3D frames and uploaded final images.
@@ -138,6 +142,8 @@ and earlier experiments are in `history/`, especially
   reset, or regenerate existing project data without user approval.
 
 ## Change log (recent decisions)
+
+- 2026-12-25: Automatic by default. Uploaded object images and complete 3D locations are active at once; review is for unresolved problems only. Replaces the earlier approval rules.
 
 - 2026-12-25: Render-only architectural boundary PoC ready for review.
 

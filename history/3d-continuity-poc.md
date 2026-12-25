@@ -229,6 +229,8 @@ The user selected the three-pane workstation from the standalone HTML/CSS concep
 
 ## 2026-12-22 — Location approval comparison
 
+_Approval rule superseded by "Automatic by default, phase 2" (2026-12-25)._
+
 Display the primary master reference beside its 3D location preview during location editing and approval. Use the reference pinned to the displayed location version, so review compares the same physical source as the analyzer camera; stack the images on narrow screens.
 
 ## 2026-12-22 — Generic Terminal CLI job visibility
@@ -236,6 +238,8 @@ Display the primary master reference beside its 3D location preview during locat
 The generic production endpoint uses the same in-session Terminal CLI panel log as legacy blocking. Asset extraction, master-image analysis and scene/shot generation record their start, saved result counts or failure; the panel scrolls to the newest event. Ordinary project saves and image uploads do not appear as AI jobs.
 
 ## 2026-12-22 — Optional advanced geometry
+
+_Approval rule superseded by "Automatic by default, phase 2" (2026-12-25)._
 
 The user found individual geometry part controls unclear and unnecessary for normal use. Keep master/3D comparison and approval prominent; hide part-level controls in a collapsed advanced section for exceptional repairs.
 
@@ -262,6 +266,8 @@ Interiors receive `bounceRatio`, an additional upward bounce relative to the cur
 `experiments/visual-continuity/palace-draft/` holds the untouched `analysis.json`, the corrected `draft.json`, the master and the preview. It is not in any project. No AI request was made.
 
 ## 2026-12-23 — Re-analyze All when nothing is pending
+
+_Approval rule superseded by "Automatic by default, phase 2" (2026-12-25)._
 
 A disabled "Analyze All (0)" was a dead end once every location had been analyzed. With no pending locations the button becomes "Re-analyze All (n)" and covers every location with master images. It confirms first, because it spends one AI request per location and replaces unapproved drafts with their manual edits; approved versions are kept. While any location is pending, the button still analyzes only pending ones, so retry after a failed Analyze All keeps its resume behavior. A failed Re-analyze All does not resume: the remaining locations are re-analyzed individually.
 
@@ -290,7 +296,7 @@ The blocking-frame download belongs beside its numbered reference row, consisten
 
 ## 2026-12-23 — Generic semantic mapping, key objects and attachments
 
-_Approval rule superseded by "Automatic by default, phase 1" (2026-12-25)._
+_Approval rules superseded by "Automatic by default, phase 1" and "phase 2" (2026-12-25)._
 
 The user found that skin-colored foot boxes were reproduced as wooden props and cylinder oil lamps as freestanding pillars in Flow. Preserve the approved meshes, staging and camera. Mark actor meshes with their anatomy and adapt the Palace PoC's low-resolution object-ID depth pass to the selected production frame, reading actual visible part IDs and body parts. Describe each significant visible seat/prop by its saved name, shape and screen region; distinguish anatomy from environmental props. Avoid listing every architectural element or inferring visibility solely from a bounding box.
 
@@ -379,3 +385,17 @@ The user replaced the approval policy after the audit in `experiments/visual-con
 - **An image already in use for a matched object is reused** when extraction makes that prop handheld, as the manual control already did.
 
 No AI schema, prompt, camera or staging change.
+
+## 2026-12-25 — Automatic by default, phase 2: 3D locations
+
+Second half of the policy above. It replaces the location approval step in "Location approval comparison" and "Optional advanced geometry" (2026-12-22) and "Re-analyze All when nothing is pending" (2026-12-23), and "new geometry versions require new object approval" in "Generic semantic mapping, key objects and attachments" (2026-12-23). The master and 3D comparison, the collapsed advanced controls and the AI cost confirmation stay.
+
+- **A complete analysis becomes the active version at once.** An analysis with no valid part is rejected with an error and saves nothing.
+- **An incomplete analysis is held as "Needs review".** The reasons are a guessed ground or back wall, a skipped invalid part, more parts than the limit, a missing architecture review, a visible structure reported as omitted, or a structure reported as represented without a valid part. The active version stays in use. The operator can discard the result or choose "Use anyway". Partial structures, scale differences and roof gaps remain warnings and do not hold the result, because usable locations can have them.
+- **Advanced geometry edits still collect in a draft** until "Use this version". Activating each saved part was rejected because it would create one version per edit.
+- **A held draft no longer blocks scene generation** when the location has an active version. A location without a version, or with master images changed since its last analysis, still blocks it.
+- **Images follow to the new version.** The material sheet carries over when the two versions share a master image. Script props keep their image when they still match an object. Objects found only in the location match by ID or by an unambiguous name, and also need a shared master image. The Use / Don't use choice is kept. Anything an earlier version had and the active one lacks is named on the location card.
+- **`Location.activeVersionId`** stores a restored earlier version. Without it, the newest version is active, so saved projects behave as before. A newly activated version clears it. New scenes and restaging use the active version.
+- **Existing scenes keep their version** and change only through "Restage using active location". An unclear prop match in a new version no longer detaches that prop from the versions where it was already linked, which used to drop its image from pinned scenes.
+
+Known consequences: an object the AI renames appears as a separate Assets card for each version, and a new version may shift Semantic Color marker colors, as before. Drafts saved before this change stay drafts.
