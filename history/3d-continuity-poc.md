@@ -609,3 +609,19 @@ Checked on saved data with no AI request: all 21 validation frames and the four 
 - **Stop.** While any analysis runs, the 3D Locations toolbar shows Stop. It aborts the request, which also ends the CLI process on the worker, and cancels the rest of Analyze All. Locations that already finished stay saved. The stopped one saves nothing: the route checks the aborted signal before writing, because a late write would raise the revision and block the editor's next action. Only `analyze` has this check, so leaving the page never drops a normal save. Usage already spent on the stopped request is not recovered.
 - **Generate scenes & shots** moved from the 3D Locations toolbar to Storyboard, as its primary button. The user asked for this. It follows the 2026-12-22 rule that each tab offers its own work action, as Extract Assets does.
 - **Regenerating asks first.** Generation replaces every scene and shot, with their edits and final images. The button now sits beside that work, so it confirms when scenes exist.
+
+## 2026-12-25 — Flow prompt follows what the shot shows
+
+In a forest over-the-shoulder shot, Flow drew the foreground character correctly but also added a pillar shaped like that character's blocking geometry. The user got a better result by editing the setting and material text by hand. The prompt called every place a location whose "structures" must be kept, and always asked for "architectural materials".
+
+- **Character geometry belongs to one person.** One rule names every character in frame and says to replace the stand-in completely, never repeat it, and never turn it into a pillar, pedestal or other object. It explicitly covers cropped, partly hidden and foreground bodies. Each character's body line now also gives its screen position and crop.
+- **Setting and material text come from data.** `environment.js` reads the location's part kinds, the category words in part names and the parts visible in this shot. Natural places name only the nature in view. Built structures there are listed by name, or the prompt says there are none. Built places keep their visible structure kinds. A view from a building onto nature alone counts as natural.
+- **A wall or platform named as a cliff or rock is nature.** Other built kinds stay built whatever their name says, so a "ridge beam" is still a beam.
+- **The material sheet controls appearance only.** It gives no layout and adds no objects.
+- **The color legend follows the same rule.** Ground in a natural place is "Natural ground", ungrouped props are no longer called architecture, and floor-level and stair text appears only when such parts are visible.
+
+This extends the earlier rule that the material sheet controls architectural surfaces. It now also covers natural ones.
+
+This is a maintenance fix. Visual Continuity V1 and Medium Semantic Geometry V1 stay completed.
+
+Checks: all 113 tests in `lib/production-3d`, TypeScript and ESLint passed. On the 20 saved shots of the current project, with no AI request, all blocking frames are byte-identical to `c1d3d53`, so only text changed. The updated prompts have not yet been validated in Google Flow. Known limit: a natural place whose part names are not in English relies on part kinds alone.

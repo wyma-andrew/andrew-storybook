@@ -1,4 +1,5 @@
 import type { Production, Scene, Version } from "./model";
+import { isNaturalLocation } from "./environment.js";
 import { keyObjectParts } from "./prompts.js";
 import { objectDesignGroups } from "./prop-associations";
 import { cameraLabel, visibleObject } from "./visibility.js";
@@ -13,6 +14,7 @@ const PALETTE = [
   ["indigo", "#5044a8"], ["coral", "#ff8470"], ["light blue", "#81b9ff"],
 ] as const;
 const ARCHITECTURE = { id: "architecture", label: "Structural architecture", color: "#a0a0a0", colorName: "grey" };
+const SCENERY = { ...ARCHITECTURE, id: "scenery", label: "Scenery and objects named above" };
 const ARCHITECTURE_MARKERS = {
   ground: { label: "Main floor", color: "#e0d5bf", colorName: "warm ivory", shadeElevation: true },
   platform: { label: "Raised platforms", color: "#7996aa", colorName: "slate blue-grey", shadeElevation: true },
@@ -27,7 +29,8 @@ const ARCHITECTURE_MARKERS = {
   door: { label: "Doors", color: "#63765d", colorName: "olive grey" },
 } satisfies Record<string, Omit<SemanticMarker, "id">>;
 
-function architecturalMarker(part: Version["space"]["parts"][number]): SemanticMarker {
+function sceneryMarker(part: Version["space"]["parts"][number], natural: boolean): SemanticMarker {
+  if (part.kind === "prop" || part.kind === "seat") return SCENERY;
   const surface = part.kind === "ground" || part.kind === "platform";
   const name = `${part.id} ${part.name}`;
   const metadata = `${name} ${part.note}`;
@@ -35,7 +38,8 @@ function architecturalMarker(part: Version["space"]["parts"][number]): SemanticM
     : surface && /\b(corridors?|galler(?:y|ies)|aisles?|walkways?|passages?)\b/i.test(metadata) ? "corridor"
     : part.kind;
   const marker = ARCHITECTURE_MARKERS[category as keyof typeof ARCHITECTURE_MARKERS];
-  return marker ? { id: `architecture:${category}`, ...marker } : ARCHITECTURE;
+  if (!marker) return ARCHITECTURE;
+  return { id: `architecture:${category}`, ...marker, ...(natural && category === "ground" ? { label: "Natural ground" } : {}) };
 }
 
 const VEGETATION = { id: "vegetation", label: "Vegetation", color: "#268343", colorName: "green" };
@@ -76,10 +80,11 @@ export function semanticColorsForShot(production: Production, version: Version, 
   }
   const markers = new Map(Array.from(identities, ([id, label], index) => [id, marker(id, label, index)]));
   const ids = partIdentities.get(version) ?? {};
+  const natural = isNaturalLocation(version.space);
   return {
     ...(scene.actors.some(actor => actor.held) ? { held: scene.actors.map(actor => actor.held && markers.get(`prop:${actor.held.propId}`)) } : {}),
     actors: scene.actors.map(actor => markers.get(`character:${actor.characterId}`) ?? marker(`character:${actor.characterId}`, actor.characterId, markers.size)),
-    parts: Object.fromEntries(version.space.parts.map(part => [part.id, markers.get(ids[part.id]) ?? (part.kind === "tree" ? VEGETATION : architecturalMarker(part))])),
+    parts: Object.fromEntries(version.space.parts.map(part => [part.id, markers.get(ids[part.id]) ?? (part.kind === "tree" ? VEGETATION : sceneryMarker(part, natural))])),
   };
 }
 
@@ -96,5 +101,6 @@ export function semanticColorLegend(colors: SemanticColors, observation: { actor
     if (visibleObject(object) && marker) visible.set(marker.id, { ...marker, label: cameraLabel(marker.label) });
   }
   if (!visible.size) return "";
-  return `Semantic color legend (Image 1):\n${[...visible.values()].map(marker => `- ${marker.colorName} (${marker.color}): ${marker.label}`).join("\n")}\nSemantic colors are identification guides only for characters, objects and architectural categories. Lighter horizontal tops and darker vertical faces on floor and elevation markers help distinguish existing levels. Preserve the visible floor levels, platform heights, stair boundaries and adjacent structures exactly as composed in Image 1. Use approved reference images for actual object designs, materials and colors, replacing marker hues and shading with photorealistic surfaces.`;
+  const levels = ["platform", "stairs", "corridor"].some(category => visible.has(`architecture:${category}`));
+  return `Semantic color legend (Image 1):\n${[...visible.values()].map(marker => `- ${marker.colorName} (${marker.color}): ${marker.label}`).join("\n")}\nSemantic colors are identification guides only for characters, objects and scenery.${levels ? " Lighter horizontal tops and darker vertical faces on floor and elevation markers help distinguish existing levels. Preserve the visible floor levels, platform heights, stair boundaries and adjacent structures exactly as composed in Image 1." : ""} Use approved reference images for actual object designs, materials and colors, replacing marker hues and shading with photorealistic surfaces.`;
 }

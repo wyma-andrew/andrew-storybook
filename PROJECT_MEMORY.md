@@ -153,6 +153,9 @@ and earlier experiments are in `history/`, especially
   mapping. A single ordered attachment list supplies the inspector and prompt;
   only available and, for prop designs, approved visible references attach once.
   Preserve contiguous reference numbers, actual crop, identity and Unicode names.
+- Setting, material and legend text follow the location's parts and what the shot
+  shows (`environment.js`). Character geometry is always replaced by its one person
+  and never becomes scenery. The material sheet controls appearance only.
 
 ## Current Studio UI
 
@@ -181,6 +184,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-25: Flow prompt text now depends on the visible environment, with an explicit character-geometry rule.
 - 2026-12-25: Medium Semantic Geometry V1 maintenance fix: classification no longer depends on the recorded primitive.
 - 2026-12-25: Medium Semantic Geometry V1 completed at `c6630f1`, the new production baseline.
 
