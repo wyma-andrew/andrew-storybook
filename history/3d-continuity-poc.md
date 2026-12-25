@@ -589,3 +589,7 @@ The rules of the previous entry still apply: display only, seeded by part ID, pr
 Checked against `2530b27` on the 21-shot plan: cameras, staging and warnings matched in every shot, and no character, head or held prop lost a visible pixel. Color legends changed in five shots (S1.2, S2.1, S2.3, S3.2, S7.1) because thinner plants and higher crowns hide less. Furniture and architecture were checked on test scenes and the palace draft. No AI request or Flow generation, so the effect on Flow is untested.
 
 Not covered: stairs stay single slabs, following "Architectural boundary shading". Paths are flush slabs in the floor color and are nearly invisible in Semantic Color. Statues, vehicles, animals, textiles, cushions, water, arcades and multi-part props have no form of their own. Column bases and capitals appear only when the analysis records them.
+
+### Medium Semantic Geometry V1 completed
+
+The user accepted the result and closed the phase. Commit `c6630f1` is the production baseline. Further geometry work, validation runs and Flow test packages are stopped, and normal website production continues. The gaps above stay open on purpose.

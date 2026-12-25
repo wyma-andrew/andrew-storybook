@@ -5,7 +5,13 @@ Mandatory working rules are in `AGENTS.md`. Full reasoning, rejected options,
 and earlier experiments are in `history/`, especially
 `history/3d-continuity-poc.md` for Buddha Story Studio.
 
-## Active handoff — Visual Continuity production integration (2026-12-25)
+## Medium Semantic Geometry V1 — completed (2026-12-25)
+
+- Production baseline: `c6630f1`. Accepted by the user. No further geometry work, validation runs or Flow test packages are planned. Continue with the normal website workflow.
+- All supported categories are drawn with recognizable, lightweight, deterministic shapes by default. `natural-geometry.js` covers nature and `built-geometry.js` covers furniture and built details. Display only: cameras and staging keep the primitives in `buildPart`.
+- Effect on Google Flow is untested. Known gaps, and why stairs stay single slabs, are in `history/3d-continuity-poc.md` under "Medium geometry standard".
+
+## Visual Continuity production integration (2026-12-25)
 
 - Accepted PoC checkpoint `46f92ff` preserves lamp geometry and architectural shading. Production integration approved. Stop exploratory generation.
 - The selected-frame depth pass provides crop edges, visible regions and slab faces. Flow separates measured physical relationships from visible surfaces and projects stair directions through the shot camera. Object fragments share one visibility rule across prompt, legend and attachments.
@@ -29,8 +35,8 @@ and earlier experiments are in `history/`, especially
 ## Automatic by default (2026-12-25)
 
 - Phase 1 `da18186` (object images, handheld source) and phase 2 `2a8f72a` (3D locations) are committed and browser-tested on an isolated copy. One real asset extraction filled the pilot copy's Water Pot correctly. Other handheld forms are untested with AI. See history.
-- Both accepted by the user. No code changed after `2a8f72a`. Stable baseline tag: `visual-continuity-stable-baseline-2026-12-25`.
-- The user reported the manual Google Flow test as successful. Only the S2.3 image was reviewed: composition, poses and the pot held, but simplified scenery was misread (roots as logs) and marker colors tinted stones and shrubs. No fix is planned yet. See `flow-results.md` in the validation folder.
+- Both accepted by the user. Earlier baseline tag, before the geometry work: `visual-continuity-stable-baseline-2026-12-25`.
+- The user reported the manual Google Flow test as successful. Only the S2.3 image was reviewed: composition, poses and the pot held, but simplified scenery was misread (roots as logs) and marker colors tinted stones and shrubs. The misread shapes were addressed in Medium Semantic Geometry V1. See `flow-results.md` in the validation folder.
 - The pot reference is a render of the blocking vessel and is not in the original project. Validation images are kept outside git. See `experiments/visual-continuity/validation/README.md`.
 
 ## Architectural boundaries (2026-12-25)
@@ -171,6 +177,8 @@ and earlier experiments are in `history/`, especially
   reset, or regenerate existing project data without user approval.
 
 ## Change log (recent decisions)
+
+- 2026-12-25: Medium Semantic Geometry V1 completed at `c6630f1`, the new production baseline.
 
 - 2026-12-25: Stable Visual Continuity baseline recorded after the first manual Flow test.
 
