@@ -561,3 +561,16 @@ The user accepted `da18186` and `2a8f72a`, then tested the second Flow package b
 - **Simplified scenery can be misread.** In S2.3, root cylinders became felled logs, foliage became a trunk, and marker colors tinted stones and shrubs. The prompt lists only props and seats by name, so tree parts have no label beyond "Vegetation". This is a likely cause, not a tested one. It is a known limit of the baseline, not a regression.
 
 Details are in `experiments/visual-continuity/validation/2026-12-25-flow-package-2a8f72a/flow-results.md`. Images are kept outside git. See the `README.md` in the `validation` folder.
+
+## 2026-12-25 — Semantic geometry for roots, rocks and trees
+
+The user approved fixing the misread scenery recorded above. `lib/production-3d/natural-geometry.js` replaces the ambiguous primitives with procedural shapes that a viewer recognizes. High-poly or textured modeling stays out of scope.
+
+- **Display only, like the lamps.** `renderShot` draws the new shapes for color, shadows, depth and visibility. Cameras and staging keep the primitives in `buildPart`, so the improvement cannot move a camera or character in saved projects. The planner can therefore be slightly conservative around a rock or root.
+- **Classified by structure first.** Kind, shape, parent and orientation identify trunks, flares, limbs and roots. Names are used for rocks and roots without a tree parent, and to exclude worked stone, logs and hanging roots. An unrecognized part keeps its primitive.
+- **Seeded by part ID in world space**, so an object is the same mesh from every camera. No saved data changes.
+- **Roots** leave the trunk, taper, bend, fork and end below ground. A loose root has both ends buried. **Rocks** are convex and keep their exact bounding size. A sittable rock keeps a level top at the recorded height. **Trunks** taper inside their recorded width, and limbs start inside their parent. Crowns are unchanged.
+
+Checked on the 21-shot plan: the exported baselines for S2.1 and S2.3 were byte-identical to the Flow package. Cameras, staging and warnings matched in all 21 shots. 19 frames changed because trees and rocks appear in them. Thinner shapes also change what is visible at the edges: the fig trunk leaves S2.2 and S3.1, and the front root leaves S3.2, whose color legend loses its vegetation line. No AI request or Flow generation, so the effect on Flow is untested.
+
+Left as is: foliage and shrubs are still smooth volumes, and the crown in S2.3 can still be misread. Marker colors can still tint scenery.
