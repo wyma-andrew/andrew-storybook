@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Drawer, Input, Select, SelectOption } from "@geckoui/geckoui";
 import { PlugZap, RefreshCw, Terminal, X } from "lucide-react";
 import { Button, LoadingButton } from "@/components/ui/Button";
@@ -44,7 +44,7 @@ const PlanContext = createContext<{
   buildStudioLocationPlan: (projectId: string, revision: number, locationId: string) => Promise<BlockingProject>;
 } | null>(null);
 
-const TabContext = createContext<{ status?: DhammaWorkerStatus; allowed: boolean; open: boolean; toggle: () => void; press: () => void } | null>(null);
+const TabContext = createContext<{ allowed: boolean; open: boolean; toggle: () => void; press: () => void } | null>(null);
 
 const STATUS_LABEL: Record<DhammaWorkerStatus, string> = {
   api: "Terminal CLI unavailable for this account; Dhamma Video uses the API",
@@ -66,21 +66,18 @@ export function useDhammaPlan() {
 export function DhammaCliTab() {
   const context = useContext(TabContext);
   if (!context?.allowed) return null;
-  const { status } = context;
-  const connection = status ? STATUS_LABEL[status] : "Checking connection…";
   return (
     <Button
       variant="primary"
       onPointerDown={context.press}
       onClick={context.toggle}
-      title={`Terminal CLI: ${connection}`}
-      aria-label={`${context.open ? "Close" : "Open"} Terminal CLI panel. ${connection}`}
+      title="Terminal CLI"
+      aria-label={context.open ? "Close Terminal CLI panel" : "Open Terminal CLI panel"}
       aria-haspopup="dialog"
       aria-expanded={context.open}
-      className="relative !h-14 !w-7 !rounded-none !p-0"
+      className="!h-14 !w-7 !rounded-none !p-0"
     >
       <Terminal size={16} />
-      {status !== "api" && <span className={`absolute top-2 right-1 size-2 rounded-full ring-1 ring-panel ${statusDot(status)}`} />}
     </Button>
   );
 }
@@ -98,11 +95,9 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const { data: me } = useRead((api) => api("auth/me").GET());
   const allowed = me?.features.movie_recap === true;
   const { data, loading, fetching, error, trigger: refresh } = useRead((api) => api("dhamma-video/worker").GET(), {
-    enabled: allowed,
-    pollingInterval: ({ data }) => !allowed || data?.status === "api" ? false : open || data?.status === "connecting" ? 4_000 : 30_000,
+    enabled: open && allowed,
+    pollingInterval: open && allowed ? 4_000 : undefined,
   });
-  const refreshOnOpen = useEffectEvent(() => { void refresh(); });
-  useEffect(() => { if (open) refreshOnOpen(); }, [open]);
   const { trigger: plan, loading: planning } = useWrite((api) => api("dhamma-video/plan").POST());
   const { trigger: extractCharacters } = useWrite((api) => api("3d-blocking/characters").POST());
   const { trigger: locationAnalysis } = useWrite((api) => api("3d-blocking/location").POST());
@@ -252,7 +247,6 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   return (
     <PlanContext.Provider value={{ buildPlan, planning, logTerminalEvent: log, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters, extractScriptAssets, buildStudioLocationPlan }}>
       <TabContext.Provider value={{
-        status,
         allowed,
         open,
         press: () => { tabPressed.current = true; },
