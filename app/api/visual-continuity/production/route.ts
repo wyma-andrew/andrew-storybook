@@ -84,6 +84,7 @@ export async function POST(request: Request) {
         const retained = production.characters.filter((character) => !characters.some((item) => item.id === character.id) && production.scenes.some((scene) => scene.actors.some((actor) => actor.characterId === character.id)));
         production.characters = [...characters, ...retained];
         production.props = mergePropAssets(production.props, output.props, new Set(production.scenes.flatMap(item => item.actors.flatMap(actor => actor.held?.propId ?? []))));
+        for (const prop of production.props) if (prop.id && prop.handheld) prop.reference ??= approvedLocationReference(production, prop.id);
         production.extractedScript = production.script;
         for (const previous of production.locations) {
           if (!locations.some((item) => item.id === previous.id) && production.scenes.some((scene) => scene.locationId === previous.id)) locations.push(previous);
@@ -157,7 +158,7 @@ export async function POST(request: Request) {
         if (!prop?.id || (standalone ? !prop.handheld : !version?.propAssociations?.[prop.id]?.length)) throw Error("No associated prop in this approved location.");
         const previous = standalone ? prop.reference : version!.keyObjects?.[prop.id];
         if (body.action === "approve-key-object" && (!previous?.image.path || typeof body.approved !== "boolean")) throw Error("Upload a key object reference first.");
-        const asset = body.action === "upload-key-object" ? { image: await upload(), approved: false } : { ...previous!, approved: body.approved as boolean };
+        const asset = body.action === "upload-key-object" ? { image: await upload(), approved: true } : { ...previous!, approved: body.approved as boolean };
         if (standalone) prop.reference = asset;
         else version!.keyObjects = { ...version!.keyObjects, [prop.id]: asset };
         break;
@@ -167,6 +168,7 @@ export async function POST(request: Request) {
         if (!prop?.id || prop.source === "location") throw Error("Prop not found.");
         const handheld = normalizeHandheld(body.handheld);
         if (!handheld && body.handheld !== null) throw Error("Invalid handheld settings.");
+        prop.handheldSource = "manual";
         if (handheld) {
           prop.handheld = handheld;
           prop.reference ??= approvedLocationReference(production, prop.id);

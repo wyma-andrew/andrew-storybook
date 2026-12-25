@@ -18,14 +18,18 @@ export function mergePropAssets(previous: PropAsset[], extracted: (Omit<PropAsse
   const merged = extracted.map(prop => {
     const matches = prior.filter(item => normalize(item.name) === normalize(prop.name));
     const existing = prior.find(item => item.id && item.id === prop.existingId) ?? (matches.length === 1 ? matches[0] : matches.find(item => item.description === prop.description));
-    const handheld: Handheld | undefined = existing?.handheld ?? normalizeHandheld(prop.handheld);
-    return { ...(handheld ? { handheld } : {}), ...(existing?.reference ? { reference: existing.reference } : {}), name: prop.name, description: prop.description, id: existing?.id ?? stableId("prop-", normalize(prop.name) + "\n" + prop.description) };
+    // Values saved before the source was recorded may be the operator's, so they are kept.
+    const manual = existing?.handheldSource === "manual" || Boolean(existing?.handheld && !existing.handheldSource);
+    const keep = manual || Boolean(existing?.handheld && inUse.has(existing.id!));
+    const handheld: Handheld | undefined = keep ? existing!.handheld : normalizeHandheld(prop.handheld) ?? existing?.handheld;
+    const handheldSource = manual ? "manual" as const : handheld ? "ai" as const : undefined;
+    return { ...(handheld ? { handheld } : {}), ...(handheldSource ? { handheldSource } : {}), ...(existing?.reference ? { reference: existing.reference } : {}), name: prop.name, description: prop.description, id: existing?.id ?? stableId("prop-", normalize(prop.name) + "\n" + prop.description) };
   });
   const retained = prior.filter(prop => prop.id && (prop.reference || inUse.has(prop.id)) && !merged.some(item => item.id === prop.id));
   return [...new Map<string | undefined, PropAsset>([...merged, ...retained].map(prop => [prop.id, prop])).values()];
 }
 
-/** The single image already approved for this prop in the approved locations, if they agree on one. */
+/** The single image in use for this prop across the locations, if they agree on one. */
 export function approvedLocationReference(production: Production, propId: string) {
   const assets = production.locations.flatMap(location => location.versions.flatMap(version => version.keyObjects?.[propId] ?? [])).filter(asset => asset.approved && asset.image.path);
   return new Set(assets.map(asset => asset.image.path)).size === 1 ? assets[0] : undefined;

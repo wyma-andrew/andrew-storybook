@@ -161,7 +161,9 @@ it("configures an existing prop as handheld and carries its approved reference a
   expect((await post("edit-prop", { propId: "prop-scroll", handheld: null })).payload.error).toContain("actors holding it");
 
   production = await run("upload-key-object", { propId: "prop-scroll", image });
-  expect(scroll(production).reference).toMatchObject({ approved: false });
+  expect(scroll(production).reference).toMatchObject({ approved: true });
+  expect(flow(production, 0).files).toEqual(["frame.png", "2-Crate.jpg", "3-Scroll.jpg"]);
+  production = await run("approve-key-object", { propId: "prop-scroll", approved: false });
   expect(flow(production, 0).files).toEqual(["frame.png", "2-Crate.jpg"]);
   expect(flow(production, 0).prompt).toContain("carrying the Scroll in the right hand");
   production = await run("approve-key-object", { propId: "prop-scroll", approved: true });
@@ -185,9 +187,13 @@ it("configures an existing prop as handheld and carries its approved reference a
   expect(mergePropAssets(production.props, []).map(prop => prop.id)).toEqual(["prop-scroll"]);
   expect(mergePropAssets(production.props, [], new Set(["prop-cart"])).map(prop => prop.id)).toEqual(["prop-scroll", "prop-cart"]);
 
+  expect((await post("upload-key-object", { propId: "prop-scroll", image: "bm90IGEganBlZw==" })).status).toBe(400);
+  expect(scroll(reload()).reference).toEqual({ approved: true, image: { path, direction: "" } });
+  await run("approve-key-object", { propId: "prop-scroll", approved: false });
   production = await run("upload-key-object", { propId: "prop-scroll", image });
-  expect(scroll(production).reference).toMatchObject({ approved: false });
-  expect(flow(production, 1).files).toEqual(["frame.png", "2-Crate.jpg"]);
+  expect(scroll(production).reference!.approved).toBe(true);
+  expect(scroll(production).reference!.image.path).not.toBe(path);
+  expect(flow(production, 1).files).toEqual(["frame.png", "2-Crate.jpg", "3-Scroll.jpg"]);
   production = await run("edit-actor", { sceneId: "market", characterId: "a", held: null });
   expect(production.scenes[0].actors[0]).toEqual(actor("a"));
   expect(mock.job).not.toHaveBeenCalled();
@@ -202,6 +208,6 @@ it("reuses an approved location image when a matched prop becomes handheld", asy
   const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: 0, action: "edit-prop", propId: "prop-jar", handheld: { shape: "vessel", size: 0, grip: "two-hands" } }) }));
   expect(response.status).toBe(200);
   const saved = productionFrom((mock.row as unknown as BlockingProject).state);
-  expect(saved.props[0]).toMatchObject({ reference, handheld: { shape: "vessel", size: 0.28 } });
+  expect(saved.props[0]).toMatchObject({ reference, handheld: { shape: "vessel", size: 0.28 }, handheldSource: "manual" });
   expect(saved.locations[0].versions[0].keyObjects?.["prop-jar"]).toEqual(reference);
 });

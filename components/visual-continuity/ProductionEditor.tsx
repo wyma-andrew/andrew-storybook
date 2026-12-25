@@ -142,17 +142,18 @@ function HandheldReference({ prop, project, busy, run }: { prop: PropAsset; proj
       </Select>
     </label>
     {handheld && <>
+      {prop.handheldSource === "ai" && <p className="text-xs text-fg-2">AI estimate. Edit any value to override it.</p>}
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0 text-xs text-fg-2">Grip<Select value={handheld.grip} disabled={busy} onChange={(grip) => save({ grip })}>{GRIPS.map((grip) => <SelectOption key={grip} value={grip} label={grip} />)}</Select></label>
         <label className="min-w-0 text-xs text-fg-2">Longest side (m)<Input type="number" step={0.01} defaultValue={handheld.size} disabled={busy} onBlur={(event) => { const size = Number(event.target.value); if (size > 0 && size !== handheld.size) save({ size }); }} /></label>
       </div>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-fg-2">Handheld reference · all locations</p>
-        <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "Approved" : asset ? "Pending approval" : "Reference needed"}</span>
+        <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "In use" : asset ? "Not used" : "Reference needed"}</span>
       </div>
       {asset && <Reference image={asset.image} project={project} label={prop.name} description="Object reference" />}
       <div className="flex flex-wrap items-center gap-2">
-        {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { propId: prop.id, approved: !asset.approved })}>{asset.approved ? "Revoke approval" : "Approve"}</Button>}
+        {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { propId: prop.id, approved: !asset.approved })}>{asset.approved ? "Don't use" : "Use image"}</Button>}
         <Upload disabled={busy} label={asset ? "Replace image" : "Upload image"} onUpload={image => run("upload-key-object", { propId: prop.id, image })} />
       </div>
     </>}
@@ -176,13 +177,13 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
       return <div key={version.id} className="space-y-3 border-t border-line pt-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-fg-2">{location.name} · v{index + 1} · {rootIds.length} {rootIds.length === 1 ? "object" : "shared instances"}</p>
-          <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "Approved" : asset ? "Pending approval" : "Reference needed"}</span>
+          <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "In use" : asset ? "Not used" : "Reference needed"}</span>
         </div>
         {version.references[0] && <Reference image={version.references[0]} project={project} label="Master Location" description="Object design source" downloadName={`${location.name}-${version.references[0].direction}`} />}
         {asset && <Reference image={asset.image} project={project} label={prop.name} description="Object reference" />}
         <div className="flex flex-wrap items-center gap-2">
           <Copy value={keyObjectPrompt(version, rootIds, prop)} label="Copy object prompt" />
-          {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { ...details, approved: !asset.approved })}>{asset.approved ? "Revoke approval" : "Approve"}</Button>}
+          {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { ...details, approved: !asset.approved })}>{asset.approved ? "Don't use" : "Use image"}</Button>}
           <Upload disabled={busy} label={asset ? "Replace image" : "Upload image"} onUpload={image => run("upload-key-object", { ...details, image })} />
         </div>
       </div>;

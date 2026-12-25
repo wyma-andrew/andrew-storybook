@@ -290,12 +290,16 @@ The blocking-frame download belongs beside its numbered reference row, consisten
 
 ## 2026-12-23 — Generic semantic mapping, key objects and attachments
 
+_Approval rule superseded by "Automatic by default, phase 1" (2026-12-25)._
+
 The user found that skin-colored foot boxes were reproduced as wooden props and cylinder oil lamps as freestanding pillars in Flow. Preserve the approved meshes, staging and camera. Mark actor meshes with their anatomy and adapt the Palace PoC's low-resolution object-ID depth pass to the selected production frame, reading actual visible part IDs and body parts. Describe each significant visible seat/prop by its saved name, shape and screen region; distinguish anatomy from environmental props. Avoid listing every architectural element or inferring visibility solely from a bounding box.
 
 On an approved location version, an operator chooses an important prop/seat root, generates an isolated design prompt using its pinned master image when present, uploads the image, and independently approves it. Its root ID identifies the assembly through existing parent IDs; a replacement upload resets approval. Existing location versions remain authoritative; new geometry versions require new object approval. Rejected: hardcoded throne recipes, regenerating geometry, a new director schema, or attaching all objects. A shared ordered attachment list feeds the inspector and prompt, skipping absent character/material/master images and unapproved or hidden object assets, while retaining the per-shot master switch. The selected-frame smoke check used Scene 2 Shot 2 and the existing saved project. It reported both actors' feet, the visible seat and footstool, two lamp stands and an urn, with four actual attachments (blocking, two character images, master). No object reference or material sheet was saved for the shot yet. An isolated in-memory visibility/approval filter check used the same observation; no project mutations or paid AI jobs were performed.
 
 
 ## 2026-12-24 — Automatic prop-to-object association
+
+_Approval rule superseded by "Automatic by default, phase 1" (2026-12-25)._
 
 The user rejected selecting individual geometry roots in Locations. Reuse extracted Prop Assets with persistent IDs, retain existing identity on re-extraction, and store each approved location version's association from a prop ID to one or more root IDs. Existing parent relationships expand complete assemblies; identical instances can share one approved design attachment while their transforms remain independent. The existing image-only location analyzer gains compact important design groups and semantic aliases in its current response. No separate AI call is introduced. Legacy locations resolve clear name/description associations locally; paired visual objects with identical named geometry and relevant reference-detail evidence can share a design. Ambiguous matches are flagged, and different dimensions/design metadata remain separate unless an analyzer explicitly groups them. Prior root-keyed references remain usable through association migration, and replacing an image resets approval.
 
@@ -363,3 +367,15 @@ The isolated production route fixture used mocked storage and a revisioned row t
 ## 2026-12-25 — Visual Continuity V1 closed
 
 The user approved V1 for production after the isolated persistence check passed. Close the PoC at production commit d84f9b8 with checkpoint 46f92ff retained. The supported workflow and limitations above define the release scope. Exact architectural fidelity in generated images remains outside that scope.
+
+## 2026-12-25 — Automatic by default, phase 1: object images and handheld values
+
+The user replaced the approval policy after the audit in `experiments/visual-continuity/automatic-by-default-audit.md`. Results become active on success, manual controls are optional overrides, and only unresolved problems ask for review. The older entries keep their text as the record. The rules below replace theirs where they differ.
+
+- **Object images are in use as soon as they are uploaded or replaced.** This replaces independent approval and "replacement resets approval" in "Generic semantic mapping, key objects and attachments" (2026-12-23), "Automatic prop-to-object association" (2026-12-24) and "Handheld prop references" (2026-12-25). Each image has an optional Use image / Don't use control. A failed upload keeps the previous image.
+- **The saved field is still named `approved`** and now means "in use", so saved projects need no migration. Images saved as not approved stay unused, because the data cannot tell a waiting image from one that was turned off.
+- **Handheld values record their source.** `handheldSource` is `ai` or `manual`. Extraction fills missing values and may refresh its own. It never changes operator values, including "Not handheld", which it used to undo. Values saved before this field count as the operator's.
+- **AI values freeze while a saved scene holds the prop.** A later estimate would otherwise move saved frames.
+- **An image already in use for a matched object is reused** when extraction makes that prop handheld, as the manual control already did.
+
+No AI schema, prompt, camera or staging change.
