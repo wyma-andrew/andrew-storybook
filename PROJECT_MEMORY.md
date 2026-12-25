@@ -137,7 +137,8 @@ and earlier experiments are in `history/`, especially
 
 ## Reference and Flow rules
 
-- Attachment 1 is always the selected blocking frame. The 3×2 composition-neutral
+- The selected blocking frame is listed first by default. References are identified by
+  exact filename, look and role, never by position or number. The 3×2 composition-neutral
   Environment Material Reference attaches when uploaded. Full Master Location
   is off by default, selectable per shot, and controls appearance only.
 - Prop Assets have persistent IDs; approved location versions map each prop design
@@ -152,7 +153,7 @@ and earlier experiments are in `history/`, especially
 - Selected-frame depth-aware object/body-part observations drive semantic
   mapping. A single ordered attachment list supplies the inspector and prompt;
   only available and, for prop designs, approved visible references attach once.
-  Preserve contiguous reference numbers, actual crop, identity and Unicode names.
+  Preserve unique, number-free filenames, actual crop, identity and Unicode names.
 - Setting, material and legend text follow the location's parts and what the shot
   shows (`environment.js`). Character geometry is always replaced by its one person
   and never becomes scenery. The material sheet controls appearance only.
@@ -184,6 +185,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-25: Flow references are order-independent. Exported filenames lost their attachment numbers.
 - 2026-12-25: Semantic Color is the default Storyboard preview, replacing Original.
 - 2026-12-25: Flow prompt text now depends on the visible environment, with an explicit character-geometry rule.
 - 2026-12-25: Medium Semantic Geometry V1 maintenance fix: classification no longer depends on the recorded primitive.

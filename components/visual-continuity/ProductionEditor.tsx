@@ -189,7 +189,7 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
           <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "In use" : asset ? "Not used" : "Reference needed"}</span>
         </div>
         {version.references[0] && <Reference image={version.references[0]} project={project} label="Master Location" description="Object design source" downloadName={`${location.name}-${version.references[0].direction}`} />}
-        {asset && <Reference image={asset.image} project={project} label={prop.name} description="Object reference" />}
+        {asset && <Reference image={asset.image} project={project} label={prop.name} description="Object reference" downloadName={`${location.name}-${prop.name}`} />}
         <div className="flex flex-wrap items-center gap-2">
           <Copy value={keyObjectPrompt(version, rootIds, prop)} label="Copy object prompt" />
           {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { ...details, approved: !asset.approved })}>{asset.approved ? "Don't use" : "Use image"}</Button>}
@@ -377,7 +377,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const activeFrame = frame.shotId === current?.shot.id && frame.semantic === semanticColor ? frame : { png: "", observation: null, legend: "" };
   const currentIndex = shots.findIndex(({ shot }) => shot.id === current?.shot.id);
   const labelFor = (scene: Scene, shot: Shot) => `Scene-${production.scenes.indexOf(scene) + 1}-Shot-${scene.shots.indexOf(shot) + 1}`;
-  const frameNameFor = (scene: Scene, shot: Shot) => `1-3D-blocking-frame-${labelFor(scene, shot)}.png`;
+  const frameNameFor = (scene: Scene, shot: Shot) => `3D-blocking-frame-${labelFor(scene, shot)}.png`;
   const finalNameFor = (scene: Scene, shot: Shot) => `Final-Flow-shot-${labelFor(scene, shot)}`;
   const frameFileName = current ? frameNameFor(current.scene, current.shot).replace(/\.png$/, semanticColor ? "-Semantic-Color.png" : ".png") : "";
   const attachments = current && version && activeFrame.observation ? shotAttachments({
@@ -762,12 +762,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             </div>
             <div className="space-y-4 p-3 @min-[1080px]:max-h-[calc(100dvh-240px)] @min-[1080px]:overflow-y-auto">
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">Reference order</h3>
+                <h3 className="text-sm font-semibold">References</h3>
                 {attachments.map(attachment => attachment.role === "blocking" ? <div className="flex items-center gap-3" key={attachment.filename}>
                   <Image unoptimized src={activeFrame.png} alt={attachment.label} width={160} height={90} className="aspect-video w-20 shrink-0 rounded border border-line object-cover" />
-                  <div className="min-w-0 flex-1"><p className="text-xs font-medium">{attachment.number}. {attachment.label}</p><p className="mt-1 text-xs text-fg-2">{attachment.description}</p></div>
+                  <div className="min-w-0 flex-1"><p className="text-xs font-medium">{attachment.label}</p><p className="mt-1 text-xs text-fg-2">{attachment.description}</p></div>
                   <MiniButton ghost aria-label="Download 3D frame" title="Download 3D frame" onClick={() => startDownload(activeFrame.png, attachment.filename)}><DownloadIcon size={14} /></MiniButton>
-                </div> : attachment.image && <div key={attachment.filename} className="border-t border-line pt-3"><Reference image={attachment.image} project={project} label={`${attachment.number}. ${attachment.label}`} copyName={attachment.label} description={attachment.description} downloadName={attachment.filename.slice(0, -4)} /></div>)}
+                </div> : attachment.image && <div key={attachment.filename} className="border-t border-line pt-3"><Reference image={attachment.image} project={project} label={attachment.label} copyName={attachment.label} description={attachment.description} downloadName={attachment.filename.slice(0, -4)} /></div>)}
                 {!attachments.length && <p className="text-xs text-fg-2">Waiting for blocking frame.</p>}
                 <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
                   <span className="text-xs text-fg-2">Master photo</span>

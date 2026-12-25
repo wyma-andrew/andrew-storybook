@@ -273,6 +273,8 @@ A disabled "Analyze All (0)" was a dead end once every location had been analyze
 
 ## 2026-12-23 — Storyboard download names follow the reference list
 
+_Numbered names superseded by "Order-independent Flow references" (2026-12-25)._
+
 Storyboard frame and final-image downloads used the internal shot UUID, against the 2026-12-19 rule that no internal ID appears in a filename. The frame now downloads as `1-3D-blocking-frame-Scene-N-Shot-N.png`: the numbered name shown under Reference order, plus scene and shot so frames from different shots do not collide. Other references keep their list label (`2-Name.jpg`), and the final image is `Final-Flow-shot-Scene-N-Shot-N.jpg`. The 3D Locations preview downloads as `<location name>-3D-preview.png`.
 
 ## 2026-12-23 — Download all shots as one ZIP
@@ -629,3 +631,17 @@ Checks: all 113 tests in `lib/production-3d`, TypeScript and ESLint passed. On t
 ## 2026-12-25 — Semantic Color by default
 
 The Storyboard preview opens in Semantic Color. This replaces the PoC default of Original, which was chosen while the mode was experimental. The user now uses Semantic Color for Flow and kept forgetting to select it. Original stays one click away. The choice is still not saved, so a reload returns to Semantic Color. Thumbnails and the bulk ZIP are unchanged.
+
+## 2026-12-25 — Order-independent Flow references
+
+The prompt called references "Image 1", "Image 2" and so on, so attaching them in another order broke the mapping. The user tested filename-based instructions by hand with a shuffled order, and it worked. This replaces the numbered references and numbered filenames.
+
+- **Each reference is identified by exact filename, look and role.** The prompt tells Flow never to use attachment order. All other text says "the 3D blocking frame" instead of "Image 1".
+- **The look comes from saved data only:** age, hair and clothing for characters, the saved description for objects, and the reference type for the rest. It is not read from the uploaded image, so it can differ if the upload does not follow the saved data.
+- **Filenames have no attachment number.** Frames keep their scene, shot and Semantic Color parts, in single downloads and in the ZIP. Material sheets, master photos and object images that belong to one location carry the location name, because two locations would otherwise both export the same name.
+- **Equal names get an ordinal** (`Ana.jpg`, `ana-2.jpg`), following the 2026-12-19 rule against internal IDs. It comes from the saved character and prop lists, not the shot, so an image keeps its name in every shot. Assets cards still download a duplicate name without the ordinal, so use the downloads beside the prompt.
+- The default list order stays for convenience. Reference authority, stored images and asset IDs are unchanged.
+
+Flow evidence: one manual generation of Scene 2 Shot 1 with shuffled attachments kept composition, placement, poses, the held object and the natural setting. It used the user's own filename-based text, not this exact output. Order independence in general, and whether Flow reads filenames at all, are not conclusively verified.
+
+Checks: all 114 tests in `lib/production-3d`, TypeScript and ESLint passed. On the 20 saved shots, blocking frames are byte-identical, the text before the references differs only in how it names the frame, and no positional image reference remains. No AI request. Visual Continuity V1 and Medium Semantic Geometry V1 stay completed.

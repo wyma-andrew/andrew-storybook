@@ -102,11 +102,12 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
 }
 
 export type FlowAttachment = {
-  number: number;
   role: "blocking" | "character" | "material" | "key-object" | "master";
   label: string;
   filename: string;
   description: string;
+  /** What the image looks like, from saved data only. */
+  visual: string;
   instruction: string;
   image?: ImageRef;
 };

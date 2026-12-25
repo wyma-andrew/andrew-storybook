@@ -162,9 +162,9 @@ it("configures an existing prop as handheld and carries its approved reference a
 
   production = await run("upload-key-object", { propId: "prop-scroll", image });
   expect(scroll(production).reference).toMatchObject({ approved: true });
-  expect(flow(production, 0).files).toEqual(["frame.png", "2-Crate.jpg", "3-Scroll.jpg"]);
+  expect(flow(production, 0).files).toEqual(["frame.png", "market-Crate.jpg", "Scroll.jpg"]);
   production = await run("approve-key-object", { propId: "prop-scroll", approved: false });
-  expect(flow(production, 0).files).toEqual(["frame.png", "2-Crate.jpg"]);
+  expect(flow(production, 0).files).toEqual(["frame.png", "market-Crate.jpg"]);
   expect(flow(production, 0).prompt).toContain("carrying the Scroll in the right hand");
   production = await run("approve-key-object", { propId: "prop-scroll", approved: true });
   const path = scroll(production).reference!.image.path;
@@ -173,11 +173,12 @@ it("configures an existing prop as handheld and carries its approved reference a
 
   for (const index of [0, 1]) {
     const { attachments, files, prompt } = flow(production, index);
-    expect(files).toEqual(["frame.png", "2-Crate.jpg", "3-Scroll.jpg"]);
+    expect(files).toEqual(["frame.png", `${["market", "gate"][index]}-Crate.jpg`, "Scroll.jpg"]);
     expect(attachments[2].image?.path).toBe(path);
-    expect(prompt.match(/^Image \d+: .+? —/gm)).toEqual(attachments.map(item => `Image ${item.number}: ${item.filename} —`));
+    for (const item of attachments) expect(prompt).toContain(`\n- ${item.filename}`);
+    expect(prompt).not.toMatch(/\bImage \d/);
     const hidden = flow(production, index, 4);
-    expect(hidden.files).toEqual(["frame.png", "2-Crate.jpg"]);
+    expect(hidden.files).toEqual(["frame.png", `${["market", "gate"][index]}-Crate.jpg`]);
     expect(hidden.prompt).not.toContain("Scroll");
   }
   expect(production.locations.every(location => !location.versions[0].keyObjects?.["prop-scroll"])).toBe(true);
@@ -193,7 +194,7 @@ it("configures an existing prop as handheld and carries its approved reference a
   production = await run("upload-key-object", { propId: "prop-scroll", image });
   expect(scroll(production).reference!.approved).toBe(true);
   expect(scroll(production).reference!.image.path).not.toBe(path);
-  expect(flow(production, 1).files).toEqual(["frame.png", "2-Crate.jpg", "3-Scroll.jpg"]);
+  expect(flow(production, 1).files).toEqual(["frame.png", "gate-Crate.jpg", "Scroll.jpg"]);
   production = await run("edit-actor", { sceneId: "market", characterId: "a", held: null });
   expect(production.scenes[0].actors[0]).toEqual(actor("a"));
   expect(mock.job).not.toHaveBeenCalled();
