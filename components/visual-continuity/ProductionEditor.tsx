@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
-import { ConfirmDialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, useFilePicker, toast } from "@geckoui/geckoui";
+import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
 import { useWrite } from "@/lib/spoosh";
 import { Button, MiniButton, LinkButton } from "@/components/ui/Button";
 import { Toolbar } from "@/components/ui/Toolbar";
@@ -24,8 +24,27 @@ import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
 
 const panel = "rounded-lg border border-line-2 bg-panel p-4 space-y-3";
 type Run = (action: string, details?: Record<string, unknown>) => Promise<boolean>;
-function Copy({ value, label = "Copy prompt" }: { value: string; label?: string }) {
-  return <Button variant="secondary" size="sm" disabled={!value} onClick={() => { void navigator.clipboard.writeText(value).then(() => toast.success("Prompt copied")); }}><CopyIcon size={13} /> {label}</Button>;
+function copyPrompt(value: string) {
+  void navigator.clipboard.writeText(value).then(() => toast.success("Prompt copied"), () => toast.error("Could not copy the prompt"));
+}
+function Copy({ value, label = "Copy prompt", prominent = false }: { value: string; label?: string; prominent?: boolean }) {
+  return <Button variant={prominent ? "primary" : "secondary"} size={prominent ? "md" : "sm"} className={prominent ? "min-w-0 flex-1" : ""} disabled={!value} onClick={() => copyPrompt(value)}><CopyIcon size={13} /> {label}</Button>;
+}
+function viewPrompt(prompt: string, shotName: string) {
+  Dialog.show({
+    className: "w-[90vw] !max-w-2xl",
+    content: ({ dismiss }) => <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">Final image prompt</h2>
+        <p className="mt-1 text-sm text-fg-2">{shotName}</p>
+      </div>
+      <p className="max-h-[60vh] overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-line bg-sunken p-3 text-xs leading-relaxed text-fg-2">{prompt}</p>
+      <div className="flex justify-end gap-2">
+        <Button onClick={dismiss}>Close</Button>
+        <Button variant="primary" onClick={() => copyPrompt(prompt)}><CopyIcon size={13} /> Copy prompt</Button>
+      </div>
+    </div>,
+  });
 }
 function base64Bytes(value: string) {
   return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
@@ -40,6 +59,11 @@ function startDownload(url: string, name: string) {
   document.body.appendChild(link);
   link.click();
   link.remove();
+}
+function downloadZip(entries: ZipEntry[], name: string) {
+  const url = URL.createObjectURL(new Blob([createZip(entries)], { type: "application/zip" }));
+  startDownload(url, name);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function Download({ png, name }: { png: string; name: string }) {
@@ -58,7 +82,7 @@ async function jpeg(file: File) {
   return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
 }
 
-function Upload({ label, disabled, onUpload, primary = false }: { label: string; disabled: boolean; onUpload: (image: string) => Promise<unknown>; primary?: boolean }) {
+function Upload({ label, disabled, onUpload, area = false }: { label: string; disabled: boolean; onUpload: (image: string) => Promise<unknown>; area?: boolean }) {
   const [error, setError] = useState("");
   const uploading = useRef(false);
   const { dropzoneRef, dragging, loading, openFilePicker } = useFilePicker<HTMLDivElement>({
@@ -79,12 +103,17 @@ function Upload({ label, disabled, onUpload, primary = false }: { label: string;
   });
   const active = dragging && !disabled && !loading;
   return <div ref={dropzoneRef} className="w-full min-w-0 basis-full">
-    <Button type="button" size="sm" variant={primary ? "primary" : "secondary"} disabled={disabled || loading}
+    {area ? <Button type="button" variant="ghost" disabled={disabled || loading} onClick={() => void openFilePicker({ multiple: false })}
+      className={`!flex !h-auto min-h-32 w-full !flex-col !items-center !justify-center !gap-1 !rounded-lg !border !border-dashed !p-5 text-center ${active ? "!border-accent !bg-accent-dim" : "!border-line-2 !bg-sunken hover:!border-fg-3"}`}>
+      {loading ? <Loader2 size={20} className="animate-spin text-fg-2" /> : <UploadIcon size={20} className={active ? "text-accent" : "text-fg-3"} />}
+      <span className="mt-1 text-sm font-medium text-fg">{loading ? "Uploading…" : active ? "Drop image here" : label}</span>
+      <span className="text-xs font-normal text-fg-3">or click to choose a file</span>
+    </Button> : <Button type="button" size="sm" variant="secondary" disabled={disabled || loading}
       onClick={() => void openFilePicker({ multiple: false })}
-      className={`w-full !h-auto !justify-between !gap-2 !border !border-dashed !px-3 !py-2 ${active ? "!border-accent !bg-accent-dim !text-fg" : primary ? "!border-accent" : "!border-line-2"}`}>
+      className={`w-full !h-auto !justify-between !gap-2 !border !border-dashed !px-3 !py-2 ${active ? "!border-accent !bg-accent-dim !text-fg" : "!border-line-2"}`}>
       <span className="flex items-center justify-center gap-1.5">{loading ? <Loader2 size={14} className="animate-spin" /> : <UploadIcon size={14} />} {label}</span>
       <span className="shrink-0 text-[10px] font-normal opacity-75">{loading ? "Uploading…" : active ? "Drop image here" : "or drag and drop"}</span>
-    </Button>
+    </Button>}
     {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
   </div>;
 }
@@ -127,6 +156,17 @@ function Reference({ image, project, label, description, large = false, download
   return <div className="relative max-w-fit">
     {url ? <a href={url} target="_blank" rel="noreferrer" className="block text-xs text-fg-2"><Image unoptimized src={url} alt={label} width={160} height={96} className="h-28 w-auto rounded border border-line object-contain" />{label}</a> : <p className="text-sm text-fg-2">{label}</p>}
     <div className="absolute right-1 top-1 rounded border border-line bg-panel">{downloadButton}</div>
+  </div>;
+}
+
+function Section({ title, notice, children }: { title: string; notice?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <div className="space-y-3 border-b border-line p-4 last:border-b-0">
+    <h3><Button variant="ghost" aria-expanded={open} className="w-full !h-auto !justify-between !px-0 !py-0 !text-sm !font-semibold !text-fg hover:!bg-transparent" onClick={() => setOpen((value) => !value)}>
+      {title} {open ? <ChevronUp size={16} className="text-fg-2" /> : <ChevronDown size={16} className="text-fg-2" />}
+    </Button></h3>
+    {notice}
+    {open && children}
   </div>;
 }
 
@@ -290,6 +330,16 @@ function PartEditor({ version, busy, onSave }: { version: Version; busy: boolean
   </div>;
 }
 
+type ShotView = { shotId: string; previewTab: "blocking" | "final" };
+const shotViewKey = (projectId: string) => `visual-continuity:shot-view:${projectId}`;
+
+function savedShotView(projectId: string): ShotView | null {
+  try {
+    const view = JSON.parse(window.localStorage.getItem(shotViewKey(projectId)) ?? "null");
+    return typeof view?.shotId === "string" ? { shotId: view.shotId, previewTab: view.previewTab === "final" ? "final" : "blocking" } : null;
+  } catch { return null; }
+}
+
 export function ProductionEditor({ project: initial, legacy }: { project: BlockingProject; legacy?: React.ReactNode }) {
   const [project, setProject] = useState(initial);
   const projectRef = useRef(initial);
@@ -300,18 +350,25 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const [step, setStep] = useState<ProductionStep>(workspaceFrom(production).step);
   const [error, setError] = useState("");
   const [directions, setDirections] = useState<Record<string, string>>({});
-  const [selected, setSelected] = useState(workspaceFrom(production).shotId ?? "");
+  const [{ shotId: selected, previewTab }, setShotView] = useState<ShotView>(() => {
+    const { shotId = "", previewTab = "blocking" } = workspaceFrom(production);
+    return savedShotView(initial.id) ?? { shotId, previewTab };
+  });
   const [showLegacy, setShowLegacy] = useState(false);
   const [semanticColor, setSemanticColor] = useState(true);
   const [frame, setFrame] = useState({ png: "", observation: null as FrameObservation | null, shotId: "", semantic: false, legend: "" });
-  const [previewTab, setPreviewTab] = useState<"blocking" | "final">(workspaceFrom(production).previewTab ?? "blocking");
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
   const [runningAction, setRunningAction] = useState<{ action: string; locationId?: string } | null>(null);
   const { trigger, loading, abort } = useWrite((api) => api("visual-continuity/production").POST());
   const { logTerminalEvent } = useDhammaPlan();
   const { trigger: readImage } = useWrite((api) => api("visual-continuity/production").POST());
   const [zipProgress, setZipProgress] = useState<{ current: number; total: number } | null>(null);
-  const busy = loading || batchProgress !== null || zipProgress !== null || runningAction !== null;
+  const [zippingReferences, setZippingReferences] = useState(false);
+  const busy = loading || batchProgress !== null || zipProgress !== null || zippingReferences || runningAction !== null;
+  function showShot(view: ShotView) {
+    setShotView(view);
+    try { window.localStorage.setItem(shotViewKey(initial.id), JSON.stringify(view)); } catch {}
+  }
   const run: Run = async (action, details = {}) => {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -350,8 +407,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       if (action === "workspace" || action === "scenes" || action === "upload-result") {
         const workspace = workspaceFrom(saved);
         setStep(workspace.step);
-        setSelected(workspace.shotId ?? "");
-        setPreviewTab(workspace.previewTab ?? "blocking");
+        if (action !== "workspace") showShot({ shotId: workspace.shotId ?? "", previewTab: workspace.previewTab ?? "blocking" });
       }
       return true;
     } catch (error) {
@@ -404,13 +460,13 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     if (next === step || busy) return;
     await run("workspace", { step: next, ...(step === "Script" && script !== production.script ? { script } : {}) });
   }
-  async function selectShot(shotId: string) {
+  function selectShot(shotId: string) {
     if (shotId === current?.shot.id || busy) return;
-    await run("workspace", { step: "Storyboard", shotId, previewTab: "blocking" });
+    showShot({ shotId, previewTab: "blocking" });
   }
-  async function changePreview(next: "blocking" | "final") {
+  function changePreview(next: "blocking" | "final") {
     if (previewTab === next || !current || busy) return;
-    await run("workspace", { step: "Storyboard", shotId: current.shot.id, previewTab: next });
+    showShot({ shotId: current.shot.id, previewTab: next });
   }
   async function analyzeAll() {
     const targets = reanalyzing ? analyzableLocations : pendingLocations;
@@ -488,17 +544,37 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           else missing.push(`${labelFor(scene, shot)} final image`);
         }
       }
-      if (entries.length) {
-        const url = URL.createObjectURL(new Blob([createZip(entries)], { type: "application/zip" }));
-        startDownload(url, `${fileName(project.name)}-shots.zip`);
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      }
+      if (entries.length) downloadZip(entries, `${fileName(project.name)}-shots.zip`);
       if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
       if (unresolved.length) toast.error(`Needs review, a required character is hidden: ${unresolved.join(", ")}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");
     } finally {
       setZipProgress(null);
+    }
+  }
+  async function downloadReferences() {
+    if (busy || !current || !activeFrame.png) return;
+    setZippingReferences(true);
+    const entries: ZipEntry[] = [];
+    const missing: string[] = [];
+    try {
+      for (const { role, image, filename } of attachments) {
+        if (role === "blocking") {
+          entries.push({ name: filename, bytes: base64Bytes(activeFrame.png.split(",")[1]) });
+          continue;
+        }
+        if (!image) continue;
+        const { data } = await readImage({ body: { projectId: project.id, revision: project.revision, action: "image-data", path: image.path }, invalidate: false });
+        if (data?.imageBase64) entries.push({ name: filename, bytes: base64Bytes(data.imageBase64) });
+        else missing.push(filename);
+      }
+      downloadZip(entries, `${fileName(project.name)}-${labelFor(current.scene, current.shot)}-references.zip`);
+      if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");
+    } finally {
+      setZippingReferences(false);
     }
   }
   async function analyzeScript() {
@@ -653,9 +729,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     {step === "Storyboard" && <div className="@container">
       <div className="grid min-w-0 items-start gap-3 @min-[740px]:grid-cols-[210px_minmax(0,1fr)] @min-[1080px]:grid-cols-[minmax(190px,240px)_minmax(0,1fr)_minmax(250px,300px)]">
         <aside className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel @min-[1080px]:sticky @min-[1080px]:top-3">
-          <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-3">
+          <div className="border-b border-line px-3 py-3">
             <h2 className="text-sm font-semibold">Scenes & shots</h2>
-            <span className="text-xs text-fg-2">{production.scenes.length} scenes · {shots.length} shots</span>
+            <p className="mt-0.5 text-xs text-fg-2">{production.scenes.length} scenes · {shots.length} shots</p>
           </div>
           <div className="max-h-[min(55vh,420px)] overflow-y-auto @min-[740px]:max-h-[calc(100dvh-240px)]">
             {production.scenes.length === 0 && <p className="p-3 text-sm text-fg-2">{locationsReady ? "Generate scenes and shots from 3D locations." : "Every location needs an active 3D version first. Check 3D Locations."}</p>}
@@ -699,16 +775,17 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <Button variant="ghost" size="sm" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>
               </div>
             </div>
-            <div className="flex gap-2 border-b border-line px-3 py-2">
-              <Button variant="ghost" size="sm" aria-pressed={previewTab === "blocking"} disabled={busy} className={previewTab === "blocking" ? "!bg-raised !text-fg" : "!text-fg-2"} onClick={() => void changePreview("blocking")}>3D Preview</Button>
-              <Button variant="ghost" size="sm" aria-pressed={previewTab === "final"} disabled={busy} className={previewTab === "final" ? "!bg-raised !text-fg" : "!text-fg-2"} onClick={() => void changePreview("final")}>Final image</Button>
+            <div className="border-b border-line px-3 py-2">
+              <div role="group" aria-label="Preview" className="inline-flex gap-1 rounded-full border border-line bg-sunken p-1">
+                {([["blocking", "3D Preview"], ["final", "Final image"]] as const).map(([tab, label]) => <Button key={tab} variant="ghost" size="sm" aria-pressed={previewTab === tab} disabled={busy} className={`!rounded-full !px-4 ${previewTab === tab ? "!bg-raised !text-fg" : "!text-fg-2"}`} onClick={() => changePreview(tab)}>{label}</Button>)}
+              </div>
             </div>
             <div className="border-b border-line bg-sunken p-3">
               <div className={previewTab === "blocking" ? "space-y-2" : "hidden"}>
-                <div className="flex flex-wrap items-center gap-1" aria-label="Blocking color mode">
-                  <Button size="sm" variant={semanticColor ? "ghost" : "secondary"} aria-pressed={!semanticColor} disabled={busy} onClick={() => setSemanticColor(false)}>Original</Button>
-                  <Button size="sm" variant={semanticColor ? "secondary" : "ghost"} aria-pressed={semanticColor} disabled={busy} onClick={() => setSemanticColor(true)}>Semantic Color</Button>
-                </div>
+                <label className="flex w-fit items-center gap-2 text-xs text-fg-2">
+                  <Switch checked={semanticColor} disabled={busy} onChange={setSemanticColor} />
+                  Semantic Color
+                </label>
                 <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} review={planWarnings(production, current.scene, current.shot)} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
               </div>
               {previewTab === "final" && (current.shot.result ? <Reference key={current.shot.result.path} image={current.shot.result} project={project} label="Final Flow shot" downloadName={finalNameFor(current.scene, current.shot)} large /> : <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded border border-line text-center text-fg-2"><ImageIcon size={24} /><p className="text-sm">Upload the final image from Flow production.</p></div>)}
@@ -717,9 +794,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <span className="rounded border border-line px-2 py-1">{location.name} · v{location.versions.indexOf(version) + 1}</span>
               </div>
             </div>
-            <div className="space-y-3 border-b border-line p-4">
+            <Section title="Camera">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">Camera</h3>
                 <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, yaw: 0, height: 0, distance: 1, fov: 0 })}>Reset</Button>
                 <Select wrapperClassName="!w-36" value={current.shot.type} disabled={busy} onChange={(type) => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, type })}>
                   {SHOT_TYPES.map((type) => <SelectOption key={type} value={type} label={type.replaceAll("-", " ")} />)}
@@ -728,9 +804,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
               <div className="grid grid-cols-2 gap-2 @min-[1080px]:grid-cols-4">
                 {cameraFields.map(({ key, label, step }) => <label key={key} className="min-w-0 text-xs text-fg-2">{label}<Input type="number" key={current.shot.id + key + current.shot[key]} defaultValue={current.shot[key]} disabled={busy} step={step} onBlur={(event) => { if (Number(event.target.value) !== current.shot[key]) void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, [key]: Number(event.target.value) }); }} /></label>)}
               </div>
-            </div>
-            <div className="space-y-3 border-b border-line p-4">
-              <h3 className="text-sm font-semibold">Staging</h3>
+            </Section>
+            <Section title="Staging" notice={activeVersion(location)?.id !== version.id && <Button variant="secondary" disabled={busy} onClick={() => void run("restage", { sceneId: current.scene.id })}>Restage using active location</Button>}>
               {current.scene.actors.length === 0 && <p className="text-sm text-fg-2">No characters in this scene.</p>}
               {current.scene.actors.map((actor) => <div key={actor.characterId} className="space-y-2 rounded-md border border-line p-3">
                 <p className="text-sm font-medium">{production.characters.find((item) => item.id === actor.characterId)?.name}</p>
@@ -746,44 +821,47 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   {actor.held && <label className="min-w-0 text-xs text-fg-2">Hold<Select value={actor.held.hold} onChange={(hold) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, held: { propId: actor.held?.propId, hold } })} disabled={busy}>{HOLDS.map((hold) => <SelectOption key={hold} value={hold} label={hold} />)}</Select></label>}
                 </div>
               </div>)}
-              {activeVersion(location)?.id !== version.id && <Button variant="secondary" disabled={busy} onClick={() => void run("restage", { sceneId: current.scene.id })}>Restage using active location</Button>}
-            </div>
-            <div className="space-y-3 p-4">
-              <h3 className="text-sm font-semibold">Shot details</h3>
+            </Section>
+            <Section title="Shot details">
               <label className="text-xs text-fg-2">Action<Textarea key={current.shot.id + current.shot.action} rows={3} defaultValue={current.shot.action} disabled={busy} onBlur={(event) => { if (event.target.value !== current.shot.action) void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, actionText: event.target.value }); }} /></label>
               {current.scene.dialogue && <div><p className="text-xs text-fg-2">Dialogue</p><p className="mt-1 text-sm">{current.scene.dialogue}</p></div>}
               <label className="text-xs text-fg-2">Scene lighting<Input key={current.scene.id + current.scene.lighting} defaultValue={current.scene.lighting} disabled={busy} onBlur={(event) => { if (event.target.value !== current.scene.lighting) void run("edit-lighting", { sceneId: current.scene.id, lighting: event.target.value }); }} /></label>
-            </div>
+            </Section>
           </section>
           <aside className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel @min-[740px]:col-start-2 @min-[1080px]:col-start-auto @min-[1080px]:sticky @min-[1080px]:top-3">
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <h2 className="text-sm font-semibold">Flow production</h2>
               <span className="rounded border border-line px-2 py-1 text-xs text-fg-2">Shot {current.scene.shots.indexOf(current.shot) + 1}</span>
             </div>
-            <div className="space-y-4 p-3 @min-[1080px]:max-h-[calc(100dvh-240px)] @min-[1080px]:overflow-y-auto">
+            <div className="space-y-4 p-3 @min-[1080px]:max-h-[calc(100dvh-300px)] @min-[1080px]:overflow-y-auto">
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">References</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">References</h3>
+                  <Button variant="secondary" size="sm" disabled={busy || !attachments.length} title="Download all references of this shot as a ZIP" onClick={() => void downloadReferences()}>{zippingReferences ? <Loader2 size={13} className="animate-spin" /> : <DownloadIcon size={13} />} Download all</Button>
+                </div>
                 {attachments.map(attachment => attachment.role === "blocking" ? <div className="flex items-center gap-3" key={attachment.filename}>
                   <Image unoptimized src={activeFrame.png} alt={attachment.label} width={160} height={90} className="aspect-video w-20 shrink-0 rounded border border-line object-cover" />
                   <div className="min-w-0 flex-1"><p className="text-xs font-medium">{attachment.label}</p><p className="mt-1 text-xs text-fg-2">{attachment.description}</p></div>
                   <MiniButton ghost aria-label="Download 3D frame" title="Download 3D frame" onClick={() => startDownload(activeFrame.png, attachment.filename)}><DownloadIcon size={14} /></MiniButton>
                 </div> : attachment.image && <div key={attachment.filename} className="border-t border-line pt-3"><Reference image={attachment.image} project={project} label={attachment.label} copyName={attachment.label} description={attachment.description} downloadName={attachment.filename.slice(0, -4)} /></div>)}
                 {!attachments.length && <p className="text-xs text-fg-2">Waiting for blocking frame.</p>}
-                <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+                <label className="flex items-center justify-between gap-2 border-t border-line pt-3">
                   <span className="text-xs text-fg-2">Master photo</span>
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, master: !current.shot.master })}>{current.shot.master ? "On" : "Off"}</Button>
-                </div>
+                  <Switch checked={current.shot.master} disabled={busy} onChange={(master) => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, master })} />
+                </label>
               </div>
-              <div className="space-y-2 border-t border-line pt-3">
-                <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Final image prompt</h3><Copy value={prompt} label="Copy" /></div>
+              {missing.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
                 {missing.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {missing.join(", ")} must be visible in this shot. Change the camera before using this prompt.</p>}
                 {unreferenced.length > 0 && <p className="text-xs text-warn">No character reference image: {unreferenced.join(", ")}.</p>}
-                <Textarea readOnly rows={8} value={prompt} className="text-xs" />
-              </div>
+              </div>}
               <div className="grid gap-2 border-t border-line pt-3">
-                <Upload primary disabled={busy} label={current.shot.result ? "Replace final image" : "Upload final image"} onUpload={(image) => run("upload-result", { sceneId: current.scene.id, shotId: current.shot.id, image })} />
-                {current.shot.result && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void changePreview("final")}>View final image</Button>}
+                <Upload area disabled={busy} label={current.shot.result ? "Drop a new final image here to replace it" : "Drop final image here"} onUpload={(image) => run("upload-result", { sceneId: current.scene.id, shotId: current.shot.id, image })} />
+                {current.shot.result && <Button variant="ghost" size="sm" disabled={busy} onClick={() => changePreview("final")}>View final image</Button>}
               </div>
+            </div>
+            <div className="flex items-center gap-2 border-t border-line px-4 py-3">
+              <Button variant="secondary" disabled={!prompt} aria-label="View prompt" onClick={() => viewPrompt(prompt, labelFor(current.scene, current.shot).replaceAll("-", " "))}>View</Button>
+              <Copy value={prompt} prominent />
             </div>
           </aside>
         </> : <section className="rounded-lg border border-line-2 bg-panel p-6 text-sm text-fg-2 @min-[740px]:col-span-1 @min-[1080px]:col-span-2">

@@ -245,7 +245,7 @@ The user found individual geometry part controls unclear and unnecessary for nor
 
 ## 2026-12-22 — Studio workflow usability
 
-Reuse the Stories header, toolbar, button and section conventions throughout Studio. The user requested persistent server-side workflow tabs, image downloads and an Analyze All action. Store the active workflow step, selected shot and preview tab in the revisioned production state; successful extraction/planning advances the saved tab, and changing tabs from Script saves edits. The script also autosaves after a short pause, matching Stories. Analyze All processes pending locations with master references one at a time through the existing worker lock and saves each candidate independently; retry resumes pending locations without recreating reviewed versions. Individual uploaded images use owner-scoped signed download URLs and the blocking/location preview PNGs export locally.
+Reuse the Stories header, toolbar, button and section conventions throughout Studio. The user requested persistent server-side workflow tabs, image downloads and an Analyze All action. Store the active workflow step, selected shot and preview tab in the revisioned production state (shot and preview tab superseded by "Shot selection in localStorage", 2026-12-25); successful extraction/planning advances the saved tab, and changing tabs from Script saves edits. The script also autosaves after a short pause, matching Stories. Analyze All processes pending locations with master references one at a time through the existing worker lock and saves each candidate independently; retry resumes pending locations without recreating reviewed versions. Individual uploaded images use owner-scoped signed download URLs and the blocking/location preview PNGs export locally.
 
 ## 2026-12-22 — Tab-only navigation
 
@@ -317,6 +317,8 @@ Assets is the normal workflow: every relevant prop card supplies the pinned Mast
 ## 2026-12-24 — Drag-and-drop image uploads
 
 The user requested that character, location and prop image controls also accept dragged files. Use GeckoUI's existing file-picker dropzone in the shared Studio Upload component, with a dashed drop target, drag feedback and a single-image limit. File selection and drops both use the existing JPEG preparation and upload action, including disabled state and approval behavior. The same control covers material sheets and final shot images. The user preferred a dedicated full-width upload row beneath the other asset actions, with the upload label and drag hint aligned horizontally.
+
+2026-12-25: The final image upload is now a tall drop area instead of a filled primary row, because the user read the row as a plain button. Clicking it still opens the file picker. The other uploads keep the horizontal row.
 
 ## 2026-12-24 — Copy reference names
 
@@ -630,7 +632,7 @@ Checks: all 113 tests in `lib/production-3d`, TypeScript and ESLint passed. On t
 
 ## 2026-12-25 — Semantic Color by default
 
-The Storyboard preview opens in Semantic Color. This replaces the PoC default of Original, which was chosen while the mode was experimental. The user now uses Semantic Color for Flow and kept forgetting to select it. Original stays one click away. The choice is still not saved, so a reload returns to Semantic Color. Thumbnails and the bulk ZIP are unchanged.
+The Storyboard preview opens in Semantic Color. This replaces the PoC default of Original, which was chosen while the mode was experimental. The user now uses Semantic Color for Flow and kept forgetting to select it. Original stays one click away: a single Semantic Color switch replaces the two buttons, and off means Original. The choice is still not saved, so a reload returns to Semantic Color. Thumbnails and the bulk ZIP are unchanged.
 
 ## 2026-12-25 — Order-independent Flow references
 
@@ -651,3 +653,24 @@ Checks: all 114 tests in `lib/production-3d`, TypeScript and ESLint passed. On t
 The user then ran the generated prompt itself in Google Flow for Scene 2 Shot 1, and it succeeded. Filenames had no order prefix, the prompt had no positional reference, and each reference carried its filename, look and role. Character placement, poses, the water pot, the natural setting and the overall composition were kept. No unwanted architecture or duplicated character geometry appeared, which was the fault behind "Flow prompt follows what the shot shows". Small differences in character scale and environment proportions are accepted.
 
 This is one shot. Filename recognition and order independence across all possible scenes remain unverified. No further prompt work or validation is planned.
+
+## 2026-12-25 — Download all references of a shot
+
+The References list has "Download all". It saves one ZIP with the shown blocking frame and every listed image, under the exact filenames the prompt uses. The frame follows the selected Original or Semantic Color view. A ZIP was chosen over separate downloads because browsers ask for permission when a page starts several at once. An image that cannot be read is named in an error message. The Storyboard ZIP of all shots is unchanged.
+
+## 2026-12-25 — Storyboard controls collapsed by default
+
+Camera, Staging and Shot details start collapsed, because the user does not need them for every shot. An opened section stays open while moving between shots, and a reload collapses all again. "Restage using active location" stays visible while Staging is collapsed, since it signals an outdated location version.
+
+## 2026-12-25 — Shot selection in localStorage
+
+Moving between shots, or between 3D Preview and Final image, waited for a full project save, which also raised the revision and made every reference image request a new link. The selected shot and preview tab are now kept per project in the browser's localStorage and change at once.
+
+- They describe what someone is looking at, not the project, so another browser starts from the last shot saved in the project. This is accepted.
+- The workflow tab (Script to Storyboard) stays in the project, because changing it can also save the script.
+- Generating scenes and uploading a final image still choose the shot on the server, and the browser follows. Changing the workflow tab does not, because the project's stored shot can be older than the browser's.
+- Rejected: saving to the project in the background. It would still raise the revision and could conflict with the next edit.
+
+## 2026-12-25 — Final prompt in a modal
+
+The Flow production panel no longer shows the prompt text. The user rarely reads it, and the read-only text box looked editable. View opens it as plain text in a modal, and Copy prompt sits beside View in the panel footer. Warnings about hidden characters and missing references stay in the panel, so copying without opening the modal does not hide them.

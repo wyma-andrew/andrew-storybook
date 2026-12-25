@@ -163,7 +163,8 @@ and earlier experiments are in `history/`, especially
 ## Current Studio UI
 
 - Approved 3-pane Storyboard: scene/shot rail, 3D/final preview and controls,
-  ordered Flow references/prompt/upload inspector. Workspace selection is saved.
+  ordered Flow references/prompt/upload inspector. The workflow tab is saved
+  in the project. The selected shot and preview tab are kept in localStorage.
 - Analyze All processes pending locations sequentially; when none are pending,
   confirmed Re-analyze All replaces drafts while keeping earlier versions, which
   can be made active again.
@@ -187,6 +188,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
 - 2026-12-25: Order-independent reference mapping accepted as production-ready.
 - 2026-12-25: Flow references are order-independent. Exported filenames lost their attachment numbers.
 - 2026-12-25: Semantic Color is the default Storyboard preview, replacing Original.
