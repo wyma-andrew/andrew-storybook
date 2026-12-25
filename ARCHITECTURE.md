@@ -639,9 +639,7 @@ storyboard regeneration, and
 story-wide aspect ratio, cross-account story export/import as a JSON file,
 and a per-story gallery of externally generated
 images uploaded to R2 and ordered by file name. Anonymous Voice Over blocks are mapped to editable
-storyboard shot ranges as a separate narration overlay. The UI ships a dark and a
-light theme, chosen by the user in the account menu (dark by default, OS
-preference deliberately ignored).
+storyboard shot ranges as a separate narration overlay. The UI is dark only.
 
 Movie Recap projects support resumable source upload, playable preview,
 persisted settings/customization, transcript/script/render processing, default

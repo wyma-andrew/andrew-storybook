@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { GeckoUIPortal } from "@geckoui/geckoui";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,8 +11,7 @@ export const metadata: Metadata = {
 // `unstyled` drops sonner's own background and border so the palette below is
 // the only thing painting a toast. Sonner's built-in `richColors` was the
 // alternative and is deliberately not used: it hardcodes its own green/red/amber
-// and would be wrong in one of the two themes — see history/theming.md. Every
-// colour here is a token defined in BOTH palettes.
+// instead of the palette tokens.
 const TOAST_BASE =
   "flex w-full items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-[13px] shadow-[0_12px_30px_rgba(0,0,0,.28)]";
 
@@ -34,12 +32,7 @@ const TOAST_STYLE = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // Server renders the default; the inline script below corrects it before
-    // paint for anyone who chose otherwise.
-    <html lang="en" className={`h-full antialiased ${DEFAULT_THEME}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
+    <html lang="en" className="dark h-full antialiased">
       <body className="h-full">
         {/* nuqs reads and writes the URL through the App Router; the adapter is
             what connects its hooks to it, so it wraps everything that could use

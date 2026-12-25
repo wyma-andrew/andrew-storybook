@@ -13,9 +13,8 @@ import type { CSSProperties } from "react";
 // consecutive scenes as far apart as the wheel allows, for any scene count.
 //
 // Saturation and lightness are NOT set here: they come from --scene-s/--scene-l
-// in app/globals.css, because the weight a badge needs depends on the theme it
-// sits in — a 72% fill reads on the dark panel and washes out on the light one.
-// Only the hue is a property of the scene.
+// in app/globals.css with the rest of the palette. Only the hue is a property of
+// the scene.
 const GOLDEN_ANGLE = 137.508;
 
 // HSL hue is not perceptually even — a big stretch of the wheel between ~60 and
@@ -40,7 +39,7 @@ export function sceneColorVars(index: number): CSSProperties {
   return { "--scene-hue": sceneHue(index).toFixed(2) } as CSSProperties;
 }
 
-/** Solid pill: the scene's hue behind text the theme picks for contrast. */
+/** Solid pill: the scene's hue behind contrasting text. */
 export const SCENE_BADGE_CLASS = "bg-[hsl(var(--scene-hue)_var(--scene-s)_var(--scene-l))] text-(--scene-fg)";
 /** Shot-number pill — the same solid fill as the badge, so a shot reads as the
  *  scene's at a glance. Only the size differs. */

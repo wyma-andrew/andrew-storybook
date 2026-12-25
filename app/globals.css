@@ -4,17 +4,9 @@
   @import "@geckoui/geckoui/styles.css";
 }
 
-/* Theming
-   --------
-   Dark is the default and the app's identity; light is a user choice, never the
-   OS's — see history/theming.md. `<html>` always carries `dark` or `light`, set
-   before paint by the inline script in app/layout.tsx.
-
-   The raw palette lives on those two selectors as `--c-*`. `@theme inline` maps
-   our semantic names onto them, so every Tailwind utility resolves through the
-   variable and switches with the class instead of being baked in at build time.
-   GeckoUI's own variables are not Tailwind tokens, so they are set on the same
-   two selectors directly. */
+/* The app is dark only (history/theming.md). The raw palette is `--c-*` on
+   :root and `@theme inline` maps the semantic Tailwind names onto it. GeckoUI's
+   own variables are not Tailwind tokens, so they are set on :root directly. */
 
 @theme inline {
   --animate-indeterminate: indeterminate 1.2s ease-in-out infinite;
@@ -89,8 +81,7 @@
   --color-on-facebook: var(--c-on-facebook);
 }
 
-:root,
-html.dark {
+:root {
   --c-bg: #06080c;
   --c-panel: #0c0f14;
   --c-panel-2: #11151b;
@@ -154,13 +145,11 @@ html.dark {
   --c-thumb-to: #090c11;
   --c-avatar-from: #2c3440;
   --c-avatar-to: #141820;
-  /* Meta brand blue; identical in both themes by brand rule. */
   --c-facebook: #0866ff;
   --c-on-facebook: #ffffff;
 
   /* Scene badge hue: the hue itself is computed per scene in
-     lib/constants/scene-colors.ts; only its weight changes with the theme. A
-     light fill needs dark text, a dark fill needs light text. */
+     lib/constants/scene-colors.ts, its weight is set here. */
   --scene-s: 65%;
   --scene-l: 66%;
   --scene-fg: #101010;
@@ -211,124 +200,6 @@ html.dark {
   /* Tiptap body copy (see .tiptap-doc below) */
   --c-script-body: #d5dae1;
   --c-script-dialog: #c6ccd5;
-}
-
-html.light {
-  --c-bg: #f4f6f9;
-  --c-panel: #ffffff;
-  --c-panel-2: #ffffff;
-  --c-panel-3: #ffffff;
-  --c-sunken: #eef1f6;
-  --c-raised: #ffffff;
-  --c-chip: #edf0f5;
-  --c-hover: #e8ecf2;
-  --c-hover-2: #d7dee8;
-  --c-line: #e3e3e3;
-  --c-line-2: #d1d1d1;
-  --c-line-3: #c6c6c6;
-  --c-fg: #141a22;
-  --c-fg-2: #4e5866;
-  --c-fg-3: #858e9c;
-  --c-fg-code: #2f3742;
-  --c-accent: #1e3a6b;
-  --c-accent-dim: #e6ecf6;
-  --c-on-accent: #ffffff;
-  --c-video-subtitle: #ffffff;
-  --c-mock-preview: #6b4fa3;
-  --c-mock-preview-hover: #f1ebf8;
-  --c-ok: #3f7a4f;
-  --c-status-on: #16c455;
-  --c-status-off: #e5262b;
-  --c-warn: #8a6a25;
-  --c-rednote: #ff2e4d;
-  --c-on-rednote: #ffffff;
-
-  --c-matched: #2f6b42;
-  --c-matched-bg: #e6f0e7;
-  --c-matched-border: #b9d3bf;
-  --c-isnew: #7a5a12;
-  --c-isnew-bg: #f6eddb;
-  --c-isnew-border: #ddc99a;
-  --c-new-card-border: #ddc99a;
-  --c-style-badge: #6d5c2a;
-  --c-style-badge-bg: #f4efdf;
-  --c-style-badge-border: #ddd2ae;
-  --c-sys-badge: #2f5478;
-  --c-sys-badge-bg: #e7eef6;
-  --c-sys-badge-border: #bdd0e3;
-  --c-danger: #a32f2f;
-  --c-danger-bg: #fbeaea;
-  --c-danger-border: #e3bcbc;
-  --c-danger-hover: #f7dede;
-  --c-continuity-medium: #98481b;
-  --c-continuity-low: #715600;
-
-  --c-kind-character: #256b62;
-  --c-kind-character-bg: #e3f0ee;
-  --c-kind-character-border: #b3d7d1;
-  --c-kind-location: #7a5a12;
-  --c-kind-location-bg: #f6eddb;
-  --c-kind-location-border: #ddc99a;
-  --c-kind-prop: #9a4744;
-  --c-kind-prop-bg: #f8e8e7;
-  --c-kind-prop-border: #e2bfbd;
-
-  --c-thumb-from: #ced5e0;
-  --c-thumb-to: #e8ecf2;
-  --c-avatar-from: #d5dce6;
-  --c-avatar-to: #edf0f5;
-  --c-facebook: #0866ff;
-  --c-on-facebook: #ffffff;
-
-  --scene-s: 72%;
-  --scene-l: 36%;
-  --scene-fg: #ffffff;
-
-  /* GeckoUI */
-  --color-primary-50: #eef3fa;
-  --color-primary-100: #dde6f4;
-  --color-primary-200: #c3d2e8;
-  --color-primary-300: #8fa9cd;
-  --color-primary-400: #5c7dab;
-  --color-primary-500: #2f5187;
-  --color-primary-600: #1e3a6b;
-  --color-primary-700: #162c52;
-  --color-primary-800: #122544;
-  --color-primary-900: #0e1d36;
-  --color-primary-950: #e6ecf6;
-
-  --color-surface-primary: #ffffff;
-  --color-surface-secondary: #f4f6f9;
-  --color-surface-tertiary: #eef1f6;
-  --color-surface-hover: #e8ecf2;
-  --color-surface-hover-strong: #d7dee8;
-  --color-surface-active: #ccd4de;
-  --color-surface-disabled: #eef1f6;
-  --color-surface-overlay: #141a22;
-  --color-surface-autofill: #f4f6f9;
-  --color-surface-emphasis: #e6ecf6;
-
-  --color-text-primary: #141a22;
-  --color-text-secondary: #2f3742;
-  --color-text-tertiary: #4e5866;
-  --color-text-disabled: #9aa3b1;
-  --color-text-placeholder: #9aa3b1;
-  --color-text-inverse: #ffffff;
-  --color-text-muted: #4e5866;
-  --color-text-on-primary: #ffffff;
-
-  --color-border-primary: #e3e3e3;
-  --color-border-secondary: #d1d1d1;
-  --color-border-focus: #1e3a6b;
-  --color-border-hover: #858e9c;
-  --color-border-disabled: #e3e3e3;
-
-  --gecko-ui-scrollbar-track: #eef1f6;
-  --gecko-ui-scrollbar-thumb: #ccd4de;
-  --gecko-ui-scrollbar-thumb-hover: #adb8c6;
-
-  --c-script-body: #2f3742;
-  --c-script-dialog: #3d4553;
 }
 
 *{box-sizing:border-box}

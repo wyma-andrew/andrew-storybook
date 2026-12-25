@@ -1,9 +1,20 @@
-# Light / dark theming
+# Theming (dark only)
 
-Covers: `app/globals.css` (the `@theme inline` block and the `:root`/`html.light`
-palettes), `lib/theme.ts`, `components/ThemeProvider.tsx`, the theme item in
-`components/AccountMenu.tsx`, `app/layout.tsx`, the `--scene-*` variables read by
+Covers: `app/globals.css` (the `@theme inline` block and the `:root` palette),
+`app/layout.tsx`, the `--scene-*` variables read by
 `lib/constants/scene-colors.ts`.
+
+## 2026-12-26 — Light mode removed
+
+**Decision, by the user:** the app is dark only. The light palette, the sidebar
+sun/moon button, `lib/theme.ts`, `components/ThemeProvider.tsx` and the script
+that set the class before first paint are gone. A light choice saved in a browser
+is ignored.
+
+- Colors are still tokens, never raw values in JSX. The reason is now one shared
+  palette, not switching.
+- This supersedes "Theme is a user choice" below, and every "both palettes" or
+  "per theme" requirement in the older entries.
 
 ## 2026-12-26 — Less rounding: full rounding is for circles only
 
@@ -33,7 +44,7 @@ token as required by the palette rule.
 border, and hover tokens in both palettes. It distinguishes the preview action
 from the primary blue render button without making it a competing filled action.
 
-## 2026-09-12 — Theme is a user choice, dark is the default; no OS following
+## 2026-09-12 — Theme is a user choice, dark is the default; no OS following (superseded 2026-12-26)
 
 **Decision: `<html>` always carries `dark` or `light`. The default is `dark` for
 everyone, and the only way to change it is the item in the account menu, stored

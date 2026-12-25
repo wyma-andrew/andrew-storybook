@@ -7,7 +7,6 @@ import { BookOpen, Film, LayoutGrid, Menu, Users, Box } from "lucide-react";
 import { OTHER_TOOLS } from "@/components/other-tools";
 import { Drawer } from "@geckoui/geckoui";
 import { Button } from "@/components/ui/Button";
-import { ThemeToggleButton } from "@/components/ThemeToggleButton";
 import { AccountMenu } from "@/components/AccountMenu";
 import { useMobileNav } from "@/components/MobileNav";
 import { useRead } from "@/lib/spoosh";
@@ -71,13 +70,8 @@ function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
 
 function NavFooter({ collapsed }: { collapsed: boolean }) {
   return (
-    <div
-      className={`mt-auto flex items-center gap-2 border-t border-line pt-3 ${
-        collapsed ? "flex-col px-0" : "px-2.5"
-      }`}
-    >
-      <ThemeToggleButton className="!h-8 !w-8" />
-      <AccountMenu />
+    <div className={`mt-auto border-t border-line pt-2 ${collapsed ? "flex justify-center" : ""}`}>
+      <AccountMenu collapsed={collapsed} />
     </div>
   );
 }

@@ -91,16 +91,14 @@ historical Buddha-era prompt variant. Aspect ratio is story-wide.
   The only exception is Tiptap's rendered node typography (`.tiptap-doc *` in
   `app/globals.css`), since that's arbitrary HTML the editor produces, not JSX.
 - **Never write a raw color into JSX** (`bg-[#191919]`, `text-[#c6c6c6]`). Every
-  color is a token, because the app has a light theme and a hardcoded hex only
-  works in one of them — see `history/theming.md`. Add a token to both palettes
-  instead.
+  color is a token in the one palette in `app/globals.css`. Add a token there
+  instead. The app is dark only — see `history/theming.md`.
 - **Form inputs, selects, and other interactive elements come from GeckoUI**
   (`@geckoui/geckoui`) — `Input`, `Textarea`, `Select`/`SelectOption`, `Menu`/`MenuItem`,
   `Switch`, `ConfirmDialog`, etc. `components/ui/Button.tsx` already wraps GeckoUI's
   `Button` — use it (or GeckoUI's directly) rather than a bare `<button>`. Never a raw
   `<input>`/`<textarea>`/`<select>`. GeckoUI's theme is set in
-  `app/globals.css` on `:root`/`html.dark` and `html.light` (it reuses the same
-  palette) — don't touch it per-component.
+  `app/globals.css` on `:root` (it reuses the same palette) — don't touch it per-component.
 - **Icons come from `lucide-react`.** No emoji, no unicode glyphs (›, ▾, 🔒, ⚡, ✦, ⋮,
   etc) standing in for icons in the UI.
 

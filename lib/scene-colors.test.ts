@@ -28,7 +28,7 @@ describe("sceneHue", () => {
 });
 
 describe("sceneColorVars", () => {
-  it("exposes only the hue — weight and text color come from the theme", () => {
+  it("exposes only the hue — weight and text color come from globals.css", () => {
     const vars = sceneColorVars(4) as Record<string, string>;
     expect(vars).toEqual({ "--scene-hue": sceneHue(4).toFixed(2) });
   });

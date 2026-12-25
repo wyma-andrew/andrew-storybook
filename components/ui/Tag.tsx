@@ -33,8 +33,8 @@ export function AccentTag({
   title?: string;
 }) {
   return (
-    // The border is what keeps this readable on a tinted surface: accent-dim is
-    // a pale wash in light mode and blended into the story card's thumbnail.
+    // The border is what keeps this readable on a tinted surface such as the
+    // story card's thumbnail.
     <span
       title={title}
       className={`inline-block rounded-md border border-accent/25 bg-accent-dim px-2.5 py-1 text-[10.5px] leading-normal text-accent ${className}`}
