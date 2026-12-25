@@ -5,6 +5,24 @@ Covers: `app/(app)/labs/voice/**`, `app/api/labs/voice/**`,
 `workers/voice-lab/**`, `lib/voice-lab.ts`, `lib/voice-worker.ts`, `lib/modal-account.ts`, and
 `lib/tts/**`.
 
+## 2026-12-26 — torch is pinned in the voice worker
+
+**Decision (approved by the user):** `workers/voice-lab/requirements.txt` pins
+`torch==2.15.0`.
+
+**Why:** every beat of two recaps came out silent after the move to the second
+Modal account. The beats of the one inspected all stored `module 'torch.jit' has
+no attribute 'script'`. torch was unpinned, so the first build on the new account
+could take torch 2.16.0 (released 2026-12-17), which removes `torch.jit.script`.
+
+**Consequences:** do not lift the pin to 2.16 or later until VoxCPM and its
+dependencies stop using `torch.jit.script`. The other packages are still
+unpinned, so a fresh build can still pick up newer versions of them.
+
+Modal client 1.5.5 rejects this workspace's image builder `2026.10`, so the
+deploy ran with `MODAL_IMAGE_BUILDER_VERSION=2025.06`. Use the same variable, or
+upgrade the client, for the next deploy.
+
 ## 2026-12-23 — MODAL_ACCOUNT picks the Modal account
 
 **Decision, by the user:** keep the original worker URLs, add the second

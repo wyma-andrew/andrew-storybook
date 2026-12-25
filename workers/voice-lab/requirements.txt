@@ -2,3 +2,5 @@ fastapi
 soundfile
 uvicorn[standard]
 voxcpm
+# 2.16 removed torch.jit.script, which VoxCPM needs. See history/voice-lab.md 2026-12-26.
+torch==2.15.0
