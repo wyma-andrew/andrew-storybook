@@ -645,3 +645,9 @@ The prompt called references "Image 1", "Image 2" and so on, so attaching them i
 Flow evidence: one manual generation of Scene 2 Shot 1 with shuffled attachments kept composition, placement, poses, the held object and the natural setting. It used the user's own filename-based text, not this exact output. Order independence in general, and whether Flow reads filenames at all, are not conclusively verified.
 
 Checks: all 114 tests in `lib/production-3d`, TypeScript and ESLint passed. On the 20 saved shots, blocking frames are byte-identical, the text before the references differs only in how it names the frame, and no positional image reference remains. No AI request. Visual Continuity V1 and Medium Semantic Geometry V1 stay completed.
+
+### Accepted as production-ready
+
+The user then ran the generated prompt itself in Google Flow for Scene 2 Shot 1, and it succeeded. Filenames had no order prefix, the prompt had no positional reference, and each reference carried its filename, look and role. Character placement, poses, the water pot, the natural setting and the overall composition were kept. No unwanted architecture or duplicated character geometry appeared, which was the fault behind "Flow prompt follows what the shot shows". Small differences in character scale and environment proportions are accepted.
+
+This is one shot. Filename recognition and order independence across all possible scenes remain unverified. No further prompt work or validation is planned.

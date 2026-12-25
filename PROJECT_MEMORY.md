@@ -138,7 +138,9 @@ and earlier experiments are in `history/`, especially
 ## Reference and Flow rules
 
 - The selected blocking frame is listed first by default. References are identified by
-  exact filename, look and role, never by position or number. The 3×2 composition-neutral
+  exact filename, look and role, never by position or number. Accepted as
+  production-ready after a manual Flow test of Scene 2 Shot 1; filename recognition and
+  order independence in all scenes stay unverified. The 3×2 composition-neutral
   Environment Material Reference attaches when uploaded. Full Master Location
   is off by default, selectable per shot, and controls appearance only.
 - Prop Assets have persistent IDs; approved location versions map each prop design
@@ -185,6 +187,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-25: Order-independent reference mapping accepted as production-ready.
 - 2026-12-25: Flow references are order-independent. Exported filenames lost their attachment numbers.
 - 2026-12-25: Semantic Color is the default Storyboard preview, replacing Original.
 - 2026-12-25: Flow prompt text now depends on the visible environment, with an explicit character-geometry rule.
