@@ -573,4 +573,19 @@ The user approved fixing the misread scenery recorded above. `lib/production-3d/
 
 Checked on the 21-shot plan: the exported baselines for S2.1 and S2.3 were byte-identical to the Flow package. Cameras, staging and warnings matched in all 21 shots. 19 frames changed because trees and rocks appear in them. Thinner shapes also change what is visible at the edges: the fig trunk leaves S2.2 and S3.1, and the front root leaves S3.2, whose color legend loses its vegetation line. No AI request or Flow generation, so the effect on Flow is untested.
 
-Left as is: foliage and shrubs are still smooth volumes, and the crown in S2.3 can still be misread. Marker colors can still tint scenery.
+_Superseded by "Medium geometry standard" below:_ foliage and shrubs are still smooth volumes, and the crown in S2.3 can still be misread. Marker colors can still tint scenery.
+
+## 2026-12-25 — Medium geometry standard
+
+The user asked for one standard across all supported geometry instead of fixing objects one at a time after Flow misreads them. **Medium** means the silhouette, proportions and connections identify the object without its name or color, using a small deterministic mesh. It is the default, with no quality setting.
+
+The rules of the previous entry still apply: display only, seeded by part ID, primitives kept for planning, and anything unrecognized stays a primitive. `natural-geometry.js` covers nature and `built-geometry.js` covers furniture and built details. Every form fills its recorded box and keeps its top height.
+
+- **Improved:** crowns, shrubs and forest masses (overlapping clusters), short grass and plants (blades), aerial roots, hills, arches, doors, windows and lattices, solid seats, seat backs, tables, stools and benches, urns, pots and basins, parasols and canopies.
+- **Already Medium, unchanged:** roots, rocks, trunks, bamboo, lamps, balustrades, gables, roofs, ceilings, beams, walls, pillars, platforms, held props, and character placeholders with all poses. Flow followed the poses and grips in the reviewed image, so the figures were not redesigned.
+- **Crown bug fixed.** The `mass` primitive is a dome whose lower half hangs a full part height below the recorded box. On the ground that half is buried, but crowns hung down to head height. The new crowns stay inside the recorded box, so they sit higher and S2.3 now shows the trunk. The planner still sees the old dome and may avoid views that are now clear.
+- **Names choose the form** where kind and shape cannot, for example table or urn. They are category words, never story names. A name in another language or an unlisted word keeps the primitive.
+
+Checked against `2530b27` on the 21-shot plan: cameras, staging and warnings matched in every shot, and no character, head or held prop lost a visible pixel. Color legends changed in five shots (S1.2, S2.1, S2.3, S3.2, S7.1) because thinner plants and higher crowns hide less. Furniture and architecture were checked on test scenes and the palace draft. No AI request or Flow generation, so the effect on Flow is untested.
+
+Not covered: stairs stay single slabs, following "Architectural boundary shading". Paths are flush slabs in the floor color and are nearly invisible in Semantic Color. Statues, vehicles, animals, textiles, cushions, water, arcades and multi-part props have no form of their own. Column bases and capitals appear only when the analysis records them.
