@@ -85,7 +85,7 @@ and earlier experiments are in `history/`, especially
   recognition problem. Master Location also influences architectural appearance.
 - Optional Original / Semantic Color mode in `ProductionEditor.tsx` recolors
   existing render materials only (`semantic-colors.ts`, `render.js`), with a
-  visible-only Flow legend in `prompts.js`. Original remains default.
+  visible-only Flow legend in `prompts.js`. Semantic Color is the default.
 - Colors derive from project-wide character IDs and shared prop-design IDs
   (including fallback design groups); architecture uses category colors and vegetation is green.
   Colors are identification markers; approved images determine actual appearance.
@@ -184,6 +184,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-25: Semantic Color is the default Storyboard preview, replacing Original.
 - 2026-12-25: Flow prompt text now depends on the visible environment, with an explicit character-geometry rule.
 - 2026-12-25: Medium Semantic Geometry V1 maintenance fix: classification no longer depends on the recorded primitive.
 - 2026-12-25: Medium Semantic Geometry V1 completed at `c6630f1`, the new production baseline.

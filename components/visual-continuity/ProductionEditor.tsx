@@ -302,7 +302,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const [directions, setDirections] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState(workspaceFrom(production).shotId ?? "");
   const [showLegacy, setShowLegacy] = useState(false);
-  const [semanticColor, setSemanticColor] = useState(false);
+  const [semanticColor, setSemanticColor] = useState(true);
   const [frame, setFrame] = useState({ png: "", observation: null as FrameObservation | null, shotId: "", semantic: false, legend: "" });
   const [previewTab, setPreviewTab] = useState<"blocking" | "final">(workspaceFrom(production).previewTab ?? "blocking");
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
