@@ -672,11 +672,13 @@ Dhamma Video plans illustrations from a pasted or locally imported .txt transcri
 Users can generate, edit or replace scene images and adjust visual start times. Preview
 and MP4 export pair the images with the original audio in the browser. The
 source file and edit session are local to the open page.
-An admin with Movie Recap access can use the Codex CLI worker
+Local `npm run dev` starts Next.js and the configured loopback Terminal CLI worker via `scripts/dev.mjs`. Remote workers run independently.
+
+An admin with Movie Recap access can use the shared Terminal CLI worker
 (`scripts/dhamma-codex-worker.mts`) for visual planning and image generation.
 The worker receives the transcript and timing for plans, or a styled prompt
 for images. Images use Codex's built-in generator with the worker's ChatGPT
-login. The shared CLI panel shows worker state and plan events for the browser
+login. The shared CLI panel applies worker-wide provider, model and effort choices, saved in the single-row `terminal_cli_settings` table (service role only) and restored by a restarted worker. The panel shows worker state and plan events for the browser
 session and can start native Codex sign-in on the worker.
 
 Accounts are created and deleted by an administrator at `/admin`, which also

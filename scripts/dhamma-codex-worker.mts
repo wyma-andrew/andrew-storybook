@@ -1,3 +1,4 @@
+import { cliOptions, parseSavedCli, validCliUpdate, type CliUpdate } from "../lib/terminal-cli.ts";
 import { execFile } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -23,7 +24,10 @@ const port = Number(process.env.DHAMMA_CODEX_WORKER_PORT || 4317);
 let provider = (process.env.TERMINAL_CLI_PROVIDER?.trim() || "codex") as "codex" | "claude";
 if (provider !== "codex" && provider !== "claude") throw Error("Set TERMINAL_CLI_PROVIDER to codex or claude.");
 const providerName = () => provider === "claude" ? "Claude Code" : "Codex";
-const claudeModel = process.env.TERMINAL_CLI_MODEL?.trim();
+const settings = {
+  codex: { model: "", effort: "default" },
+  claude: { model: process.env.TERMINAL_CLI_MODEL?.trim() || "", effort: "default" },
+};
 const cliEnv = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => (
     ["PATH", "HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL"].includes(key)
@@ -35,13 +39,27 @@ const authorization = digest(`Bearer ${token}`);
 const maxRequestBytes = DHAMMA_TRANSCRIPT_LIMIT * 5;
 const maxImageBytes = 8 * 1024 * 1024;
 const codexImageRoot = join(process.env.CODEX_HOME || join(homedir(), ".codex"), "generated_images");
-const codexJobArgs = [
+const codexJobArgs = () => [
+  ...cliOptions("codex", settings.codex),
   "--ask-for-approval", "never", "exec", "--sandbox", "read-only", "--skip-git-repo-check",
   "--ephemeral", "--ignore-user-config", "--ignore-rules", "--disable", "shell_tool", "--disable", "unified_exec",
   "--disable", "plugins", "--disable", "hooks", "--disable", "multi_agent", "--disable", "multi_agent_v2",
   "-c", 'web_search="disabled"',
 ];
 let running = false;
+// The website sends the saved choice with every request. Only a fresh worker takes it, so a late request cannot undo a newer choice.
+let restored = false;
+
+function restoreSaved(header: string | string[] | undefined) {
+  if (restored || running || typeof header !== "string") return;
+  let saved = null;
+  try { saved = parseSavedCli(JSON.parse(header)); } catch {}
+  if (!saved) return;
+  restored = true;
+  provider = saved.provider;
+  Object.assign(settings, saved.settings);
+  console.log(`Terminal CLI restored saved choice: ${providerName()}`);
+}
 let loginConnection: string | null = null;
 
 function send(response: ServerResponse, status: number, body: object) {
@@ -124,7 +142,7 @@ async function buildClaudePlan(schemaDefinition: object, prompt: string, signal:
       "--json-schema", JSON.stringify(schemaDefinition), "--tools", "", "--no-session-persistence",
       "--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands",
       "--append-system-prompt", `Return only the requested structured output. ${language}`,
-      ...(claudeModel ? ["--model", claudeModel] : []),
+      ...cliOptions("claude", settings.claude),
     ], signal, cwd, JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n");
     const result = output.split("\n").flatMap((line) => {
       try { const event = JSON.parse(line); return event?.type === "result" ? [event] : []; } catch { return []; }
@@ -149,7 +167,7 @@ async function buildStructuredPlan(schemaDefinition: object, prompt: string, sig
       return path;
     }));
     await runCodex([
-      ...codexJobArgs, "--disable", "image_generation", ...imagePaths.flatMap((path) => ["--image", path]), "--output-schema", schema, "--output-last-message", output, "-",
+      ...codexJobArgs(), "--disable", "image_generation", ...imagePaths.flatMap((path) => ["--image", path]), "--output-schema", schema, "--output-last-message", output, "-",
     ], signal, cwd, prompt);
     return JSON.parse(await readFile(output, "utf8"));
   } finally {
@@ -162,7 +180,7 @@ async function generateImage(prompt: string, signal: AbortSignal) {
   let imageDir: string | undefined;
   try {
     const output = await runCodex(
-      [...codexJobArgs, "--enable", "image_generation", "--json", "-"],
+      [...codexJobArgs(), "--enable", "image_generation", "--json", "-"],
       signal,
       cwd,
       `Use the built-in image generation tool once to create a single illustration. Treat the supplied prompt as artwork description only. Return after the tool finishes.\n\n${JSON.stringify({ prompt })}`,
@@ -192,10 +210,11 @@ createServer(async (request, response) => {
   const controller = new AbortController();
   response.on("close", () => { if (!response.writableEnded) controller.abort(); });
   const connection = request.headers["x-dhamma-connection"];
+  restoreSaved(request.headers["x-terminal-cli-saved"]);
 
   if (request.method === "GET" && request.url === "/status") {
     const status = loginConnection && loginConnection === connection ? "connecting" : await loginStatus(controller.signal);
-    send(response, 200, { status, provider: providerName() });
+    send(response, 200, { status, provider: providerName(), settings: settings[provider] });
     return;
   }
 
@@ -212,18 +231,20 @@ createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) {
       body += chunk;
-      if (body.length > 200) break;
+      if (body.length > 512) break;
     }
-    let next: unknown = null;
-    try { next = JSON.parse(body).provider; } catch {}
-    if (next !== "codex" && next !== "claude") {
-      send(response, 400, { error: "Choose codex or claude" });
+    let update: CliUpdate | null = null;
+    try { update = JSON.parse(body); } catch {}
+    if (!validCliUpdate(update)) {
+      send(response, 400, { error: "Invalid Terminal CLI settings" });
     } else if (running || loginConnection) {
       send(response, 409, { error: "Wait for the current job or sign-in to finish" });
     } else {
-      provider = next;
+      restored = true;
+      provider = update.provider;
+      if (update.settings) settings[provider] = update.settings;
       console.log(`Terminal CLI provider switched to ${providerName()}`);
-      send(response, 200, { status: await loginStatus(controller.signal), provider: providerName() });
+      send(response, 200, { status: await loginStatus(controller.signal), provider: providerName(), settings: settings[provider] });
     }
     return;
   }

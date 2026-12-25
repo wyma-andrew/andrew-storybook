@@ -12,7 +12,7 @@ Script-driven production workflow (new or empty Studio projects):
 4. For each supported location: check the seated/standing characters, upload its Master Location JPEG, select **Approve Master Location and analyze**, inspect the 3D candidate and select **Approve and save 3D environment**. An approved location JSON can be imported instead. Unsupported locations show why and receive no environment; Forest and Palace are never substituted.
 5. **Review environment and plan shots** opens that location's shot workspace. Generate the three-shot Director plan, approve the material/throne references when ready, export blocking PNGs and copy the ordered Flow prompts. Regeneration rewrites only that location's plan.
 
-The worker can run with Codex (`npm run dhamma:worker`) or Claude Code (`npm run dhamma:worker:claude`, optional `TERMINAL_CLI_MODEL`); the panel is now called Terminal CLI, shows the active provider and accepts `use claude` / `use codex` (plus `help`, `status`, `connect`, `clear`) to switch without restarting. Claude Code mode has not yet been exercised with a live job.
+The worker can run with Codex (`npm run terminal:worker`) or Claude Code (`npm run terminal:worker:claude`, optional `TERMINAL_CLI_MODEL`); the panel is now called Terminal CLI, shows the active provider and accepts `use claude` / `use codex` (plus `help`, `status`, `connect`, `clear`) to switch without restarting. Claude Code mode has not yet been exercised with a live job.
 
 Forest is available only through **Use Forest template instead** on an empty project; the Palace template remains in the Lab. Existing projects open in their original editors.
 

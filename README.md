@@ -22,12 +22,13 @@ Run unit tests with:
 npm test
 ```
 
-## Dhamma Video with Codex CLI
+## Shared Terminal CLI worker
 
 Install Codex CLI on the worker machine.
 Set `DHAMMA_CODEX_WORKER_URL=http://127.0.0.1:4317` and set
 `DHAMMA_CODEX_WORKER_TOKEN` to a randomly generated secret in `.env.local`.
-Run `npm run dhamma:worker` alongside `npm run dev`. The same secret must be
+Run `npm run dev` to start Next.js and the configured local worker together.
+For standalone use, run `npm run terminal:worker` or `npm run terminal:worker:claude`. The same secret must be
 available to the Next.js server and the worker.
 
 Open **CLI** in the signed-in app to check the connection and view visual

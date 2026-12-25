@@ -1,3 +1,4 @@
+import { validCliUpdate } from "@/lib/terminal-cli";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireFeature } from "@/lib/api/auth-guard";
@@ -33,9 +34,9 @@ export async function PATCH(request: Request) {
   const config = await dhammaCodexConfig(user);
   if (!config) return NextResponse.json({ error: "Terminal CLI worker connection is unavailable for this account." }, { status: 403 });
   const body = await request.json().catch(() => null);
-  if (body?.provider !== "codex" && body?.provider !== "claude") return NextResponse.json({ error: "Choose codex or claude." }, { status: 400 });
+  if (!validCliUpdate(body)) return NextResponse.json({ error: "Invalid model or effort." }, { status: 400 });
   try {
-    return NextResponse.json(await setTerminalCliProvider(config, body.provider, request.signal));
+    return NextResponse.json(await setTerminalCliProvider(config, body, request.signal));
   } catch (error) {
     const message = error instanceof Error && /Terminal CLI/.test(error.message) ? error.message : "Could not reach the Terminal CLI worker.";
     return NextResponse.json({ error: message }, { status: 502 });

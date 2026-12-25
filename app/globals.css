@@ -45,6 +45,8 @@
   --color-mock-preview: var(--c-mock-preview);
   --color-mock-preview-hover: var(--c-mock-preview-hover);
   --color-ok: var(--c-ok);
+  --color-status-on: var(--c-status-on);
+  --color-status-off: var(--c-status-off);
   --color-warn: var(--c-warn);
   --color-rednote: var(--c-rednote);
   --color-on-rednote: var(--c-on-rednote);
@@ -112,6 +114,8 @@ html.dark {
   --c-mock-preview: #b39ddb;
   --c-mock-preview-hover: #221b32;
   --c-ok: #5f8f6a;
+  --c-status-on: #22e06a;
+  --c-status-off: #ff4d4d;
   --c-warn: #8f7a4a;
   --c-rednote: #ff2e4d;
   --c-on-rednote: #ffffff;
@@ -233,6 +237,8 @@ html.light {
   --c-mock-preview: #6b4fa3;
   --c-mock-preview-hover: #f1ebf8;
   --c-ok: #3f7a4f;
+  --c-status-on: #16c455;
+  --c-status-off: #e5262b;
   --c-warn: #8a6a25;
   --c-rednote: #ff2e4d;
   --c-on-rednote: #ffffff;

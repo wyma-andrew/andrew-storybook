@@ -1,8 +1,8 @@
 # Dhamma Video
 
 Covers: `app/(app)/(dhamma-video)/**`, `app/api/(dhamma-video)/**`,
-`components/dhamma-video/**`, `lib/dhamma-video*.ts`, `lib/dhamma-codex.ts`,
-`scripts/dhamma-codex-worker.mts`, and the Dhamma Video sidebar entry.
+`components/dhamma-video/**`, `lib/dhamma-video*.ts`, `lib/dhamma-codex.ts`, `lib/terminal-cli.ts`,
+`scripts/dev.mjs`, `scripts/dhamma-codex-worker.mts`, and the Dhamma Video sidebar entry.
 
 ## 2026-12-18 — Copy scene prompts for external image generation
 
@@ -118,3 +118,55 @@ The panel accepts a fixed command set: `help`, `status`, `connect`, `use claude`
 ## 2026-12-22 — Generic Studio CLI log
 
 Expose the shared panel's job-event logger to the generic Studio editor, matching existing blocking planners' start, result and failure reporting. The panel scrolls to the newest event.
+
+## 2026-12-25 — Shared Terminal CLI development startup
+
+Start the configured local worker with Next.js so a forgotten second terminal cannot leave the shared panel offline. The dev launcher stops its worker on shutdown. Remote and unconfigured setups skip local startup. The standalone npm commands now use terminal:worker and terminal:worker:claude because multiple features share the service. This supersedes the old npm names in the December 22 entry. Existing environment keys and worker file paths retain compatibility.
+
+## 2026-12-25 — Shared model and effort controls
+
+The panel displays and applies model and effort overrides for each provider through the existing authenticated switch endpoint. A free-form model ID supports CLI aliases without a fixed catalog. Blank model and default effort defer to the CLI. Each provider retains its settings until worker restart. Changes affect all users of that worker and respect the existing job and sign-in lock. Keep the fixed command set and use form controls for settings. The worker validates argument syntax and effort levels. Actual model availability depends on the CLI account.
+
+## 2026-12-25 — Terminal CLI connection and provider controls
+
+Show connection state beside the panel title with a labeled dot and use a segmented tab-style selector for Codex and Claude using the same guarded switch as typed commands. Keep the command path for existing users. The dot reports sign-in readiness and uses a neutral color during checks or sign-in.
+
+Older workers omit settings. Keep the fields visible but disabled with a restart hint until the worker supports overrides, since older workers silently ignore settings.
+
+## 2026-12-25 — Compact Terminal CLI panel
+
+Keep the provider row separate and use 36px settings controls, tighter spacing and a plain empty log line to save vertical space. Put the help hint in the command field. Restore the scrollable log background when entries arrive. Display Default while retaining the worker value default.
+
+## 2026-12-25 — Restore Terminal CLI spacing
+
+Restore the 16px panel padding, 12px settings and log margins and standard header button widths at the user's request. Keep the aligned controls and compact empty log.
+
+## 2026-12-25 — Remove typed Terminal CLI commands
+
+The user approved retiring the command field and its fixed commands, superseding the earlier decision to keep it for existing users. The provider selector, Refresh and Connect cover routine controls. The panel no longer offers typed help or log clearing. Pad the empty log line for readability without adding another background.
+
+## 2026-12-25 — Provider model picker
+
+Offer common provider presets and CLI default. Keep Custom for aliases and saved IDs outside the presets because availability varies by account. Blank or malformed IDs fall back to the CLI default on Apply. The worker still determines availability for syntactically valid IDs. Avoid retrying a job with a different model.
+
+## 2026-12-25 — Terminal CLI dropdown clipping
+
+Use fixed positioning for both settings menus. Remove the open drawer's zero translation because it confines fixed menus to the scrollable panel. Keep the panel height limit for short screens.
+
+## 2026-12-25 — Explicit Claude Sonnet version
+
+Distinguish provider aliases from the fixed Sonnet 5.6 ID in the model picker. Keep existing alias settings because their resolution depends on the worker. Show the minimum Claude Code version for the explicit preset.
+
+## 2026-12-25 — Compact settings row
+
+Remove the visible model and effort headings to save a line. Keep accessible group names for the two dropdowns.
+
+## 2026-12-25 — Terminal CLI choice survives restarts
+
+The user asked for the chosen provider, model and effort to persist in the database and for the website to reconnect by itself. This supersedes "until worker restart" in the shared model and runtime switch entries. A restarted worker had silently gone back to Codex.
+
+- **One shared row.** `terminal_cli_settings` holds a single row because all admins share one worker. RLS is on without policies, so only the server reads or writes it after the admin check. A per-user choice was rejected because the worker runs one provider at a time.
+- **The website sends the saved choice with every worker request, and a fresh worker takes it once.** This needs no database access on the worker and leaves no gap in which a job could run on the wrong provider. Later headers are ignored, so a late request cannot undo a newer choice.
+- **The saved choice overrides `TERMINAL_CLI_PROVIDER`**, including `npm run terminal:worker:claude`. The environment value is only the default before the first save.
+- **Status dot on the side tab.** Green is connected, red is offline or signed out, grey is checking or signing in. Accounts without worker access show no dot. The status now loads with the page and repeats every 30 seconds, or every 4 seconds while the panel is open, because each check starts a CLI process.
+- **CLI sign-in stays manual.** Connect opens a browser on the worker computer, so it never runs by itself.

@@ -1,3 +1,5 @@
+import { parseSavedCli, type CliStatus, type CliUpdate, type SavedCli } from "./terminal-cli";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { isAdminUser } from "@/lib/api/auth-guard";
@@ -5,9 +7,9 @@ import type { PalaceDirectorBeat } from "@/lib/3d-blocking-project";
 import type { palaceDirectorContext } from "@/experiments/visual-continuity/palace-director";
 import type { CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { StudioState } from "@/lib/visual-continuity-studio";
-import type { DhammaPlanInput, DhammaWorkerStatus } from "@/lib/dhamma-video";
+import type { DhammaPlanInput } from "@/lib/dhamma-video";
 
-type WorkerConfig = { url: string; token: string };
+type WorkerConfig = { url: string; token: string; saved?: SavedCli | null };
 const CONNECTION_COOKIE = "dhamma-codex-connection";
 
 export async function readDhammaConnection(userId: string) {
@@ -30,12 +32,19 @@ export async function dhammaCodexConfig(user: { id: string; email?: string }): P
   const url = process.env.DHAMMA_CODEX_WORKER_URL?.trim();
   const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
   if (!url || !token || !await isAdminUser(user.id, user.email)) return null;
-  return { url: url.replace(/\/+$/, ""), token };
+  return { url: url.replace(/\/+$/, ""), token, saved: await readSavedCli() };
+}
+
+async function readSavedCli() {
+  const { data, error } = await supabaseAdmin().from("terminal_cli_settings").select("provider,settings").maybeSingle();
+  if (error) console.error("Could not read saved Terminal CLI settings", error.message);
+  return parseSavedCli(data);
 }
 
 function requestWorker(config: WorkerConfig, path: string, init: RequestInit, connection?: string) {
   const headers = new Headers({ Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" });
   if (connection) headers.set("X-Dhamma-Connection", connection);
+  if (config.saved) headers.set("X-Terminal-Cli-Saved", JSON.stringify(config.saved));
   return fetch(`${config.url}/${path}`, {
     ...init,
     headers,
@@ -44,14 +53,14 @@ function requestWorker(config: WorkerConfig, path: string, init: RequestInit, co
   });
 }
 
-export async function dhammaCodexStatus(config: WorkerConfig | null, signal: AbortSignal, connection?: string): Promise<{ status: DhammaWorkerStatus; provider?: string }> {
+export async function dhammaCodexStatus(config: WorkerConfig | null, signal: AbortSignal, connection?: string): Promise<CliStatus> {
   if (!config) return { status: "api" };
   try {
     const response = await requestWorker(config, "status", { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) }, connection);
     if (!response.ok) return { status: "offline" };
-    const { status, provider } = await response.json();
+    const { status, provider, settings } = await response.json();
     const name = provider === "Claude Code" ? provider : "Codex";
-    return status === "ready" || status === "sign-in" || status === "connecting" ? { status, provider: name } : { status: "offline" };
+    return status === "ready" || status === "sign-in" || status === "connecting" ? { status, provider: name, settings } : { status: "offline" };
   } catch {
     return { status: "offline" };
   }
@@ -70,16 +79,19 @@ export async function connectDhammaCodex(config: WorkerConfig, connection: strin
   return { status } as { status: "ready" | "connecting" };
 }
 
-export async function setTerminalCliProvider(config: WorkerConfig, provider: "codex" | "claude", signal: AbortSignal) {
+export async function setTerminalCliProvider(config: WorkerConfig, update: CliUpdate, signal: AbortSignal): Promise<CliStatus> {
   const response = await requestWorker(config, "provider", {
-    method: "POST", body: JSON.stringify({ provider }),
+    method: "POST", body: JSON.stringify(update),
     signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
   });
   if (response.status === 409) throw Error("Terminal CLI is busy. Switch after the current job or sign-in finishes.");
   if (response.status === 404) throw Error("Restart the Terminal CLI worker to enable provider switching.");
   if (!response.ok) throw Error("Could not switch the Terminal CLI provider.");
-  const { status, provider: name } = await response.json();
-  return { status: status as DhammaWorkerStatus, provider: name === "Claude Code" ? name : "Codex" };
+  const { status, provider: name, settings } = await response.json();
+  const saved = { ...config.saved?.settings, ...(settings ? { [update.provider]: settings } : {}) };
+  const { error } = await supabaseAdmin().from("terminal_cli_settings").upsert({ id: true, provider: update.provider, settings: saved, updated_at: new Date().toISOString() });
+  if (error) throw Error("Terminal CLI changed, but the choice could not be saved for the next restart.");
+  return { status, settings, provider: name === "Claude Code" ? name : "Codex" };
 }
 
 export async function planWithCodex(config: WorkerConfig, input: DhammaPlanInput, signal: AbortSignal): Promise<unknown> {

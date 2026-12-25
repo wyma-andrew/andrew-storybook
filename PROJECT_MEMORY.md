@@ -167,8 +167,10 @@ and earlier experiments are in `history/`, especially
 
 ## Terminal CLI and working agreements
 
+- `npm run dev` starts the configured local Terminal CLI worker with Next.js. Standalone commands are `npm run terminal:worker` and `npm run terminal:worker:claude`.
+- The provider, model and effort choice is shared by all admins and saved in `terminal_cli_settings`. A restarted worker takes the saved choice, which overrides `TERMINAL_CLI_PROVIDER`. The provider model picker supports custom IDs. Blank or malformed IDs and default effort use CLI defaults.
 - One worker uses Codex or Claude Code (`TERMINAL_CLI_PROVIDER=codex|claude`,
-  panel commands `use claude` / `use codex`). Claude requires its own CLI login;
+  panel provider selector). Claude requires its own CLI login;
   `/image` is Codex-only.
 - Ask before running any AI/worker job or making git changes. One AI request at
   a time. Never kill the user's `next dev`.
@@ -185,6 +187,16 @@ and earlier experiments are in `history/`, especially
 - 2026-12-25: Stable Visual Continuity baseline recorded after the first manual Flow test.
 
 - 2026-12-25: Automatic by default. Uploaded object images and complete 3D locations are active at once; review is for unresolved problems only. Replaces the earlier approval rules.
+
+- 2026-12-25: Terminal CLI provider, model and effort persist in the database across restarts.
+
+- 2026-12-25: Added provider model presets and custom ID fallback to CLI default.
+
+- 2026-12-25: Removed typed Terminal CLI commands. Use the panel controls.
+
+- 2026-12-25: Terminal CLI panel exposes per-provider model and effort overrides.
+
+- 2026-12-25: Shared Terminal CLI worker starts with local development and uses common npm script names.
 
 - 2026-12-25: Visual Continuity PoC accepted. Production integration approved after isolated material persistence verification.
 

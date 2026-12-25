@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dev.mjs",
     "cutter:worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/local-cutter-worker.ts",
-    "dhamma:worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dhamma-codex-worker.mts",
-    "dhamma:worker:claude": "TERMINAL_CLI_PROVIDER=claude node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dhamma-codex-worker.mts",
+    "terminal:worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dhamma-codex-worker.mts",
+    "terminal:worker:claude": "TERMINAL_CLI_PROVIDER=claude node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/dhamma-codex-worker.mts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

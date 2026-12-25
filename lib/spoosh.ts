@@ -1,4 +1,5 @@
 "use client";
+import type { CliStatus, CliUpdate } from "./terminal-cli";
 
 import { createClient, Spoosh } from "@spoosh/core";
 import { create } from "@spoosh/react";
@@ -45,9 +46,9 @@ export type ApiSchema = {
     POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };
   };
   "dhamma-video/worker": {
-    GET: { data: { status: DhammaWorkerStatus; provider?: string } };
+    GET: { data: CliStatus };
     POST: { data: { status: DhammaWorkerStatus } };
-    PATCH: { data: { status: DhammaWorkerStatus; provider: string }; body: { provider: "codex" | "claude" } };
+    PATCH: { data: CliStatus; body: CliUpdate };
   };
   "dhamma-video/image": {
     POST: { data: { pngBase64: string }; body: { prompt: string; styleId: string } };
