@@ -1,5 +1,5 @@
 "use client";
-import type { CliStatus, CliUpdate } from "./terminal-cli";
+import type { CliStatus, CliUpdate, CliWorkerStatus } from "./terminal-cli";
 
 import { createClient, Spoosh } from "@spoosh/core";
 import { create } from "@spoosh/react";
@@ -14,10 +14,8 @@ import type { UserFeatures } from "@/lib/constants/features";
 import type { StoryBundle } from "@/lib/story-transfer";
 import type { MovieRecapSceneTimingPlan } from "@/lib/movie-recap-scene-plan";
 import type { VoiceLabItem, VoiceLabProject } from "@/lib/voice-lab";
-import type { PromptLabPreview, PromptLabRun, PromptLabRunBody, PromptLabRunSummary, PromptLabSceneRunBody, PromptLabSettings, PromptLabVersion, PromptLabVersionBody } from "@/lib/prompt-lab";
 import type { CutterListItem, CutterPatch, CutterProgress, CutterProject } from "@/lib/video-cutter";
 import type { RecapSource, RecapSourcePatch } from "@/lib/recap-sources";
-import type { DhammaPlanProvider, DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
 
 import type { BlockingBeat, CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { BlockingProject, BlockingProjectSummary, BlockingProjectState, LocationCandidate } from "@/lib/3d-blocking-project";
@@ -42,16 +40,10 @@ export type ApiSchema = {
   "visual-continuity/plan": ApiSchema["3d-blocking/plan"];
   "visual-continuity/production": { POST: { data: { project?: BlockingProject; url?: string; imageBase64?: string }; body: { projectId: string; revision: number; action: string } & Record<string, unknown> } };
   "visual-continuity/assets": { POST: { data: BlockingProject; body: { projectId: string; revision: number } } };
-  "dhamma-video/plan": {
-    POST: { data: { scenes: DhammaScene[]; provider: DhammaPlanProvider }; body: { transcript: string; durationS: number } };
-  };
   "dhamma-video/worker": {
     GET: { data: CliStatus };
-    POST: { data: { status: DhammaWorkerStatus } };
+    POST: { data: { status: CliWorkerStatus } };
     PATCH: { data: CliStatus; body: CliUpdate };
-  };
-  "dhamma-video/image": {
-    POST: { data: { pngBase64: string }; body: { prompt: string; styleId: string } };
   };
   "recap-sources": {
     GET: { data: RecapSource[] };
@@ -110,37 +102,6 @@ export type ApiSchema = {
   "labs/voice/items/:id": {
     PATCH: { data: VoiceLabItem; body: { text?: string; resetAudio?: boolean } };
     DELETE: { data: null };
-  };
-  "labs/prompt/chapters/:id/preview/:pass": {
-    GET: { data: PromptLabPreview; query?: PromptLabSettings };
-  };
-  "labs/prompt/runs/:id/storyboard-preview": {
-    GET: { data: PromptLabPreview; query?: PromptLabSettings };
-  };
-  "labs/prompt/chapters/:id/runs": {
-    GET: { data: PromptLabRunSummary[] };
-  };
-  "labs/prompt/passes/:pass/versions": {
-    GET: { data: PromptLabVersion[] };
-    POST: { data: PromptLabVersion; body: Omit<PromptLabVersionBody, "pass" | "settings"> & { settings?: PromptLabSettings } };
-  };
-  "labs/prompt/versions/:id": {
-    PATCH: { data: PromptLabVersion; body: Partial<Pick<PromptLabVersionBody, "name" | "overrides" | "motionOverrides">> };
-    DELETE: { data: null };
-  };
-  "labs/prompt/runs": {
-    POST: { data: PromptLabRun; body: PromptLabRunBody };
-  };
-  "labs/prompt/runs/:id": {
-    GET: { data: PromptLabRun };
-    DELETE: { data: null };
-    PATCH: { data: PromptLabRun; body: { label: string | null } };
-  };
-  "labs/prompt/runs/:id/layout": {
-    POST: { data: PromptLabRun };
-  };
-  "labs/prompt/runs/:id/scenes/:index": {
-    POST: { data: PromptLabRun; body: PromptLabSceneRunBody };
   };
   "labs/voice/generate": {
     POST: { data: VoiceLabItem[]; body: { projectId: string; voiceId: string; itemIds?: string[] } };

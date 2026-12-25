@@ -1,8 +1,25 @@
-# Dhamma Video
+# Terminal CLI (and the retired Dhamma Video)
 
-Covers: `app/(app)/(dhamma-video)/**`, `app/api/(dhamma-video)/**`,
-`components/dhamma-video/**`, `lib/dhamma-video*.ts`, `lib/dhamma-codex.ts`, `lib/terminal-cli.ts`,
-`scripts/dev.mjs`, `scripts/dhamma-codex-worker.mts`, and the Dhamma Video sidebar entry.
+Covers: `app/api/(dhamma-video)/dhamma-video/worker/`, `components/dhamma-video/DhammaCliPanel.tsx`,
+`lib/dhamma-codex.ts`, `lib/terminal-cli.ts`, `scripts/dev.mjs` and `scripts/dhamma-codex-worker.mts`.
+
+## 2026-12-26 — Dhamma Video removed
+
+**Decision, by the user:** remove the Dhamma Video feature completely: sidebar
+entry, page, visual plan and image routes, preview, browser MP4 export, the
+worker's plan and image jobs, and the `@ffmpeg/*` packages only it used. It kept
+no database rows or stored files, so there was no data to delete.
+
+**Kept, because Buddha Story Studio uses it:** the Terminal CLI panel, its
+`dhamma-video/worker` route, the worker, and the connection code. Their Dhamma
+file, route, cookie and `DHAMMA_CODEX_*` env names stay, so existing
+installations keep working. They are not leftovers to delete.
+
+**Also kept:** the `dhamma-1` and `dhamma-3` narrator voices, which belong to
+Voice Lab and Movie Recap.
+
+The December 18 entries below describe the retired feature, except those about
+the CLI panel, sign-in and worker.
 
 ## 2026-12-18 — Copy scene prompts for external image generation
 

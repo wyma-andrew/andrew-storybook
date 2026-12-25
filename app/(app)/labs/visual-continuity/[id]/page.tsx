@@ -5,7 +5,7 @@ import { requireFeaturePage } from "@/lib/api/feature-page";
 import { BlockingPreview } from "@/components/visual-continuity/BlockingPreview";
 
 export default async function VisualContinuityLabProjectPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireFeaturePage("movie_recap");
+  await requireFeaturePage("buddha_story_studio");
   const { id } = await params;
   return <>
     <TopBar><LinkButton variant="ghost" href="/labs/visual-continuity"><ChevronLeft size={16} /> Visual Continuity Lab</LinkButton></TopBar>

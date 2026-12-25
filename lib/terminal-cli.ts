@@ -1,4 +1,4 @@
-import type { DhammaWorkerStatus } from "./dhamma-video";
+export type CliWorkerStatus = "unavailable" | "ready" | "sign-in" | "connecting" | "offline";
 
 export const efforts = {
   codex: ["default", "low", "medium", "high", "xhigh"],
@@ -9,7 +9,7 @@ export type CliProvider = keyof typeof efforts;
 export type CliSettings = { model: string; effort: string };
 export type CliUpdate = { provider: CliProvider; settings?: CliSettings };
 export type SavedCli = { provider: CliProvider; settings: Partial<Record<CliProvider, CliSettings>> };
-export type CliStatus = { status: DhammaWorkerStatus; provider?: string; settings?: CliSettings };
+export type CliStatus = { status: CliWorkerStatus; provider?: string; settings?: CliSettings };
 
 export function validCliUpdate(value: CliUpdate | null): value is CliUpdate {
   if (value?.provider !== "codex" && value?.provider !== "claude") return false;

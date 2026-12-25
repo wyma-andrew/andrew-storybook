@@ -1,5 +1,39 @@
 Covers: app/(app)/admin/**, app/(app)/no-access/**, app/api/admin/**, app/api/auth/me/route.ts, lib/api/auth-guard.ts, lib/api/features.ts, lib/api/feature-page.ts, lib/constants/features.ts, components/Sidebar.tsx (feature filtering), supabase/migrations/20260918100000_user_feature_access.sql
 
+## 2026-12-26 — Buddha Story is independently granted
+
+**Decision, by the user:** Buddha Story has its own switch at `/admin` instead of
+sharing the Movie Recap grant. It reuses the `can_use_buddha_story_studio` column
+and `has_feature()` branch left from 2026-12-14, so the key stays
+`buddha_story_studio` while the visible name is Buddha Stories (by the user).
+
+- The flag gates `/visual-continuity`, its Lab, the `3d-blocking` and
+  `visual-continuity` project, plan, asset and production routes, and the
+  Terminal CLI panel and route, which now serve only this feature. RLS on
+  `visual_continuity_projects` and `blocking_projects` uses the same flag.
+- `api/visual-continuity/:variant/:id` stays under Movie Recap: it reads recap
+  renders and only shares the path name.
+- The migration grants the flag to accounts that had Movie Recap, so nobody
+  loses access they already had. Later accounts start with it off.
+- AI jobs still also need admin, because they run on the worker's CLI login.
+
+**Delete button, by the user:** your own row shows no delete button instead of a
+disabled one. The server still refuses deleting your own account.
+
+## 2026-12-26 — Accounts table layout
+
+**Decision, by the user:** Admin is ruled off from the feature switches in
+its own column, because it grants far more than any feature and should not read
+as a fifth one. A "Feature access" heading over the switches was tried and
+removed by the user. Created moved under the
+email, and Last sign-in is relative for the past week with the exact time on hover.
+
+- Delete is a muted icon that turns red on hover or focus. It stays visible at
+  rest because touch screens have no hover.
+- The table has its own card markup so rows reach the card edge. `AdminBlock` is
+  shared with Settings and Account and was left unchanged.
+- Search was left out until there are enough accounts to need it.
+
 ## 2026-12-19 — Retired tools
 
 Translate is retired. Remove its access flag from profiles and the SQL feature gate, along with the retired project tables and their account-deletion cleanup.

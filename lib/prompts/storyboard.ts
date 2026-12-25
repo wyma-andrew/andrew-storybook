@@ -367,8 +367,6 @@ export function regenerateSceneSystemPrompt(
   return storyboardSystemPrompt(styleContext, aspectRatio, region, motionStyleId, format) + sceneScopePrompt(target);
 }
 
-// Prompt Lab appends this to its own storyboard prompt, so keep every
-// scene-regeneration instruction inside it.
 export function sceneScopePrompt(target: SceneRegenerationTarget) {
   const heading = [target.slug, target.title].filter(Boolean).join(" — ") || `scene ${target.index}`;
   return (

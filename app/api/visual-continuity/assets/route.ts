@@ -11,7 +11,7 @@ export const maxDuration = 300;
 const columns = "id,name,revision,updated_at,state";
 
 export async function POST(request: Request) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
   if (typeof body?.projectId !== "string" || !Number.isInteger(body.revision) || body.revision < 0) {

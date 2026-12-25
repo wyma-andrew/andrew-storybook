@@ -209,8 +209,6 @@ function withJoined(systemParts: PromptPart[], userParts: PromptPart[]): PassMes
 }
 export type PassOptions = { model?: string; reasoningEffort?: OpenAI.ReasoningEffort };
 
-// Prompt Lab builds its default messages here too, so what it shows is exactly
-// what production sends.
 export function storyboardMessages(
   scriptText: string,
   assetContext: string,

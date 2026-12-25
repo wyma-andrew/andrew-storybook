@@ -6,7 +6,7 @@ import { BLOCKING_SCRIPT_LIMIT, mergeExtractedCharacters, validCharacters } from
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
   const script = typeof body?.script === "string" ? body.script.trim() : "";

@@ -5,14 +5,14 @@ import { requireFeature } from "@/lib/api/auth-guard";
 import { connectDhammaCodex, dhammaCodexConfig, dhammaCodexStatus, readDhammaConnection, setTerminalCliProvider, writeDhammaConnection } from "@/lib/dhamma-codex";
 
 export async function GET(request: Request) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const config = await dhammaCodexConfig(user);
   return NextResponse.json(await dhammaCodexStatus(config, request.signal, await readDhammaConnection(user.id)));
 }
 
 export async function POST(request: Request) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const config = await dhammaCodexConfig(user);
   if (!config) return NextResponse.json({ error: "Terminal CLI worker connection is unavailable for this account." }, { status: 403 });
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
 
 export async function PATCH(request: Request) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const config = await dhammaCodexConfig(user);
   if (!config) return NextResponse.json({ error: "Terminal CLI worker connection is unavailable for this account." }, { status: 403 });

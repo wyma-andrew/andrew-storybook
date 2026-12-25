@@ -49,33 +49,29 @@ app/
     shots/                     Store/clear user prompt overrides
     voice-overs/               Edit narration text overrides and shot ranges
     (movie-recap)/movie-recaps/ Recap CRUD, source/logo upload, episodes, default and episode render
-    (dhamma-video)/dhamma-video/ Transcript-to-visual planning, Codex connection controls, image generation
+    (dhamma-video)/dhamma-video/worker/ Terminal CLI status, sign-in and provider settings (path kept from the retired Dhamma Video)
     3d-blocking/                Project CRUD, admin-gated Codex CLI character extraction and semantic shot planning
     visual-continuity/         Production project CRUD, generic 3D jobs and private reference uploads
     labs/voice/                Authenticated proxy to the VoxCPM2 lab worker
-    labs/prompt/               Admin-only: storyboard / asset-extraction preview, sandbox runs
     (app)/                       Shared layout.tsx keeps Sidebar, mobile nav, and the Codex CLI panel
                                mounted across client-side navigation
     (story)/
       stories/                 Story list; /stories/:id redirects to (workspace)/script|assets|storyboard|images
     (movie-recap)/
       movie-recap/             Recap project list + five-step editor (URL: /movie-recap)
-    (dhamma-video)/
-      dhamma-video/            Sermon visual editor, preview, and MP4 export (URL: /dhamma-video)
     account/                   Email display and password change
     tools/                     Grid of secondary tools; legacy visual-continuity URLs redirect to the Lab
     visual-continuity/         Buddha Story Studio production project list and /:id generic 3D production editor
     admin/                     User manager: accounts and per-user feature access
     no-access/                 Shown when a feature is not enabled for the account
     labs/voice/                Burmese narration test bench: project list + per-project line editor
-    labs/prompt/               Admin-only Stories Lab (Prompt Lab): inspect, edit, run and compare storyboard and asset prompts
     labs/visual-continuity/    Experimental Palace template and comparison controls using separate Lab records
     settings/                  Read-only styles and system prompts
   sign-in/, sign-up/           Supabase Auth UI (standalone Frame, no sidebar, no session yet)
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Stories Lab (admin), Buddha Story Studio, Dhamma Video, Tools (`/tools`: Voices, Video Cutter via `components/other-tools.ts`), Admin.
+  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Buddha Stories, Tools (`/tools`: Voices, Video Cutter via `components/other-tools.ts`), Users (`/admin`).
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)
@@ -84,7 +80,7 @@ components/
   StoryTransfer.tsx            Export-story menu item and import-file button
   ChapterHeader.tsx            Story title, workflow tabs, Story options
   StoryControlsMenu.tsx        Story style, motion style, region, aspect, export, delete
-  dhamma-video/                Manual transcript, editable scene images and times, local source playback
+  dhamma-video/                Shared Terminal CLI panel (folder name kept from the retired Dhamma Video)
   ui/                          Shared GeckoUI-backed presentation primitives
 
 lib/
@@ -93,10 +89,8 @@ lib/
   prompts/                     Asset, regeneration, and storyboard instructions
   constants/                   Styles, motion styles, story formats, system presets, regions, aspect ratios
   prompt-copy.ts               Final copied-prompt composition
-  storyboard-inputs.ts         Chapter -> storyboard-pass inputs (Generate route and Prompt Lab)
-  dhamma-codex.ts               Server-side connection to the shared Codex planning worker (Dhamma and 3D blocking)
-  dhamma-video-export.ts       Browser FFmpeg still-image timeline and original audio stream copy
-  prompt-lab.ts                Prompt Lab types, models, row mappers
+  storyboard-inputs.ts         Chapter -> storyboard-pass inputs (Generate route)
+  dhamma-codex.ts               Server-side connection to the shared Terminal CLI worker (Buddha Story Studio and 3D blocking)
   story-transfer.ts            Story bundle build/parse/import (cross-account transfer)
   tiptap-text.ts               Tiptap JSON -> role-tagged AI input
   tiptap/                      Custom screenplay nodes and text importer
@@ -162,8 +156,6 @@ and is the only boundary for Voice Lab, which owns no table. A
 `layout.tsx` per feature route group redirects to `/no-access`, and the sidebar
 lists only the features the account has.
 
-Dhamma Video uses the Movie Recap grant for its page and generation endpoints.
-
 The admin routes under `app/api/admin/` are the one place that touches other
 users' rows: they use `supabaseAdmin()` and are gated by `requireAdmin()` in
 application code, against `profiles.is_admin` — with the `ADMIN_EMAILS` env
@@ -185,14 +177,8 @@ schemas. The operations are:
 
 The storyboard and asset-extraction passes are each split into a message
 builder (`storyboardMessages()`, `extractAssetsMessages()`) and a call
-(`runStoryboardPass()`, `runExtractAssetsPass()`), so Prompt Lab (`/labs/prompt`)
-shows and runs the exact request production sends; both system prompts are
-built as ordered labeled blocks (`lib/prompts/parts.ts`) that the lab displays
-one by one. Lab runs are saved to
-`prompt_lab_runs` and never touch assets, scenes or shots; an extraction run can
-feed a storyboard run's Known Assets, and one scene of a storyboard run can be
-re-shot (`runSceneShotsPass()` + `sceneScopePrompt()`, the same scope block
-`regenerateSceneShots()` sends) — see `history/prompt-lab.md`.
+(`runStoryboardPass()`, `runExtractAssetsPass()`); both system prompts are
+built as ordered labeled blocks (`lib/prompts/parts.ts`).
 
 Tiptap JSON is flattened by `tiptapToText()` into tagged lines such as
 `[SCENE]`, `[ACTION]`, and `[DIALOG]`, so models receive explicit screenplay
@@ -604,7 +590,6 @@ auth.users
             -> scenes.chapter_id
                  -> shots.scene_id
             -> voice_over_segments.chapter_id
-            -> prompt_lab_runs.chapter_id (also owner_id -> auth.users)
 
 auth.users
   -> blocking_projects.owner_id
@@ -627,7 +612,6 @@ voice_over_segments.start_shot_id / end_shot_id -> shots.id
 | `scenes` | Ordered storyboard scenes and their lighting line |
 | `shots` | Ordered prompts (image, video, optional sound), overrides, references, beat, framing scale, motion mode, and continuity state |
 | `voice_over_segments` | Anonymous narration snapshots, overrides, and inclusive shot ranges |
-| `prompt_lab_runs` | Prompt Lab sandbox runs (storyboard or asset extraction): prompts as sent, model, context, raw/parsed output, usage, optional source asset run |
 | `visual_continuity_projects`, `blocking_projects` | Independent owner-scoped revisioned production and Lab JSON projects. Production uses additive `state.production` v2 for generic assets, reusable location versions, scenes and shots. Legacy Palace, Forest and Studio v1 keep their earlier state and editors. |
 | `movie_recap_projects` | Recap source metadata, resumable upload state, configuration, and readiness |
 | `movie_recap_episodes` | Named beat ranges with their own narration script, run status, and one rendered MP4 |
@@ -668,21 +652,15 @@ views and maps them to timed narration beats and eligible V1 shots. Selecting
 a recommendation reconstructs up to 30 seconds for an isolated A/B preview
 using cached audio; the lab does not call an AI model.
 
-Dhamma Video plans illustrations from a pasted or locally imported .txt transcript.
-Users can generate, edit or replace scene images and adjust visual start times. Preview
-and MP4 export pair the images with the original audio in the browser. The
-source file and edit session are local to the open page.
 Local `npm run dev` starts Next.js and the configured loopback Terminal CLI worker via `scripts/dev.mjs`. Remote workers run independently.
 
-An admin with Movie Recap access can use the shared Terminal CLI worker
-(`scripts/dhamma-codex-worker.mts`) for visual planning and image generation.
-The worker receives the transcript and timing for plans, or a styled prompt
-for images. Images use Codex's built-in generator with the worker's ChatGPT
-login. The shared CLI panel applies worker-wide provider, model and effort choices, saved in the single-row `terminal_cli_settings` table (service role only) and restored by a restarted worker. The panel shows worker state and plan events for the browser
+An admin with Buddha Stories access can use the shared Terminal CLI worker
+(`scripts/dhamma-codex-worker.mts`) for Buddha Story Studio and 3D blocking
+jobs. The shared CLI panel applies worker-wide provider, model and effort choices, saved in the single-row `terminal_cli_settings` table (service role only) and restored by a restarted worker. The panel shows worker state and plan events for the browser
 session and can start native Codex sign-in on the worker.
 
 Accounts are created and deleted by an administrator at `/admin`, which also
-grants each account its Stories, Movie Recap, and Voice Lab access; deleting an
+grants each account its Stories, Movie Recap, Voice Lab, and Buddha Stories access; deleting an
 account removes its R2 objects before the account itself. Admin is
 `profiles.is_admin`, granted from the same page; `ADMIN_EMAILS` remains as a
 break-glass override.
@@ -696,7 +674,7 @@ location/character reference-image rows remain URL-only and unrelated to it. The
 
 | Feature | Decision record |
 |---|---|
-| Dhamma Video entry and workflow | `history/dhamma-video.md` |
+| Terminal CLI worker and panel (and the retired Dhamma Video) | `history/dhamma-video.md` |
 | Asset extraction, sync, props, location merging | `history/asset-extraction.md` |
 | Character looks (per-stage sheets) | `history/character-looks.md` |
 | Camera stations and plates | `history/camera-stations.md` |

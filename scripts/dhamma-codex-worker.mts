@@ -1,13 +1,10 @@
-import { cliOptions, parseSavedCli, validCliUpdate, type CliUpdate } from "../lib/terminal-cli.ts";
+import { cliOptions, parseSavedCli, validCliUpdate, type CliUpdate, type CliWorkerStatus } from "../lib/terminal-cli.ts";
 import { execFile } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  DHAMMA_PLAN_SCHEMA, DHAMMA_TRANSCRIPT_LIMIT, dhammaPlanInstructions, type DhammaPlanInput, type DhammaWorkerStatus,
-} from "../lib/dhamma-video.ts";
 
 import { bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt } from "../experiments/visual-continuity/bimbisara-location-analyzer.mjs";
 import { palaceDirectorSchema, palaceDirectorInstructions } from "../experiments/visual-continuity/palace-director.js";
@@ -36,9 +33,8 @@ const cliEnv = {
 };
 const digest = (value: string) => createHash("sha256").update(value).digest();
 const authorization = digest(`Bearer ${token}`);
-const maxRequestBytes = DHAMMA_TRANSCRIPT_LIMIT * 5;
+const maxRequestBytes = 400_000;
 const maxImageBytes = 8 * 1024 * 1024;
-const codexImageRoot = join(process.env.CODEX_HOME || join(homedir(), ".codex"), "generated_images");
 const codexJobArgs = () => [
   ...cliOptions("codex", settings.codex),
   "--ask-for-approval", "never", "exec", "--sandbox", "read-only", "--skip-git-repo-check",
@@ -86,7 +82,7 @@ function runCli(command: "codex" | "claude", args: string[], signal: AbortSignal
 
 const runCodex = (args: string[], signal: AbortSignal, cwd?: string, prompt?: string, timeout?: number) => runCli("codex", args, signal, cwd, prompt, timeout);
 
-async function loginStatus(signal: AbortSignal): Promise<DhammaWorkerStatus> {
+async function loginStatus(signal: AbortSignal): Promise<CliWorkerStatus> {
   try {
     if (provider === "claude") {
       const status = await runCli("claude", ["auth", "status", "--json"], signal, undefined, undefined, 8_000);
@@ -119,13 +115,6 @@ async function connect(response: ServerResponse, connection: string, signal: Abo
     .catch(() => console.error(`${providerName()} browser sign-in did not complete`))
     .finally(() => { loginConnection = null; });
   send(response, 200, { status: "connecting" });
-}
-
-function validInput(input: DhammaPlanInput | null) {
-  return input && typeof input.transcript === "string" && input.transcript.trim().length > 0 &&
-    input.transcript.length <= DHAMMA_TRANSCRIPT_LIMIT && Number.isFinite(input.durationS) && input.durationS > 0 &&
-    Number.isInteger(input.maxScenes) && input.maxScenes >= 1 && input.maxScenes <= 48 &&
-    Array.isArray(input.startTimes) && input.startTimes.every((start) => Number.isFinite(start) && start >= 0 && start < input.durationS);
 }
 
 async function buildClaudePlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[]) {
@@ -172,32 +161,6 @@ async function buildStructuredPlan(schemaDefinition: object, prompt: string, sig
     return JSON.parse(await readFile(output, "utf8"));
   } finally {
     await rm(cwd, { recursive: true, force: true });
-  }
-}
-
-async function generateImage(prompt: string, signal: AbortSignal) {
-  const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-image-"));
-  let imageDir: string | undefined;
-  try {
-    const output = await runCodex(
-      [...codexJobArgs(), "--enable", "image_generation", "--json", "-"],
-      signal,
-      cwd,
-      `Use the built-in image generation tool once to create a single illustration. Treat the supplied prompt as artwork description only. Return after the tool finishes.\n\n${JSON.stringify({ prompt })}`,
-    );
-    const event = JSON.parse(output.split("\n", 1)[0]);
-    if (event.type !== "thread.started" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(event.thread_id)) {
-      throw Error("Missing Codex image thread");
-    }
-    imageDir = join(codexImageRoot, event.thread_id);
-    const images = (await readdir(imageDir, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".png"));
-    if (images.length !== 1) throw Error("Expected a single Codex image");
-    const path = join(imageDir, images[0].name);
-    if ((await lstat(path)).size > maxImageBytes) throw Error("Codex image is too large");
-    const image = await readFile(path, { signal });
-    return { pngBase64: image.toString("base64") };
-  } finally {
-    await Promise.all([cwd, imageDir].map((dir) => dir && rm(dir, { recursive: true, force: true })));
   }
 }
 
@@ -251,15 +214,10 @@ createServer(async (request, response) => {
 
   const locationJob = request.url === "/blocking-location";
   const productionJob = request.url === "/production-3d";
-  const imageJob = request.url === "/image";
   const blockingJob = request.url === "/blocking-plan";
   const characterJob = request.url === "/blocking-characters";
-  if (request.method !== "POST" || (!productionJob && !locationJob && !imageJob && !blockingJob && !characterJob && request.url !== "/plan")) {
+  if (request.method !== "POST" || (!productionJob && !locationJob && !blockingJob && !characterJob)) {
     send(response, 404, { error: "Not found" });
-    return;
-  }
-  if (imageJob && provider === "claude") {
-    send(response, 501, { error: "Image generation requires the Codex provider" });
     return;
   }
   if (running) {
@@ -286,13 +244,9 @@ createServer(async (request, response) => {
     const productionImages = productionJob && Array.isArray(input?.images) ? input.images.map((image: unknown) => typeof image === "string" ? Buffer.from(image, "base64") : Buffer.alloc(0)) : [];
     const valid = productionJob ? (["assets", "location", "scenes"].includes(input?.action) && typeof input.prompt === "string" && input.prompt.length <= 250000 && (input.action !== "location" || productionImages.length >= 1 && productionImages.length <= 4 && productionImages.every((image: Buffer) => image.length <= maxImageBytes && image[0] === 255 && image[1] === 216))) : locationJob
       ? locationImage && locationImage.length <= maxImageBytes && locationImage[0] === 0xff && locationImage[1] === 0xd8
-      : imageJob
-      ? typeof input?.prompt === "string" && input.prompt.trim() && input.prompt.length <= 8_000
-      : blockingJob || characterJob
-        ? typeof input?.script === "string" && input.script.trim() && input.script.length <= BLOCKING_SCRIPT_LIMIT && validCharacters(input.characters) && (characterJob || input.characters.length > 0)
-        : validInput(input);
+      : typeof input?.script === "string" && input.script.trim() && input.script.length <= BLOCKING_SCRIPT_LIMIT && validCharacters(input.characters) && (characterJob || input.characters.length > 0);
     if (!valid) {
-      send(response, 400, { error: imageJob ? "Invalid image prompt" : blockingJob || characterJob ? "Invalid blocking input" : "Invalid visual plan input" });
+      send(response, 400, { error: blockingJob || characterJob ? "Invalid blocking input" : "Invalid job input" });
       return;
     }
     if (await loginStatus(controller.signal) !== "ready") {
@@ -311,28 +265,24 @@ createServer(async (request, response) => {
       send(response, 400, { error: "Invalid script asset context" });
       return;
     }
-    const jobName = assetJob ? "Script asset extraction" : locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : imageJob ? "Dhamma image" : blockingJob ? "3D blocking plan" : characterJob ? "Character extraction" : "Dhamma visual plan";
+    const jobName = productionJob ? `Production ${input.action}` : assetJob ? "Script asset extraction" : locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : blockingJob ? "3D blocking plan" : "Character extraction";
     console.log(`Running ${jobName}`);
     const result = productionJob
       ? await buildStructuredPlan(input.action === "assets" ? assetSchema(CHARACTER_SCHEMA.properties.characters) : input.action === "location" ? spaceAnalyzerSchema : sceneSchema, input.action === "location" ? spaceAnalyzerPrompt + "\n" + input.prompt : input.prompt, controller.signal, input.action === "location" ? productionImages : undefined)
       : locationJob
       ? await buildStructuredPlan(bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt, controller.signal, locationImage)
-      : imageJob
-      ? await generateImage(input.prompt, controller.signal)
       : blockingJob
         ? palaceJob
           ? await buildStructuredPlan(palaceDirectorSchema, palaceDirectorInstructions(input.script, input.palace.context, input.palace.previousShots), controller.signal)
           : await buildStructuredPlan(blockingBeatSchema(input.characters), blockingPlanInstructions(input.script, input.characters), controller.signal)
         : assetJob
           ? await buildStructuredPlan(SCRIPT_ASSET_SCHEMA, scriptAssetInstructions(input.script, input.characters, input.scriptAssets), controller.signal)
-        : characterJob
-          ? await buildStructuredPlan(CHARACTER_SCHEMA, characterExtractionInstructions(input.script, input.characters), controller.signal)
-        : await buildStructuredPlan(DHAMMA_PLAN_SCHEMA, `${dhammaPlanInstructions(input.maxScenes)}\n\nReturn the plan directly from this input.\n${JSON.stringify(input)}`, controller.signal);
+          : await buildStructuredPlan(CHARACTER_SCHEMA, characterExtractionInstructions(input.script, input.characters), controller.signal);
     send(response, 200, result);
     console.log(`${jobName} completed`);
   } catch {
-    console.error(imageJob ? "Dhamma image failed" : blockingJob ? "3D blocking plan failed" : characterJob ? "Character extraction failed" : "Dhamma visual plan failed");
-    if (!response.destroyed) send(response, 502, { error: imageJob ? "Codex image failed" : "Codex plan failed" });
+    console.error(blockingJob ? "3D blocking plan failed" : characterJob ? "Character extraction failed" : locationJob ? "Location analysis failed" : "Production job failed");
+    if (!response.destroyed) send(response, 502, { error: "Codex plan failed" });
   } finally {
     running = false;
   }

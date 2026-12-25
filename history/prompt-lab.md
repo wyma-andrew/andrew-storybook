@@ -1,12 +1,23 @@
-# Prompt Lab
+# Prompt Lab (Stories Lab) — retired
 
-Covers: `app/(app)/labs/prompt/**`, `app/api/labs/prompt/**`, `lib/prompt-lab.ts`,
-`lib/prompt-lab-inputs.ts`, `lib/storyboard-inputs.ts`, `storyboardMessages` /
-`runStoryboardPass` / `parseStoryboard`, `runSceneShotsPass` / `parseSceneShots` and `extractAssetsMessages` /
-`runExtractAssetsPass` / `parseExtractedAssets` in `lib/openai.ts`, migrations
-`20261028090000_prompt_lab_runs.sql`, `20261028120000_prompt_lab_asset_pass.sql` and
-`lib/location-layout.ts`, `app/api/labs/prompt/runs/[id]/layout`, `20261029090000_prompt_lab_parts.sql`, `20261029120000_prompt_lab_versions.sql`, `20261030090000_prompt_lab_motion_overrides.sql`, `20261210120000_prompt_lab_version_settings.sql`; `lib/prompts/parts.ts` and the
-`*SystemPromptParts` builders and `sceneScopePrompt` in `lib/prompts/storyboard.ts` / `extract-assets.ts`.
+Covers: `lib/storyboard-inputs.ts`, `lib/prompts/parts.ts`, the message builder /
+pass / parser functions in `lib/openai.ts`, the `*SystemPromptParts` builders and
+`sceneScopePrompt` in `lib/prompts/`.
+
+## 2026-12-26 — Stories Lab removed
+
+**Decision, by the user:** remove Stories Lab completely: the sidebar row,
+`/labs/prompt`, its API routes, `lib/prompt-lab*.ts`, and the layout map
+experiment (`lib/location-layout.ts`), which only the lab used.
+
+**Kept:** the message builders, passes, parsers and prompt blocks in
+`lib/openai.ts` and `lib/prompts/`. Production Analyze, Generate and scene
+regenerate run through them.
+
+**Data removal, approved by the user:** `20261226110000_drop_prompt_lab.sql` dropped
+`prompt_lab_runs` (13 runs) and `prompt_lab_versions` (6 saved versions) for good.
+
+Everything below describes the retired lab.
 
 ## 2026-12-10 — Unsaved edits are a browser draft, a version only on Run
 

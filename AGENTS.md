@@ -121,8 +121,7 @@ npx supabase db push --db-url "$DATABASE_URL"
 - `supabase/` (config + `migrations/`) is the single source of truth for schema.
 - Current tables: `stories` (has `owner_id`), `chapters`, `chapter_assets`
   (new/stale per chapter), `chapter_asset_images`, `scenes`, `shots`, and
-  `voice_over_segments` (storyboard narration snapshots and shot ranges), and
-  `prompt_lab_runs` (admin Prompt Lab sandbox runs).
+  `voice_over_segments` (storyboard narration snapshots and shot ranges).
 - Visual styles and system prompt presets live in `lib/constants/`, not the
   database. `stories.visual_style_id` stores a code-defined style slug.
 

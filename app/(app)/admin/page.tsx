@@ -9,6 +9,7 @@ import { Button, LoadingButton } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Body, Crumb, TopBar, Wrap } from "@/components/ui/Layout";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { AccentTag, Tag } from "@/components/ui/Tag";
 import { FEATURE_KEYS, FEATURE_LABELS, NO_FEATURES, type UserFeatures } from "@/lib/constants/features";
 import { useRead, useWrite } from "@/lib/spoosh";
 import type { AdminUser } from "@/lib/api/types";
@@ -18,7 +19,15 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+function formatLastSignIn(value: string | null) {
+  if (!value) return "Never";
+  const days = Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(value).setHours(0, 0, 0, 0)) / 86_400_000));
+  if (days >= 7) return formatDate(value);
+  return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-days, "day");
+}
+
 export default function AdminPage() {
+  const [creating, setCreating] = useState(false);
   const { data: me } = useRead((api) => api("auth/me").GET());
   const { data: users, loading } = useRead((api) => api("admin/users").GET());
 
@@ -26,44 +35,60 @@ export default function AdminPage() {
     <>
       <TopBar>
         <Crumb>
-          <Link href="/stories">Stories</Link> / <span className="text-fg">Admin</span>
+          <Link href="/stories">Stories</Link> / <span className="text-fg">Users</span>
         </Crumb>
       </TopBar>
 
       <Body>
         <Wrap wide>
-          <div className="mb-6">
-            <h1 className="text-[18px] font-semibold">Users</h1>
-            <p className="mt-1 text-[13px] text-fg-3">
-              Create accounts and choose which features each one can use. A feature that is off is refused by the
-              database, not only hidden.
-            </p>
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-[640px]">
+              <h1 className="flex items-center gap-2.5 text-[18px] font-semibold">
+                Users {!!users?.length && <Tag>{users.length}</Tag>}
+              </h1>
+              <p className="mt-1 text-[13px] text-fg-3">
+                Create accounts and choose which features each one can use. A feature that is off is refused by the
+                database, not only hidden.
+              </p>
+            </div>
+            {!creating && (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <UserPlus size={15} /> Create account
+              </Button>
+            )}
           </div>
 
-          <CreateAccount />
+          <CreateAccount open={creating} onClose={() => setCreating(false)} />
 
           {loading && !users ? (
-            <div role="status" aria-label="Loading users" className="mt-5.5">
+            <div role="status" aria-label="Loading users">
               <Skeleton className="mb-2 h-12 w-full" />
               <Skeleton className="mb-2 h-12 w-full" />
               <Skeleton className="h-12 w-full" />
             </div>
           ) : (
-            <AdminBlock title="Accounts" badge={users?.length ? `${users.length}` : undefined} className="mt-5.5">
+            <section className="overflow-hidden rounded-[10px] border border-line bg-panel-2">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] border-collapse text-[13px]">
-                  <thead>
-                    <tr className="text-left text-[11px] uppercase tracking-wider text-fg-3">
-                      <th className="pb-2.5 font-medium">Email</th>
+                <table className="w-full min-w-[860px] border-collapse text-[13px]">
+                  <thead className="border-b border-line bg-panel-3 text-left text-[11px] text-fg-2">
+                    <tr>
+                      <th scope="col" className="border-r border-line px-4 py-2.5 font-medium">
+                        User
+                      </th>
                       {FEATURE_KEYS.map((key) => (
-                        <th key={key} className="pb-2.5 text-center font-medium">
+                        <th key={key} scope="col" className="whitespace-nowrap px-3 py-2.5 text-center font-medium">
                           {FEATURE_LABELS[key]}
                         </th>
                       ))}
-                      <th className="pb-2.5 text-center font-medium">Admin</th>
-                      <th className="pb-2.5 font-medium">Created</th>
-                      <th className="pb-2.5 font-medium">Last sign-in</th>
-                      <th className="pb-2.5" />
+                      <th scope="col" className="border-x border-line px-4 py-2.5 text-center font-medium">
+                        Admin
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        Last sign-in
+                      </th>
+                      <th scope="col" className="px-4 py-2.5">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -73,7 +98,7 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
-            </AdminBlock>
+            </section>
           )}
         </Wrap>
       </Body>
@@ -118,13 +143,26 @@ function UserRow({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
   }
 
   return (
-    <tr className="border-t border-line">
-      <td className="py-3 pr-4">
-        <span className="font-medium">{user.email}</span>
-        {isSelf && <span className="ml-2 text-[11px] text-fg-3">you</span>}
+    <tr className="border-t border-line transition-colors first:border-t-0 hover:bg-hover">
+      <td className="border-r border-line px-4 py-3">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-avatar-from to-avatar-to text-xs font-semibold text-fg"
+          >
+            {user.email.slice(0, 1).toUpperCase()}
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-medium">{user.email}</span>
+              {isSelf && <AccentTag className="!px-2 !py-0">You</AccentTag>}
+            </div>
+            <div className="mt-0.5 text-[11.5px] text-fg-2">Created {formatDate(user.createdAt)}</div>
+          </div>
+        </div>
       </td>
       {FEATURE_KEYS.map((key) => (
-        <td key={key} className="py-3 text-center">
+        <td key={key} className="px-3 py-3 text-center">
           <Switch
             size="sm"
             checked={user.features[key]}
@@ -135,7 +173,7 @@ function UserRow({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
           />
         </td>
       ))}
-      <td className="py-3 text-center">
+      <td className="border-x border-line px-4 py-3 text-center">
         <Switch
           size="sm"
           checked={user.isAdmin}
@@ -144,26 +182,32 @@ function UserRow({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
           aria-label={`Admin for ${user.email}`}
         />
       </td>
-      <td className="py-3 pr-4 text-fg-3">{formatDate(user.createdAt)}</td>
-      <td className="py-3 pr-4 text-fg-3">{formatDate(user.lastSignInAt)}</td>
-      <td className="py-3 text-right">
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={confirmDelete}
-          disabled={isSelf}
-          title={isSelf ? "You cannot delete your own account" : undefined}
-          aria-label={`Delete ${user.email}`}
+      <td className="whitespace-nowrap px-4 py-3 text-fg-2">
+        <span
+          className="inline-block first-letter:uppercase"
+          title={user.lastSignInAt ? new Date(user.lastSignInAt).toLocaleString() : undefined}
         >
-          <Trash2 size={14} />
-        </Button>
+          {formatLastSignIn(user.lastSignInAt)}
+        </span>
+      </td>
+      <td className="px-4 py-3 text-right">
+        {!isSelf && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={confirmDelete}
+            aria-label={`Delete ${user.email}`}
+            className="!text-fg-2 hover:!bg-danger-hover hover:!text-danger focus-visible:!text-danger"
+          >
+            <Trash2 size={14} />
+          </Button>
+        )}
       </td>
     </tr>
   );
 }
 
-function CreateAccount() {
-  const [open, setOpen] = useState(false);
+function CreateAccount({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [features, setFeatures] = useState<UserFeatures>(NO_FEATURES);
@@ -176,20 +220,14 @@ function CreateAccount() {
     setEmail("");
     setPassword("");
     setFeatures(NO_FEATURES);
-    setOpen(false);
+    onClose();
     toast.info("Account created. Give the person their password — there is no invite email.");
   }
 
-  if (!open) {
-    return (
-      <Button variant="primary" onClick={() => setOpen(true)}>
-        <UserPlus size={15} /> Create account
-      </Button>
-    );
-  }
+  if (!open) return null;
 
   return (
-    <AdminBlock title="Create account">
+    <AdminBlock title="Create account" className="mb-5.5">
       <form onSubmit={handleSubmit}>
         {error && <div className="mb-2.5 text-[13px] text-danger">{error.error}</div>}
         <Field label="Email">
@@ -214,7 +252,7 @@ function CreateAccount() {
           <LoadingButton variant="primary" type="submit" loading={loading}>
             Create account
           </LoadingButton>
-          <Button type="button" onClick={() => setOpen(false)}>
+          <Button type="button" onClick={onClose}>
             Cancel
           </Button>
         </div>

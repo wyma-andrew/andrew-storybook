@@ -20,8 +20,8 @@ so the model would work through `storyAnalysis` (scene → place map) before any
 asset; that is what fixed merged / dropped forest locations on the Angulimala
 chapter. The schema order still forces the analysis first, but with less
 reasoning. **If locations start merging or disappearing again, effort is the
-first thing to raise** — compare in Prompt Lab at medium vs high on that
-chapter. Movie Recap, Recap V2 and Translate keep their own settings.
+first thing to raise** — compare medium vs high on that chapter (Prompt Lab,
+named here before, was removed 2026-12-26). Movie Recap, Recap V2 and Translate keep their own settings.
 
 ## 2026-10-28 — Extraction request is built by `extractAssetsMessages`
 

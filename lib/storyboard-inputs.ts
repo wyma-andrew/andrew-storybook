@@ -29,8 +29,7 @@ export type StoryboardInputs = {
   format: StoryFormat;
 };
 
-// Everything the full-chapter storyboard pass is generated from. Shared by the
-// real Generate route and Prompt Lab so a lab run reads the chapter the same way.
+// Everything the full-chapter storyboard pass is generated from.
 export async function loadStoryboardInputs(
   db: Db,
   chapterId: string

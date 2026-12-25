@@ -31,13 +31,11 @@ Run `npm run dev` to start Next.js and the configured local worker together.
 For standalone use, run `npm run terminal:worker` or `npm run terminal:worker:claude`. The same secret must be
 available to the Next.js server and the worker.
 
-Open **CLI** in the signed-in app to check the connection and view visual
-plan jobs. **Connect** reuses the worker's ChatGPT login or opens Codex's
+Open **CLI** in the signed-in app to check the connection and view
+jobs. **Connect** reuses the worker's ChatGPT login or opens Codex's
 sign-in page on the worker computer. On a headless worker, sign in from its
-terminal first. An admin with Movie Recap access can use the worker for
-**Build visual plan** and **Generate image**. Image generation uses Codex's
-built-in image tool and the worker's ChatGPT login. Without a worker configured,
-planning uses the API and scene images can be added manually.
+terminal first. An admin with Buddha Stories access can use the worker for
+its jobs.
 
 For a hosted Next.js app, use an HTTPS endpoint that forwards to the
 worker's loopback port and configure its URL and token on the Next.js server.

@@ -12,7 +12,9 @@ import { matchScore, youtubeId, type RecapSource } from "@/lib/recap-sources";
 export function RecapSources() {
   const { data: me } = useRead((api) => api("auth/me").GET());
   const projectId = usePathname().match(/^\/movie-recap\/([0-9a-f-]{36})/)?.[1];
-  if (!me?.features.movie_recap) return null;
+  const sources = me?.features.movie_recap;
+  const terminal = me?.features.buddha_story_studio;
+  if (!sources && !terminal) return null;
 
   function openDialog() {
     Dialog.show({
@@ -28,16 +30,18 @@ export function RecapSources() {
 
   return (
     <div className="fixed top-1/2 right-0 z-30 flex -translate-y-1/2 flex-col overflow-hidden rounded-l-lg shadow-lg">
-      <Button
-        variant="primary"
-        onClick={openDialog}
-        title="Video sources"
-        aria-label="Video sources"
-        className="!h-14 !w-7 !rounded-none !p-0"
-      >
-        <Bookmark size={16} />
-      </Button>
-      <div className="h-px bg-line-2" />
+      {sources && (
+        <Button
+          variant="primary"
+          onClick={openDialog}
+          title="Video sources"
+          aria-label="Video sources"
+          className="!h-14 !w-7 !rounded-none !p-0"
+        >
+          <Bookmark size={16} />
+        </Button>
+      )}
+      {sources && terminal && <div className="h-px bg-line-2" />}
       <DhammaCliTab />
     </div>
   );

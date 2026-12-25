@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const config = await dhammaCodexConfig(user);
   if (!config) return NextResponse.json({ error: "Terminal CLI is unavailable for this account." }, { status: 403 });

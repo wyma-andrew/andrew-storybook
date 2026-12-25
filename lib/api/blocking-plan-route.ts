@@ -11,7 +11,7 @@ import { SHOT_SIZES, validDirectorRecommendation } from "@/experiments/visual-co
 import type { BlockingProjectTable } from "./blocking-project-routes";
 
 export async function planBlockingProject(request: Request, table: BlockingProjectTable) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
   if (body?.studioProjectId !== undefined) return planStudioLocation(body, user, table, request.signal);

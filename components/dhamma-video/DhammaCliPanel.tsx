@@ -7,9 +7,7 @@ import { Button, LoadingButton } from "@/components/ui/Button";
 import { useRead, useWrite } from "@/lib/spoosh";
 import type { BlockingProject, LocationCandidate } from "@/lib/3d-blocking-project";
 import type { BlockingBeat, CharacterAsset } from "@/lib/3d-blocking-planner";
-import type { DhammaScene, DhammaWorkerStatus } from "@/lib/dhamma-video";
-
-import { efforts, validCliUpdate, type CliSettings, type CliStatus, type CliUpdate } from "@/lib/terminal-cli";
+import { efforts, validCliUpdate, type CliSettings, type CliStatus, type CliUpdate, type CliWorkerStatus } from "@/lib/terminal-cli";
 
 const modelOptions = {
   codex: ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"],
@@ -28,13 +26,9 @@ function statusText(data: CliStatus) {
   return [STATUS_LABEL[data.status], data.provider, settings?.model || (settings ? "Default model" : ""), settings ? `Effort ${settings.effort}` : ""].filter(Boolean).join(" · ");
 }
 
-type PlanResult = { scenes: DhammaScene[]; error?: never } | { error: string; scenes?: never };
-type PlanRequest = { transcript: string; durationS: number };
 type LogEntry = { id: string; time: Date; message: string };
 
 const PlanContext = createContext<{
-  buildPlan: (input: PlanRequest) => Promise<PlanResult>;
-  planning: boolean;
   logTerminalEvent: (message: string) => void;
   buildBlockingPlan: (script: string, characters: CharacterAsset[], lab?: boolean) => Promise<BlockingBeat[]>;
   analyzeLocation: (input: { imageBase64: string; filename: string; name: string }) => Promise<LocationCandidate>;
@@ -46,15 +40,15 @@ const PlanContext = createContext<{
 
 const TabContext = createContext<{ allowed: boolean; open: boolean; toggle: () => void; press: () => void } | null>(null);
 
-const STATUS_LABEL: Record<DhammaWorkerStatus, string> = {
-  api: "Terminal CLI unavailable for this account; Dhamma Video uses the API",
+const STATUS_LABEL: Record<CliWorkerStatus, string> = {
+  unavailable: "Terminal CLI unavailable for this account",
   ready: "Terminal CLI connected",
   "sign-in": "Sign in to connect the Terminal CLI",
   connecting: "Complete sign-in in the browser on the worker computer.",
   offline: "Terminal CLI worker unavailable",
 };
 
-const statusDot = (status?: DhammaWorkerStatus) =>
+const statusDot = (status?: CliWorkerStatus) =>
   status === "ready" ? "bg-status-on" : !status || status === "connecting" ? "bg-fg-3" : "bg-status-off";
 
 export function useDhammaPlan() {
@@ -93,12 +87,11 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   }, [entries, open]);
   const [connectionError, setConnectionError] = useState("");
   const { data: me } = useRead((api) => api("auth/me").GET());
-  const allowed = me?.features.movie_recap === true;
+  const allowed = me?.features.buddha_story_studio === true;
   const { data, loading, fetching, error, trigger: refresh } = useRead((api) => api("dhamma-video/worker").GET(), {
     enabled: open && allowed,
     pollingInterval: open && allowed ? 4_000 : undefined,
   });
-  const { trigger: plan, loading: planning } = useWrite((api) => api("dhamma-video/plan").POST());
   const { trigger: extractCharacters } = useWrite((api) => api("3d-blocking/characters").POST());
   const { trigger: locationAnalysis } = useWrite((api) => api("3d-blocking/location").POST());
   const { trigger: blockingPlan } = useWrite((api) => api("3d-blocking/plan").POST());
@@ -111,25 +104,6 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   function log(message: string) {
     const entry = { id: crypto.randomUUID(), time: new Date(), message };
     setEntries((current) => [...current.slice(-49), entry]);
-  }
-
-  async function buildPlan(input: PlanRequest): Promise<PlanResult> {
-    log("Building visual plan");
-    try {
-      const result = await plan({ body: input, invalidate: false });
-      if (result.data) {
-        const { scenes, provider } = result.data;
-        log(`${provider === "codex" ? "Codex" : "API"} returned ${scenes.length} ${scenes.length === 1 ? "scene" : "scenes"}`);
-        return { scenes };
-      }
-      const error = result.error?.error ?? "Could not build the visual plan.";
-      log(error);
-      return { error };
-    } catch {
-      const error = "Could not build the visual plan.";
-      log(error);
-      return { error };
-    }
   }
 
   async function buildBlockingPlan(script: string, characters: CharacterAsset[], lab = true): Promise<BlockingBeat[]> {
@@ -245,7 +219,7 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
   const canConnect = status === "sign-in" || status === "offline";
 
   return (
-    <PlanContext.Provider value={{ buildPlan, planning, logTerminalEvent: log, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters, extractScriptAssets, buildStudioLocationPlan }}>
+    <PlanContext.Provider value={{ logTerminalEvent: log, buildBlockingPlan, buildPalacePlan, analyzeLocation, extractBlockingCharacters, extractScriptAssets, buildStudioLocationPlan }}>
       <TabContext.Provider value={{
         allowed,
         open,

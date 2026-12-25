@@ -64,7 +64,7 @@ bullets below; the rest of 2026-10-01 still holds.
   polling shape of Splitter. **Accepted consequence:** a very large source can
   exceed 300s and needs the local override.
 - `@ffmpeg/ffmpeg`, `@ffmpeg/util` and `public/ffmpeg` are no longer used by the
-  cutter; the packages stay in `package.json` until someone removes them.
+  cutter. The packages were removed with Dhamma Video on 2026-12-26.
 - **Audio only is re-encoded**, with a 0.05s fade at each edge so a cut inside
   speech does not click. Video stays stream-copied. Rejected for now: video fade
   (needs a video re-encode) and a per-project fade setting.

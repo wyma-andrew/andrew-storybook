@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Film, LayoutGrid, Menu, FlaskConical, Shield, Images, Box } from "lucide-react";
+import { BookOpen, Film, LayoutGrid, Menu, Users, Box } from "lucide-react";
 import { OTHER_TOOLS } from "@/components/other-tools";
 import { Drawer } from "@geckoui/geckoui";
 import { Button } from "@/components/ui/Button";
@@ -23,20 +23,14 @@ import type { FeatureKey } from "@/lib/constants/features";
 const NAV_ITEMS = [
   { href: "/movie-recap", label: "Movie Recap", icon: Film, hidden: false, feature: "movie_recap" },
   { href: "/stories", label: "Stories", icon: BookOpen, hidden: false, feature: "stories" },
-  { href: "/visual-continuity", label: "Buddha Story Studio", icon: Box, hidden: false, feature: "movie_recap" },
-  { href: "/dhamma-video", label: "Dhamma Video", icon: Images, hidden: false, feature: "movie_recap" },
+  { href: "/visual-continuity", label: "Buddha Stories", icon: Box, hidden: false, feature: "buddha_story_studio" },
 ] as const satisfies readonly { href: string; label: string; icon: typeof BookOpen; hidden: boolean; feature: FeatureKey }[];
 
 const VISIBLE_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.hidden);
 
-// Admin-only tools listed right after the feature they test.
-const ADMIN_TOOL_ITEMS: Partial<Record<FeatureKey, readonly { href: string; label: string; icon: typeof BookOpen }[]>> = {
-  stories: [{ href: "/labs/prompt", label: "Stories Lab", icon: FlaskConical }],
-};
-
 const OTHER_ITEM = { href: "/tools", label: "Tools", icon: LayoutGrid } as const;
 
-const ADMIN_ITEM = { href: "/admin", label: "Admin", icon: Shield } as const;
+const ADMIN_ITEM = { href: "/admin", label: "Users", icon: Users } as const;
 
 const STORAGE_KEY = "sidebar-collapsed";
 
@@ -44,10 +38,7 @@ function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
   const pathname = usePathname();
   const { data: me } = useRead((api) => api("auth/me").GET());
   const items = [
-    ...VISIBLE_NAV_ITEMS.filter((item) => me?.features[item.feature]).flatMap((item) => [
-      item,
-      ...(me?.isAdmin ? ADMIN_TOOL_ITEMS[item.feature] ?? [] : []),
-    ]),
+    ...VISIBLE_NAV_ITEMS.filter((item) => me?.features[item.feature]),
     ...(OTHER_TOOLS.some((tool) => me?.features[tool.feature]) ? [OTHER_ITEM] : []),
     ...(me?.isAdmin ? [ADMIN_ITEM] : []),
   ];

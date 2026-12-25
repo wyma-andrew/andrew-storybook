@@ -6,7 +6,7 @@ import { EMPTY_BLOCKING_STATE, PALACE_BLOCKING_STATE, createApprovedDialogueStat
 export type BlockingProjectTable = "blocking_projects" | "visual_continuity_projects";
 
 export async function listBlockingProjects(table: BlockingProjectTable) {
-  const { unauthorized } = await requireFeature("movie_recap");
+  const { unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const db = await supabaseRoute();
   const { data, error } = await db.from(table).select("id,name,updated_at").order("updated_at", { ascending: false });
@@ -15,7 +15,7 @@ export async function listBlockingProjects(table: BlockingProjectTable) {
 }
 
 export async function createBlockingProject(request: Request, table: BlockingProjectTable) {
-  const { unauthorized } = await requireFeature("movie_recap");
+  const { unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -30,7 +30,7 @@ export async function createBlockingProject(request: Request, table: BlockingPro
 const columns = "id,name,updated_at,revision,state";
 
 export async function getBlockingProject(id: string, table: BlockingProjectTable) {
-  const { unauthorized } = await requireFeature("movie_recap");
+  const { unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const db = await supabaseRoute();
   const { data, error } = await db.from(table).select(columns).eq("id", id).maybeSingle();
@@ -40,7 +40,7 @@ export async function getBlockingProject(id: string, table: BlockingProjectTable
 }
 
 export async function updateBlockingProject(request: Request, id: string, table: BlockingProjectTable) {
-  const { unauthorized } = await requireFeature("movie_recap");
+  const { unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
   if (!Number.isInteger(body?.revision) || body.revision < 0) return NextResponse.json({ error: "Invalid blocking project state." }, { status: 400 });
@@ -74,7 +74,7 @@ export async function updateBlockingProject(request: Request, id: string, table:
 }
 
 export async function deleteBlockingProject(id: string, table: BlockingProjectTable) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const db = await supabaseRoute();
   const { data: project, error: readError } = await db.from(table).select("id").eq("id", id).maybeSingle();

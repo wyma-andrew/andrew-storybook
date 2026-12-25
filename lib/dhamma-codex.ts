@@ -7,7 +7,6 @@ import type { PalaceDirectorBeat } from "@/lib/3d-blocking-project";
 import type { palaceDirectorContext } from "@/experiments/visual-continuity/palace-director";
 import type { CharacterAsset } from "@/lib/3d-blocking-planner";
 import type { StudioState } from "@/lib/visual-continuity-studio";
-import type { DhammaPlanInput } from "@/lib/dhamma-video";
 
 type WorkerConfig = { url: string; token: string; saved?: SavedCli | null };
 const CONNECTION_COOKIE = "dhamma-codex-connection";
@@ -54,7 +53,7 @@ function requestWorker(config: WorkerConfig, path: string, init: RequestInit, co
 }
 
 export async function dhammaCodexStatus(config: WorkerConfig | null, signal: AbortSignal, connection?: string): Promise<CliStatus> {
-  if (!config) return { status: "api" };
+  if (!config) return { status: "unavailable" };
   try {
     const response = await requestWorker(config, "status", { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) }, connection);
     if (!response.ok) return { status: "offline" };
@@ -92,24 +91,6 @@ export async function setTerminalCliProvider(config: WorkerConfig, update: CliUp
   const { error } = await supabaseAdmin().from("terminal_cli_settings").upsert({ id: true, provider: update.provider, settings: saved, updated_at: new Date().toISOString() });
   if (error) throw Error("Terminal CLI changed, but the choice could not be saved for the next restart.");
   return { status, settings, provider: name === "Claude Code" ? name : "Codex" };
-}
-
-export async function planWithCodex(config: WorkerConfig, input: DhammaPlanInput, signal: AbortSignal): Promise<unknown> {
-  const response = await requestWorker(config, "plan", {
-    method: "POST",
-    body: JSON.stringify(input),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
-  });
-  if (!response.ok) throw Error(`Terminal CLI worker returned ${response.status}`);
-  return response.json();
-}
-
-export function generateImageWithCodex(config: WorkerConfig, prompt: string, signal: AbortSignal) {
-  return requestWorker(config, "image", {
-    method: "POST",
-    body: JSON.stringify({ prompt }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
-  });
 }
 
 async function requestBlockingJob(config: WorkerConfig, path: "blocking-plan" | "blocking-characters", script: string, characters: CharacterAsset[], signal: AbortSignal, extra: Record<string, unknown> = {}): Promise<unknown> {

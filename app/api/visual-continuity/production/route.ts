@@ -14,7 +14,7 @@ const bucket = "studio-references";
 const columns = "id,name,revision,state,updated_at";
 
 export async function POST(request: Request) {
-  const { user, unauthorized } = await requireFeature("movie_recap");
+  const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
   const body = await request.json().catch(() => null);
   if (typeof body?.projectId !== "string" || !Number.isInteger(body.revision)) return NextResponse.json({ error: "Invalid project." }, { status: 400 });
