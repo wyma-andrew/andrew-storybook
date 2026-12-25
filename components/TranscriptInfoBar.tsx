@@ -16,7 +16,7 @@ export function TranscriptGapBadge({ text, durationS }: { text: string; duration
   const gapS = durationS - lastStart;
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold tabular-nums ${gapS > 60 ? "border-danger bg-danger/20 text-danger" : gapS > 15 ? "border-warn bg-warn/20 text-warn" : "border-transparent bg-accent-dim text-accent"}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-sm font-semibold tabular-nums ${gapS > 60 ? "border-danger bg-danger/20 text-danger" : gapS > 15 ? "border-warn bg-warn/20 text-warn" : "border-transparent bg-accent-dim text-accent"}`}>
       {gapS > 15 && <TriangleAlert size={14} aria-hidden="true" />}
       {gapS >= 0 ? `${formatGap(gapS)} gap` : `${formatGap(-gapS)} over`}
     </span>

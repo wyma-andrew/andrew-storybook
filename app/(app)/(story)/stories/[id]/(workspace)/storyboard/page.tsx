@@ -830,10 +830,10 @@ export default function StoryboardPage() {
                 card: the mode is chapter-wide, and a copy per shot implied otherwise
                 while adding a bordered box to each one.
 
-                Deliberately NOT the accent pill the chapter tabs use. The two sat
-                forty pixels apart in identical clothing — same rounded-full border,
-                same bg-accent active state — so a view filter read as a fourth
-                destination. Navigation keeps the pill and the accent; this is a
+                Deliberately NOT the accent style the chapter tabs use. The two sat
+                forty pixels apart in identical clothing, same shape and same
+                bg-accent active state, so a view filter read as a fourth
+                destination. Navigation keeps the accent; this is a
                 squarer, quieter segmented control with icons, because it changes
                 what a card SHOWS, not where you are. */}
             <div className="flex shrink-0 gap-0.5 rounded-md border border-line-2 bg-sunken p-0.5">
@@ -978,7 +978,7 @@ export default function StoryboardPage() {
                       per-scene hue, and which class wins is decided by CSS order, not by
                       the order they are listed here. */}
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tracking-normal normal-case md:px-2.5 md:py-1 md:text-xs ${SCENE_BADGE_CLASS}`}
+                    className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-bold tracking-normal normal-case md:px-2.5 md:py-1 md:text-xs ${SCENE_BADGE_CLASS}`}
                   >
                     {scene.index}
                   </span>
@@ -987,7 +987,7 @@ export default function StoryboardPage() {
                   </div>
                   <div className="ml-auto flex items-center gap-2.5">
                     <span
-                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium md:px-2.5 md:py-1 md:text-[10.5px] ${
+                      className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-medium md:px-2.5 md:py-1 md:text-[10.5px] ${
                         isCollapsed ? "border-line-2 bg-chip text-fg-2" : SCENE_CHIP_CLASS
                       }`}
                     >
@@ -1075,7 +1075,7 @@ export default function StoryboardPage() {
                   >
                     <div>
                       <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1.5 md:gap-2.5">
-                        <span className={`rounded-full px-1.5 py-0.5 font-mono text-[10.5px] md:px-2 md:text-[11.5px] ${SCENE_PILL_CLASS}`}>
+                        <span className={`rounded-md px-1.5 py-0.5 font-mono text-[10.5px] md:px-2 md:text-[11.5px] ${SCENE_PILL_CLASS}`}>
                           {shotNumber}
                         </span>
                         <MiniButton
@@ -1144,7 +1144,7 @@ export default function StoryboardPage() {
                                 {shot.assetsUsed.map((a) => (
                                   <span
                                     key={`${a.kind}-${a.name}`}
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-2 bg-chip px-2 py-0.5 whitespace-nowrap text-fg-2 md:gap-1.5 md:px-2.5"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line-2 bg-chip px-2 py-0.5 whitespace-nowrap text-fg-2 md:gap-1.5 md:px-2.5"
                                   >
                                     {a.kind === "character" ? (
                                       <User size={11} className="shrink-0 text-fg-3" />

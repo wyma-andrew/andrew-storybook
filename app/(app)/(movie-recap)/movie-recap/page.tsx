@@ -75,9 +75,9 @@ function MovieRecapList() {
       <TopBar><div className="text-[19px] font-medium">Movie Recap</div><div className="ml-auto"><LinkButton variant="primary" href="/movie-recap/new"><Plus size={16} /> New project</LinkButton></div></TopBar>
       <Body><Wrap wide>
         <div className="mb-3 flex items-baseline gap-2.5"><h1 className="text-xl font-semibold">Your Recap Projects</h1><span className="text-[13px] text-fg-3">{projects?.length ?? 0} projects</span></div>
-        <div className="mb-5 flex gap-1 border-b border-line">
-          {([["projects", "Projects", projects?.length ?? 0], ["archive", "Archive", archiveVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "archive" ? "/movie-recap?tab=archive" : "/movie-recap"} replace scroll={false} className={`-mb-px border-b-2 px-3 py-2 text-[13px] no-underline ${tab === key ? "border-fg font-medium text-fg" : "border-transparent text-fg-3 hover:text-fg-2"}`}>{label} <span className="text-fg-3">{count}</span></Link>)}
-        </div>
+        <nav aria-label="Recap lists" className="mb-5 flex w-fit gap-1 rounded-[10px] border border-line bg-panel-3 p-1">
+          {([["projects", "Projects", projects?.length ?? 0], ["archive", "Archive", archiveVideos.length]] as const).map(([key, label, count]) => <Link key={key} href={key === "archive" ? "/movie-recap?tab=archive" : "/movie-recap"} replace scroll={false} className={`rounded-[7px] px-4 py-1.5 text-[13px] font-medium no-underline ${tab === key ? "bg-accent text-on-accent" : "text-fg-2 hover:bg-hover hover:text-fg"}`} aria-current={tab === key ? "page" : undefined}>{label} <span className="opacity-70">{count}</span></Link>)}
+        </nav>
         {tab === "archive" ? <ArchiveVideos videos={archiveVideos} /> : <>
         {error && <p className="text-danger">Couldn&apos;t load projects: {error.error}</p>}
         {loading && !projects ? <p className="text-fg-3">Loading projects…</p> : (
@@ -91,7 +91,7 @@ function MovieRecapList() {
                     <Clapperboard className="text-fg-3" size={32} />
                   )}
                 </div>
-                <div className="px-4 pt-3.5 pb-3"><div className="mb-1 flex items-start gap-2"><h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{project.name}</h2><span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${project.renderStatus === "done" ? "border-matched-border bg-matched-bg text-matched" : project.sourceUploadStatus === "ready" ? "border-sys-badge-border bg-sys-badge-bg text-sys-badge" : "border-isnew-border bg-isnew-bg text-isnew"}`}>{project.renderStatus === "done" ? "Rendered" : project.sourceUploadStatus === "ready" ? `Step ${project.currentStep}` : "Uploading"}</span></div>
+                <div className="px-4 pt-3.5 pb-3"><div className="mb-1 flex items-start gap-2"><h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{project.name}</h2><span className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] ${project.renderStatus === "done" ? "border-matched-border bg-matched-bg text-matched" : project.sourceUploadStatus === "ready" ? "border-sys-badge-border bg-sys-badge-bg text-sys-badge" : "border-isnew-border bg-isnew-bg text-isnew"}`}>{project.renderStatus === "done" ? "Rendered" : project.sourceUploadStatus === "ready" ? `Step ${project.currentStep}` : "Uploading"}</span></div>
                   <p className="mb-3 truncate text-xs text-fg-2">{project.sourceFileName}</p>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] text-fg-3"><span className="flex items-center gap-1"><Film size={12} /> {formatBytes(project.sourceSizeBytes)} · {formatDuration(project.sourceDurationSeconds)}</span><span className="flex items-center gap-1"><Clock3 size={12} /> {new Date(project.updatedAt).toLocaleDateString()}</span></div>
                 </div>

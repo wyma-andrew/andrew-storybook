@@ -1116,14 +1116,14 @@ function MovieRecapEditor({ initialProject }: { initialProject: MovieRecapProjec
               <div>
                 <div className="mb-4 flex flex-col items-start gap-3">
                   <div className="flex w-full items-center justify-between gap-2">
-                  <div role="tablist" aria-label="Script mode" className="inline-flex shrink-0 gap-1 rounded-full border border-line bg-panel-2 p-1">
+                  <div role="tablist" aria-label="Script mode" className="inline-flex shrink-0 gap-1 rounded-[10px] border border-line bg-panel-2 p-1">
                     {SCRIPT_MODES.map((mode) => (
                       <Button
                         key={mode}
                         role="tab"
                         aria-selected={scriptMode === mode}
                         variant={scriptMode === mode ? "primary" : "ghost"}
-                        className="!h-7 !rounded-full !px-3 text-xs"
+                        className="!h-7 !rounded-[7px] !px-3 text-xs"
                         disabled={scriptMode !== mode && (savingBeats.size > 0 || dirtyBeats > 0)}
                         onClick={() => void setScriptMode(mode)}
                       >

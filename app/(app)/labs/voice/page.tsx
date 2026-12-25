@@ -58,10 +58,10 @@ export default function VoiceLabProjectsPage() {
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-fg-3"><Clock3 size={11} /> {new Date(project.updatedAt).toLocaleDateString()}</p>
                 </div>
                 {project.lineCount === 0
-                  ? <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[11px] text-fg-3">Empty</span>
+                  ? <span className="shrink-0 rounded-md border border-line px-2 py-0.5 text-[11px] text-fg-3">Empty</span>
                   : pending === 0
-                    ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-[11px] font-medium text-ok"><CircleCheck size={11} /> Ready</span>
-                    : <span className="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">{pending} pending</span>}
+                    ? <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-ok/30 bg-ok/10 px-2 py-0.5 text-[11px] font-medium text-ok"><CircleCheck size={11} /> Ready</span>
+                    : <span className="shrink-0 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">{pending} pending</span>}
               </div>
               <p className="mt-auto text-xs text-fg-2">{project.lineCount} {project.lineCount === 1 ? "line" : "lines"}<span className="text-fg-3"> · {project.doneCount} generated</span></p>
             </Link>

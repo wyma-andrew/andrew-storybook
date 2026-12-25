@@ -189,7 +189,7 @@ function SourceRow({ item, current }: { item: RecapSource; current: boolean }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-[15px] leading-6 font-medium text-fg">{item.title || item.url}</p>
-          {current && <span className="shrink-0 rounded-full bg-accent px-2 text-xs leading-6 font-medium text-on-accent">This project</span>}
+          {current && <span className="shrink-0 rounded-md bg-accent px-2 text-xs leading-6 font-medium text-on-accent">This project</span>}
         </div>
         {confirming ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">

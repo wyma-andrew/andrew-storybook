@@ -434,7 +434,7 @@ function AssetCard({
                 role="tab"
                 aria-selected={look === activeLook}
                 ghost={look !== activeLook}
-                className="shrink-0 !rounded-full !px-2.5 whitespace-nowrap"
+                className="shrink-0 !rounded-md !px-2.5 whitespace-nowrap"
                 onClick={() => {
                   setLookKey(look.key);
                   setSlide(0);

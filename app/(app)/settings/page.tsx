@@ -39,7 +39,7 @@ export default function SettingsPage() {
                   <div className="mb-2 flex items-center gap-2">
                     <div className="h-6.5 w-6.5 rounded-lg border border-line-2" style={{ background: s.swatch }} />
                     <b className="text-sm">{s.name}</b>
-                    <span className="ml-auto rounded-full border border-line-2 px-2 py-0.5 text-[10px] text-fg-3">
+                    <span className="ml-auto rounded-md border border-line-2 px-2 py-0.5 text-[10px] text-fg-3">
                       Locked
                     </span>
                   </div>
@@ -71,10 +71,10 @@ export default function SettingsPage() {
                 <div className="rounded-[10px] border border-line bg-panel-2 p-3.5" key={m.id}>
                   <div className="mb-2 flex items-center gap-2">
                     <b className="text-sm">{m.name}</b>
-                    <span className="rounded-full border border-line-2 px-2 py-0.5 text-[10px] text-fg-3">
+                    <span className="rounded-md border border-line-2 px-2 py-0.5 text-[10px] text-fg-3">
                       Default: {m.defaultMode}
                     </span>
-                    <span className="ml-auto rounded-full border border-line-2 px-2 py-0.5 text-[10px] text-fg-3">
+                    <span className="ml-auto rounded-md border border-line-2 px-2 py-0.5 text-[10px] text-fg-3">
                       Locked
                     </span>
                   </div>

@@ -5,6 +5,15 @@ palettes), `lib/theme.ts`, `components/ThemeProvider.tsx`, the theme item in
 `components/AccountMenu.tsx`, `app/layout.tsx`, the `--scene-*` variables read by
 `lib/constants/scene-colors.ts`.
 
+## 2026-12-26 — Less rounding: full rounding is for circles only
+
+**Decision, by the user:** fully rounded pills looked too round beside the cards.
+Tab bars are `rounded-[10px]` with `rounded-[7px]` tabs, and text tags, status
+badges and hashtag chips are `rounded-md`. `rounded-full` stays only on true
+circles (avatars, icon and play buttons, step numbers, dots) and progress bars.
+
+The Movie Recap Projects / Archive underline tabs use the same tab bar.
+
 ## 2026-12-13 — Visual Continuity severity colors
 
 High uses the existing danger red. Medium and Low use dedicated orange and

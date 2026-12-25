@@ -64,12 +64,12 @@ export function ChapterHeader({
         {saveStatus === "error" && <CircleAlert size={15} className="shrink-0 text-danger" aria-label="Failed to save" />}
       </div>
 
-      <nav className="col-span-2 flex justify-self-stretch gap-1 overflow-x-auto rounded-full border border-line bg-panel-3 p-1 md:col-span-1 md:justify-self-center">
+      <nav className="col-span-2 flex justify-self-stretch gap-1 overflow-x-auto rounded-[10px] border border-line bg-panel-3 p-1 md:col-span-1 md:justify-self-center">
         {TABS.map((t) => (
           <Link
             key={t.key}
             href={`/stories/${storyId}/${t.key}`}
-            className={`grow rounded-full px-2 py-1 text-center text-[11px] font-medium whitespace-nowrap no-underline md:grow-0 md:px-4.5 md:py-1.5 md:text-sm ${
+            className={`grow rounded-[7px] px-2 py-1 text-center text-[11px] font-medium whitespace-nowrap no-underline md:grow-0 md:px-4.5 md:py-1.5 md:text-sm ${
               active === t.key ? "bg-accent text-on-accent" : "text-fg-2 hover:bg-hover hover:text-fg"
             }`}
           >

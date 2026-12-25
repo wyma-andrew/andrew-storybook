@@ -617,8 +617,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         <MiniButton ghost onClick={openRenameDialog} aria-label="Rename story"><Pencil size={13} /></MiniButton>
         {error && script !== production.script ? <CircleAlert size={15} className="shrink-0 text-danger" aria-label="Save failed" /> : busy || script !== production.script ? <Loader2 size={15} className="shrink-0 animate-spin text-fg-3" aria-label="Saving" /> : <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Saved" />}
       </div>
-      <nav className="col-span-2 flex min-w-0 justify-self-stretch gap-1 overflow-x-auto rounded-full border border-line bg-panel-3 p-1 md:col-span-1 md:justify-self-center" aria-label="Production workflow">
-        {PRODUCTION_STEPS.map((item, index) => <Button key={item} variant="ghost" size="sm" disabled={busy} className={`!h-auto !grow !rounded-full !px-2 !py-1 !text-[11px] !font-medium !whitespace-nowrap md:!grow-0 md:!px-4 md:!py-1.5 md:!text-sm ${item === step ? "!bg-accent !text-on-accent" : "!text-fg-2 hover:!bg-hover hover:!text-fg"}`} aria-current={item === step ? "step" : undefined} onClick={() => void changeStep(item)}>{index + 1}. {item === "Locations" ? "3D Locations" : item}</Button>)}
+      <nav className="col-span-2 flex min-w-0 justify-self-stretch gap-1 overflow-x-auto rounded-[10px] border border-line bg-panel-3 p-1 md:col-span-1 md:justify-self-center" aria-label="Production workflow">
+        {PRODUCTION_STEPS.map((item, index) => <Button key={item} variant="ghost" size="sm" disabled={busy} className={`!h-auto !grow !rounded-[7px] !px-2 !py-1 !text-[11px] !font-medium !whitespace-nowrap md:!grow-0 md:!px-4 md:!py-1.5 md:!text-sm ${item === step ? "!bg-accent !text-on-accent" : "!text-fg-2 hover:!bg-hover hover:!text-fg"}`} aria-current={item === step ? "step" : undefined} onClick={() => void changeStep(item)}>{index + 1}. {item === "Locations" ? "3D Locations" : item}</Button>)}
       </nav>
       <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3">
         {legacy && <Button variant="secondary" size="sm" onClick={() => setShowLegacy(true)}>Legacy</Button>}
@@ -795,8 +795,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
               <h2 className="mt-1 text-sm font-semibold">{location.name}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-              <div role="group" aria-label="Preview" className="inline-flex gap-1 rounded-full border border-line bg-sunken p-1">
-                {([["blocking", "3D Preview"], ["final", "Final image"]] as const).map(([tab, label]) => <Button key={tab} variant="ghost" size="sm" aria-pressed={previewTab === tab} disabled={busy} className={`!rounded-full !px-4 ${previewTab === tab ? "!bg-raised !text-fg" : "!text-fg-2"}`} onClick={() => changePreview(tab)}>{label}</Button>)}
+              <div role="group" aria-label="Preview" className="inline-flex gap-1 rounded-[10px] border border-line bg-sunken p-1">
+                {([["blocking", "3D Preview"], ["final", "Final image"]] as const).map(([tab, label]) => <Button key={tab} variant="ghost" size="sm" aria-pressed={previewTab === tab} disabled={busy} className={`!rounded-[7px] !px-4 ${previewTab === tab ? "!bg-raised !text-fg" : "!text-fg-2"}`} onClick={() => changePreview(tab)}>{label}</Button>)}
               </div>
               <div className="ml-auto flex items-center gap-3">
                 <span className={`text-xs ${missing.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>

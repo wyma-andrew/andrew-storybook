@@ -288,7 +288,7 @@ export function VoiceLabEditor({ projectId }: { projectId: string }) {
     <>
       <TopBar>
         <Crumb><Link href="/labs/voice">Voice Lab</Link> / <span className="text-fg">{project?.name ?? "Project"}</span></Crumb>
-        <span className="ml-auto rounded-full border border-isnew-border bg-isnew-bg px-2.5 py-1 text-[10px] font-medium tracking-wide text-isnew uppercase">
+        <span className="ml-auto rounded-md border border-isnew-border bg-isnew-bg px-2.5 py-1 text-[10px] font-medium tracking-wide text-isnew uppercase">
           Experimental
         </span>
       </TopBar>

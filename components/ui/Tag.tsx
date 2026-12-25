@@ -16,7 +16,7 @@ export function Tag({
   return (
     <span
       title={title}
-      className={`inline-block rounded-full border border-line-2 bg-chip px-2.5 py-1 text-[10.5px] leading-normal text-fg-2 ${className}`}
+      className={`inline-block rounded-md border border-line-2 bg-chip px-2.5 py-1 text-[10.5px] leading-normal text-fg-2 ${className}`}
     >
       {children}
     </span>
@@ -37,7 +37,7 @@ export function AccentTag({
     // a pale wash in light mode and blended into the story card's thumbnail.
     <span
       title={title}
-      className={`inline-block rounded-full border border-accent/25 bg-accent-dim px-2.5 py-1 text-[10.5px] leading-normal text-accent ${className}`}
+      className={`inline-block rounded-md border border-accent/25 bg-accent-dim px-2.5 py-1 text-[10.5px] leading-normal text-accent ${className}`}
     >
       {children}
     </span>

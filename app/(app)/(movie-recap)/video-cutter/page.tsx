@@ -78,7 +78,7 @@ function ProjectCard({ project, onDelete }: { project: CutterListItem; onDelete:
   const status = project.sourceUploadStatus === "ready" ? "Cut" : local ? "Source file missing" : "Upload video";
   return <article className="overflow-hidden rounded-xl border border-line bg-panel-2">
     <Link href={`/video-cutter/${project.id}`} className="block px-4 pt-3.5 pb-3 text-fg no-underline">
-      <div className="mb-1 flex items-start gap-2"><h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{project.name}</h2><span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] text-fg-2">{status}</span></div>
+      <div className="mb-1 flex items-start gap-2"><h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{project.name}</h2><span className="shrink-0 rounded-md border border-line px-2 py-0.5 text-[10px] text-fg-2">{status}</span></div>
       <p className="mb-3 truncate text-xs text-fg-2">{project.sourceFileName}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] text-fg-3"><span className="flex items-center gap-1"><Film size={12} /> {formatDuration(project.sourceDurationSeconds)}</span><span className="flex items-center gap-1"><Clock3 size={12} /> {new Date(project.updatedAt).toLocaleDateString()}</span></div>
     </Link>

@@ -19,7 +19,7 @@ const STATUS_BADGE: Record<MovieRecapSocialPost["status"], { label: string; icon
 function StatusBadge({ status }: { status: MovieRecapSocialPost["status"] }) {
   const { label, icon: Icon, className } = STATUS_BADGE[status];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border border-current/30 bg-current/10 px-2 py-0.5 text-xs font-medium ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md border border-current/30 bg-current/10 px-2 py-0.5 text-xs font-medium ${className}`}>
       <Icon size={12} /> {label}
     </span>
   );
@@ -81,7 +81,7 @@ export function MovieRecapSocialPosts({ project, episode = null }: { project: Mo
     <div className="mt-5">
       <div className="mb-2 flex items-center gap-2">
         <span className="text-sm font-medium">Social posts</span>
-        <span className="rounded-full bg-chip px-2 py-0.5 text-xs text-fg-2">{posts.length}</span>
+        <span className="rounded-md bg-chip px-2 py-0.5 text-xs text-fg-2">{posts.length}</span>
       </div>
       <ul className="space-y-2">
         {posts.map((post) => (

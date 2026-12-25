@@ -161,9 +161,9 @@ export function FacebookReelComposer({ project, episode = null, post, dismiss }:
             <Label className="mb-1.5 block text-xs font-medium text-fg-2">Hashtags</Label>
             <div className="flex flex-wrap gap-2">
               {tags.map((tag) => (
-                <span key={tag} className="inline-flex h-8 items-center gap-1 rounded-full border border-accent/40 bg-accent/15 pl-3 pr-1 text-sm font-medium text-accent">
+                <span key={tag} className="inline-flex h-8 items-center gap-1 rounded-md border border-accent/40 bg-accent/15 pl-3 pr-1 text-sm font-medium text-accent">
                   {tag}
-                  <MiniButton ghost aria-label={`Remove ${tag}`} className="!h-6 !w-6 !min-w-0 !rounded-full !p-0 !text-accent hover:!bg-accent/25" onClick={() => setTags(tags.filter((t) => t !== tag))}><X size={14} /></MiniButton>
+                  <MiniButton ghost aria-label={`Remove ${tag}`} className="!h-6 !w-6 !min-w-0 !rounded !p-0 !text-accent hover:!bg-accent/25" onClick={() => setTags(tags.filter((t) => t !== tag))}><X size={14} /></MiniButton>
                 </span>
               ))}
               {tags.length === 0 && <span className="text-xs italic text-fg-3">No hashtags</span>}
