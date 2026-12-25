@@ -1,0 +1,28 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The worn terracotta water pot is carried in the young man's hands.
+Composition: Poor Young Man (walking, carrying the Water Pot in both hands, head out of view) at centre to screen-right, cut by the top and bottom edge. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Warm, low-to-mid-angle sunlight dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills
+Semantic mapping:
+Poor Young Man: visible hips, torso, neck, legs, arms, hands belong to this human character.
+Handheld object: Poor Young Man is carrying the Water Pot (centre) with both hands. The vessel placeholder in the hands represents this one object. Render it as a real object held by both hands, once, at the scale shown.
+Environmental placeholders: Near rocky hill (screen-left, cut by the left and top edge, preserve only the visible portion); Far central hill (screen-right, cut by the top edge, preserve only the visible portion). Preserve each named object in place as its stated type, with no additional environmental objects.
+Semantic color legend (Image 1):
+- blue (#335cff): Poor Young Man
+- cyan (#22d3ee): Water Pot
+- warm ivory (#e0d5bf): Main floor
+- green (#268343): Vegetation
+- marker 17 (hsl(40, 75%, 72%)): Near rocky hill
+- marker 19 (hsl(315, 75%, 72%)): Far central hill
+Semantic colors are identification guides only for characters, objects and architectural categories. Lighter horizontal tops and darker vertical faces on floor and elevation markers help distinguish existing levels. Preserve the visible floor levels, platform heights, stair boundaries and adjacent structures exactly as composed in Image 1. Use approved reference images for actual object designs, materials and colors, replacing marker hues and shading with photorealistic surfaces.
+Visible surfaces and occlusions (Image 1):
+Dry forest floor (across the frame): top only.
+Dirt trail far (screen-right): top only.
+Dirt trail distance (screen-right): top and vertical face.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: 1-3D-blocking-frame-Scene-1-Shot-3-Semantic-Color.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-Poor-Young-Man.jpg — Match only the identity and wardrobe of Poor Young Man (walking, carrying the Water Pot in both hands, head out of view) at centre to screen-right, cut by the top and bottom edge. Follow the blocking pose and visible anatomy.
+Image 3: 3-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Image 4: 4-Water-Pot.jpg — Match the approved Water Pot design for the vessel placeholder in Poor Young Man's hands (centre). Preserve its scale, orientation, hand contact and visible crop from Image 1. It is the same single object in every shot; render it once and only in the hands.
+Keep every handheld object listed above. Do not add any other people, objects, text, frames or watermarks.

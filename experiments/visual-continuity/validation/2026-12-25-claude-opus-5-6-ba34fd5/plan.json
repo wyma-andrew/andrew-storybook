@@ -1,0 +1,491 @@
+{
+ "scenes": [
+  {
+   "locationId": "ab2fb095-095e-412c-9207-cb3527cba203",
+   "action": "During the Buddha's lifetime, a poor young man walks along a forest path near Rajagaha, carrying a terracotta water pot.",
+   "dialogue": "",
+   "lighting": "Warm, low-to-mid-angle sunlight dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "path-5",
+     "pose": "walk",
+     "facingId": "path-4",
+     "placement": "on",
+     "movement": "move",
+     "freeHands": "none",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "The forest path winds through dry trees toward the rocky hills as the young man walks along it, small in the landscape, carrying his water pot.",
+     "type": "wide",
+     "focusId": "path-5",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The young man walks steadily along the trail, holding the water pot in both hands.",
+     "type": "medium",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The worn terracotta water pot is carried in the young man's hands.",
+     "type": "close-up",
+     "focusId": "prop-1gzimcv",
+     "shoulderId": "",
+     "unshown": []
+    }
+   ]
+  },
+  {
+   "locationId": "ab2fb095-095e-412c-9207-cb3527cba203",
+   "action": "Along the way, the young man comes upon an exhausted old man sitting beneath a broad-canopied tree.",
+   "dialogue": "",
+   "lighting": "Warm, low-to-mid-angle sunlight dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "path-4",
+     "pose": "walk",
+     "facingId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+     "placement": "on",
+     "movement": "move",
+     "freeHands": "none",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    },
+    {
+     "characterId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+     "partId": "fig-trunk",
+     "pose": "sit-floor",
+     "facingId": "path-3",
+     "placement": "in-front",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "The young man approaches along the trail while the old man sits on the ground beneath the large tree.",
+     "type": "wide",
+     "focusId": "fig-trunk",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The old man sits wearily at the foot of the tree, his shoulders slumped and head hanging.",
+     "type": "medium",
+     "focusId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+     "shoulderId": "",
+     "unshown": [
+      "Old Man's shoulders slumping",
+      "Old Man's head hanging down"
+     ]
+    },
+    {
+     "action": "Over the young man's shoulder, the tired old man is seen sitting under the tree.",
+     "type": "over-shoulder",
+     "focusId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+     "shoulderId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "unshown": []
+    }
+   ]
+  },
+  {
+   "locationId": "ab2fb095-095e-412c-9207-cb3527cba203",
+   "action": "The young man kneels near the old man and shares the water he brought for himself, giving him a drink from the pot.",
+   "dialogue": "",
+   "lighting": "Warm, low-to-mid-angle sunlight dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "root-front",
+     "pose": "kneel",
+     "facingId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+     "placement": "in-front",
+     "movement": "move",
+     "freeHands": "none",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "offer"
+     }
+    },
+    {
+     "characterId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+     "partId": "fig-trunk",
+     "pose": "sit-floor",
+     "facingId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "placement": "in-front",
+     "movement": "stay",
+     "freeHands": "both",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "The young man kneels before the seated old man and extends the water pot toward him.",
+     "type": "medium",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The young man tilts the pot, and water pours into the old man's cupped hands.",
+     "type": "close-up",
+     "focusId": "prop-1gzimcv",
+     "shoulderId": "",
+     "unshown": [
+      "Young Man tilting the water pot",
+      "Water pouring from the pot",
+      "Old Man cupping his hands to receive the water"
+     ]
+    },
+    {
+     "action": "Over the young man's shoulder, the old man raises his cupped hands and drinks the water.",
+     "type": "over-shoulder",
+     "focusId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+     "shoulderId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "unshown": [
+      "Old Man raising his cupped hands to his mouth",
+      "Old Man drinking the water"
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "31cd0a56-50a4-4f5d-8b13-71c2827a6616",
+   "action": "The young man goes to the nearby monastery hall and enters by the front step, where the Blessed One is seated on the raised stone seat.",
+   "dialogue": "",
+   "lighting": "Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "partId": "stone-seat",
+     "pose": "sit-cross-legged",
+     "facingId": "opening-front",
+     "placement": "on",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    },
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "front-step",
+     "pose": "walk",
+     "facingId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "placement": "on",
+     "movement": "move",
+     "freeHands": "none",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "The open-sided monastery hall stands in the quiet clearing as the young man walks up its front step with his water pot.",
+     "type": "wide",
+     "focusId": "front-step",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The Blessed One sits serenely cross-legged on the raised stone seat.",
+     "type": "medium",
+     "focusId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "shoulderId": "",
+     "unshown": []
+    }
+   ]
+  },
+  {
+   "locationId": "31cd0a56-50a4-4f5d-8b13-71c2827a6616",
+   "action": "The young man kneels before the stone seat and respectfully pays homage to the Blessed One.",
+   "dialogue": "",
+   "lighting": "Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "partId": "stone-seat",
+     "pose": "sit-cross-legged",
+     "facingId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "placement": "on",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    },
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "stone-seat",
+     "pose": "kneel",
+     "facingId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "placement": "in-front",
+     "movement": "move",
+     "freeHands": "both",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "The young man kneels on the earthen floor before the Blessed One, who sits on the raised stone seat.",
+     "type": "wide",
+     "focusId": "stone-seat",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The young man joins his palms and bows low in reverence.",
+     "type": "medium",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "",
+     "unshown": [
+      "Young Man pressing his palms together",
+      "Young Man bowing low"
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "31cd0a56-50a4-4f5d-8b13-71c2827a6616",
+   "action": "Kneeling before the Blessed One, the young man explains that he has no wealth and so cannot make great offerings.",
+   "dialogue": "မိမိတွင် စည်းစိမ်ဥစ္စာမရှိသဖြင့် ကြီးမားသော အလှူဒါနများ မပြုလုပ်နိုင်ကြောင်း",
+   "lighting": "Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "partId": "stone-seat",
+     "pose": "sit-cross-legged",
+     "facingId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "placement": "on",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    },
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "stone-seat",
+     "pose": "kneel",
+     "facingId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "placement": "in-front",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "Over the Blessed One's shoulder, the kneeling young man humbly speaks of his poverty.",
+     "type": "over-shoulder",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "unshown": []
+    },
+    {
+     "action": "The young man lowers his gaze as he admits he cannot make great offerings.",
+     "type": "close-up",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "",
+     "unshown": [
+      "Young Man lowering his gaze"
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "31cd0a56-50a4-4f5d-8b13-71c2827a6616",
+   "action": "The Blessed One teaches that the value of a gift does not rest only on how much is given, and that the giver's pure intention is also important.",
+   "dialogue": "အလှူ၏တန်ဖိုးသည် ပစ္စည်းအနည်းအများပေါ်တွင်သာ မတည်ဘဲ ပေးလှူသူ၏ ဖြူစင်သော စေတနာသည်လည်း အရေးကြီးကြောင်း",
+   "lighting": "Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "partId": "stone-seat",
+     "pose": "sit-cross-legged",
+     "facingId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "placement": "on",
+     "movement": "stay",
+     "freeHands": "one",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    },
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "stone-seat",
+     "pose": "kneel",
+     "facingId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "placement": "in-front",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "Over the young man's shoulder, the Blessed One raises one hand in a gentle teaching gesture as he speaks.",
+     "type": "over-shoulder",
+     "focusId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "shoulderId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "unshown": [
+      "The Blessed One raising one hand in a teaching gesture"
+     ]
+    },
+    {
+     "action": "The Blessed One speaks with calm compassion.",
+     "type": "close-up",
+     "focusId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The young man listens attentively, his face brightening with understanding.",
+     "type": "close-up",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "",
+     "unshown": []
+    }
+   ]
+  },
+  {
+   "locationId": "31cd0a56-50a4-4f5d-8b13-71c2827a6616",
+   "action": "Filled with joy, the young man pays homage to the Blessed One once more.",
+   "dialogue": "",
+   "lighting": "Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "partId": "stone-seat",
+     "pose": "sit-cross-legged",
+     "facingId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "placement": "on",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    },
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "stone-seat",
+     "pose": "kneel",
+     "facingId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "placement": "in-front",
+     "movement": "stay",
+     "freeHands": "both",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "The joyful young man joins his palms and bows before the Blessed One.",
+     "type": "medium",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "",
+     "unshown": [
+      "Young Man pressing his palms together",
+      "Young Man bowing"
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "31cd0a56-50a4-4f5d-8b13-71c2827a6616",
+   "action": "The young man leaves the monastery hall by the front step, his heart glad, while the Blessed One remains seated.",
+   "dialogue": "",
+   "lighting": "Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside",
+   "lightingChanges": false,
+   "actors": [
+    {
+     "characterId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+     "partId": "stone-seat",
+     "pose": "sit-cross-legged",
+     "facingId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "placement": "on",
+     "movement": "stay",
+     "freeHands": "none",
+     "held": {
+      "propId": "",
+      "hold": "carry"
+     }
+    },
+    {
+     "characterId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "partId": "front-step",
+     "pose": "walk",
+     "facingId": "earth-ground",
+     "placement": "on",
+     "movement": "move",
+     "freeHands": "none",
+     "held": {
+      "propId": "prop-1gzimcv",
+      "hold": "carry"
+     }
+    }
+   ],
+   "shots": [
+    {
+     "action": "The young man walks out over the front step with his water pot, his face glowing with joy.",
+     "type": "medium",
+     "focusId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+     "shoulderId": "",
+     "unshown": []
+    },
+    {
+     "action": "The young man walks away from the hall toward the sunlit clearing while the Blessed One sits peacefully on the stone seat behind him.",
+     "type": "wide",
+     "focusId": "front-step",
+     "shoulderId": "",
+     "unshown": []
+    }
+   ]
+  }
+ ]
+}

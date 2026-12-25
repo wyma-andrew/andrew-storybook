@@ -1,0 +1,30 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The open-sided monastery hall stands in the quiet clearing as the young man walks up its front step with his water pot.
+Composition: The Blessed One (Buddha) (sitting cross-legged with both legs folded on the support, facing the camera) at centre; Poor Young Man (walking, back to the camera) at screen-left. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside
+Semantic mapping:
+The Blessed One (Buddha): visible torso, neck, head, legs, feet, arms, hands belong to this human character.
+The skin-colored blocks at the ends of The Blessed One (Buddha)'s legs (centre) represent human feet. Render anatomically correct feet or footwear matching the character reference; keep their contact and crop.
+Poor Young Man: visible hips, torso, neck, head, legs, feet, arms belong to this human character.
+The skin-colored blocks at the ends of Poor Young Man's legs (screen-left) represent human feet. Render anatomically correct feet or footwear matching the character reference; keep their contact and crop.
+Environmental placeholders: Stone slab seat (centre); Distant forest behind (across the frame, preserve only the visible portion); Distant forest (screen-left, preserve only the visible portion); Low shrubs (screen-left, cut by the left edge, preserve only the visible portion); Low shrubs (screen-right, preserve only the visible portion). Preserve each named object in place as its stated type, with no additional objects.
+Visible pillars and their bases are structural supports.
+Physical relationships and support:
+Raised earthen floor with stone edging (across the frame) is 0.25 m above Forest clearing earth (across the frame).
+Ascend toward screen-right and the background from Forest clearing earth (across the frame) via stone step (centre) at 0.13 m above that floor to Raised earthen floor with stone edging (across the frame).
+The Blessed One (Buddha) sits cross-legged on Stone slab seat (centre). The pelvis and both folded legs rest on its top surface; no leg hangs over an edge.
+Poor Young Man walks on Forest clearing earth (across the frame).
+wall stepped footing (screen-right) follows the edge of Raised earthen floor with stone edging (across the frame).
+post front (screen-left), post second (screen-left), post middle (centre), post fourth (centre), post corner (centre), post front (centre), post second (screen-right), post middle (screen-right), post fourth (screen-right), post corner (screen-right), intermediate post (centre) rest on Raised earthen floor with stone edging (across the frame).
+Visible surfaces and occlusions (Image 1):
+Forest clearing earth (across the frame): top only.
+Raised earthen floor with stone edging (across the frame): top and vertical face.
+stone step (centre): top and vertical face.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S4.1.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-The-Blessed-One-Buddha.jpg — Match only the identity and wardrobe of The Blessed One (Buddha) (sitting cross-legged with both legs folded on the support, facing the camera) at centre. Follow the blocking pose and visible anatomy.
+Image 3: 3-Poor-Young-Man.jpg — Match only the identity and wardrobe of Poor Young Man (walking, back to the camera) at screen-left. Follow the blocking pose and visible anatomy.
+Image 4: 4-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Do not add extra people, objects, text, frames or watermarks.

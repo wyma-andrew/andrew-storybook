@@ -1,0 +1,22 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+Over the young man's shoulder, the tired old man is seen sitting under the tree.
+Composition: Poor Young Man (walking, carrying the Water Pot in both hands, back to the camera) at screen-left, cut by the left and top and bottom edge; head screen-left, cut by the left and top edge. Keep the face as visible in Image 1; Old Man (sitting cross-legged, facing the camera) at centre. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Warm, low-to-mid-angle sunlight dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills
+Semantic mapping:
+Poor Young Man: visible hips, torso, neck, head, legs, arms, hands belong to this human character.
+Old Man: visible hips, torso, neck, head, legs, arms, hands belong to this human character.
+Handheld object: Poor Young Man is carrying the Water Pot (screen-left) with both hands. The vessel placeholder in the hands represents this one object. Render it as a real object held by both hands, once, at the scale shown.
+Environmental placeholders: trail verge grass (across the frame, cut by the right and bottom edge); foreground plants (centre to screen-right, cut by the right edge); Foreground rock (screen-right, cut by the right edge); Rocks among roots (screen-right); Boulder behind roots (screen-left). Preserve each named object in place as its stated type, with no additional environmental objects.
+Physical relationships and support:
+Old Man sits on Dry forest floor (across the frame).
+Foreground rock (screen-right), Rocks among roots (screen-right), Boulder behind roots (screen-left) rest on Dry forest floor (across the frame).
+Visible surfaces and occlusions (Image 1):
+Dry forest floor (across the frame): top only.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S2.3.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-Poor-Young-Man.jpg — Match only the identity and wardrobe of Poor Young Man (walking, carrying the Water Pot in both hands, back to the camera) at screen-left, cut by the left and top and bottom edge; head screen-left, cut by the left and top edge. Keep the face as visible in Image 1. Follow the blocking pose and visible anatomy.
+Image 3: 3-Old-Man.jpg — Match only the identity and wardrobe of Old Man (sitting cross-legged, facing the camera) at centre. Follow the blocking pose and visible anatomy.
+Image 4: 4-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Keep every handheld object listed above. Do not add any other people, objects, text, frames or watermarks.

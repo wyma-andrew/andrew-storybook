@@ -1,0 +1,21 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The old man sits wearily at the foot of the tree, his shoulders slumped and head hanging.
+Image 1 does not show these parts of the action: Old Man's shoulders slumping; Old Man's head hanging down. For them, Image 1 gives only the starting pose, position and framing.
+Composition: Old Man (sitting cross-legged, facing the camera) at screen-left to centre, cut by the bottom edge. Partly hidden characters stay partly hidden. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Warm, low-to-mid-angle sunlight dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills
+Semantic mapping:
+Old Man: visible hips, torso, neck, head, legs, feet, arms, hands belong to this human character.
+The skin-colored blocks at the ends of Old Man's legs (centre, cut by the bottom edge) represent human feet. Render anatomically correct feet or footwear matching the character reference; keep their contact and crop.
+Environmental placeholders: foreground plants (centre to screen-right, cut by the right edge); Rocks among roots (centre to screen-right). Preserve each named object in place as its stated type, with no additional objects.
+Physical relationships and support:
+Old Man sits on Dry forest floor (across the frame).
+Rocks among roots (centre to screen-right) rests on Dry forest floor (across the frame).
+Visible surfaces and occlusions (Image 1):
+Dry forest floor (across the frame): top only.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S2.2.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-Old-Man.jpg — Match only the identity and wardrobe of Old Man (sitting cross-legged, facing the camera) at screen-left to centre, cut by the bottom edge. Follow the blocking pose and visible anatomy.
+Image 3: 3-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Do not add extra people, objects, text, frames or watermarks.

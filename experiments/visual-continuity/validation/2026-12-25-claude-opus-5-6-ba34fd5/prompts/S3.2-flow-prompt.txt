@@ -1,0 +1,25 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The young man tilts the pot, and water pours into the old man's cupped hands.
+Image 1 does not show these parts of the action: Young Man tilting the water pot; Water pouring from the pot; Old Man cupping his hands to receive the water. For them, Image 1 gives only the starting pose, position and framing.
+Composition: Poor Young Man (kneeling, holding out the Water Pot in both hands, facing the camera) at centre to screen-right, cut by the top and bottom edge; head centre, cut by the top edge. Keep the face as visible in Image 1; Old Man (sitting cross-legged, back to the camera) at screen-left to centre, cut by the bottom edge. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Warm, low-to-mid-angle sunlight dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills
+Semantic mapping:
+Poor Young Man: visible hips, torso, neck, head, legs, arms, hands belong to this human character.
+Old Man: visible torso, neck, head belong to this human character.
+Handheld object: Poor Young Man is holding out the Water Pot (centre) with both hands. The vessel placeholder in the hands represents this one object. Render it as a real object held by both hands, once, at the scale shown.
+Environmental placeholders: Loose foreground root (screen-right); Foreground dry brush (screen-right, cut by the right edge, preserve only the visible portion); foreground plants (screen-left, cut by the left and bottom edge); Foreground rock (screen-right, cut by the right edge); Flat trail-edge rock (screen-right, cut by the right edge); Foreground rock (centre). Preserve each named object in place as its stated type, with no additional environmental objects.
+Physical relationships and support:
+Poor Young Man kneels on Dry forest floor (across the frame).
+Foreground rock (screen-right), Flat trail-edge rock (screen-right), Foreground rock (centre) rest on Dry forest floor (across the frame).
+Visible surfaces and occlusions (Image 1):
+Dry forest floor (across the frame): top only.
+Dirt trail foreground (across the frame): top and vertical face.
+Dirt trail bend (screen-right): top and vertical face.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S3.2.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-Poor-Young-Man.jpg — Match only the identity and wardrobe of Poor Young Man (kneeling, holding out the Water Pot in both hands, facing the camera) at centre to screen-right, cut by the top and bottom edge; head centre, cut by the top edge. Keep the face as visible in Image 1. Follow the blocking pose and visible anatomy.
+Image 3: 3-Old-Man.jpg — Match only the identity and wardrobe of Old Man (sitting cross-legged, back to the camera) at screen-left to centre, cut by the bottom edge. Follow the blocking pose and visible anatomy.
+Image 4: 4-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Keep every handheld object listed above. Do not add any other people, objects, text, frames or watermarks.

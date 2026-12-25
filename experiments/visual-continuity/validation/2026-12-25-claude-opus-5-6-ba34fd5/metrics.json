@@ -1,0 +1,674 @@
+{
+ "date": "2026-12-25",
+ "codeCommit": "ba34fd5",
+ "provider": "Claude Code 2.1.358",
+ "model": "claude-opus-5-6",
+ "effort": "medium",
+ "routeSeconds": 47.8,
+ "modelMilliseconds": 47046,
+ "inputTokens": 12478,
+ "outputTokens": 7026,
+ "thinkingTokens": 1050,
+ "scenes": 9,
+ "shots": 21,
+ "unshown": {
+  "S1.1": [],
+  "S1.2": [],
+  "S1.3": [],
+  "S2.1": [],
+  "S2.2": [
+   "Old Man's shoulders slumping",
+   "Old Man's head hanging down"
+  ],
+  "S2.3": [],
+  "S3.1": [],
+  "S3.2": [
+   "Young Man tilting the water pot",
+   "Water pouring from the pot",
+   "Old Man cupping his hands to receive the water"
+  ],
+  "S3.3": [
+   "Old Man raising his cupped hands to his mouth",
+   "Old Man drinking the water"
+  ],
+  "S4.1": [],
+  "S4.2": [],
+  "S5.1": [],
+  "S5.2": [
+   "Young Man pressing his palms together",
+   "Young Man bowing low"
+  ],
+  "S6.1": [],
+  "S6.2": [
+   "Young Man lowering his gaze"
+  ],
+  "S7.1": [
+   "The Blessed One raising one hand in a teaching gesture"
+  ],
+  "S7.2": [],
+  "S7.3": [],
+  "S8.1": [
+   "Young Man pressing his palms together",
+   "Young Man bowing"
+  ],
+  "S9.1": [],
+  "S9.2": []
+ },
+ "planWarnings": {
+  "S2.2": [
+   "Not shown in the blocking frame: Old Man's shoulders slumping.",
+   "Not shown in the blocking frame: Old Man's head hanging down."
+  ],
+  "S3.2": [
+   "Not shown in the blocking frame: Young Man tilting the water pot.",
+   "Not shown in the blocking frame: Water pouring from the pot.",
+   "Not shown in the blocking frame: Old Man cupping his hands to receive the water."
+  ],
+  "S3.3": [
+   "Not shown in the blocking frame: Old Man raising his cupped hands to his mouth.",
+   "Not shown in the blocking frame: Old Man drinking the water."
+  ],
+  "S5.1": [
+   "Poor Young Man: the action needs both hands free while holding the Water Pot. Change the holding or the action."
+  ],
+  "S5.2": [
+   "Poor Young Man: the action needs both hands free while holding the Water Pot. Change the holding or the action.",
+   "Not shown in the blocking frame: Young Man pressing his palms together.",
+   "Not shown in the blocking frame: Young Man bowing low."
+  ],
+  "S6.2": [
+   "Not shown in the blocking frame: Young Man lowering his gaze."
+  ],
+  "S7.1": [
+   "Not shown in the blocking frame: The Blessed One raising one hand in a teaching gesture."
+  ],
+  "S8.1": [
+   "Poor Young Man: the action needs both hands free while holding the Water Pot. Change the holding or the action.",
+   "Not shown in the blocking frame: Young Man pressing his palms together.",
+   "Not shown in the blocking frame: Young Man bowing."
+  ]
+ },
+ "compileWarnings": {
+  "S2.1": [
+   "Old Man: head obstructed.",
+   "Old Man: body obstructed.",
+   "Old Man: hands obstructed."
+  ],
+  "S2.2": [
+   "Camera crosses the dialogue axis."
+  ],
+  "S2.3": [
+   "Old Man: head obstructed.",
+   "Old Man: body obstructed.",
+   "Old Man: hands obstructed."
+  ],
+  "S3.1": [
+   "Poor Young Man: moved within reach to offer the prop."
+  ],
+  "S3.2": [
+   "Poor Young Man: moved within reach to offer the prop."
+  ],
+  "S3.3": [
+   "Poor Young Man: moved within reach to offer the prop."
+  ],
+  "S4.1": [
+   "The Blessed One (Buddha): subject is very small in the wide shot.",
+   "Poor Young Man: held prop obstructed."
+  ],
+  "S9.2": [
+   "The Blessed One (Buddha): subject is very small in the wide shot."
+  ]
+ },
+ "cameras": {
+  "S1.1": {
+   "position": [
+    -0.10129049152032557,
+    1.441367335569805,
+    -4.181308539138014
+   ],
+   "target": [
+    -0.10129049152032557,
+    0.8708750013038515,
+    -8.24057242122627
+   ],
+   "fov": 42,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.6230564246379202,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.20194357536207963,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S1.2": {
+   "position": [
+    -1.3164951687127109,
+    1.410464886574104,
+    -6.621546126906076
+   ],
+   "target": [
+    0.06025461923450834,
+    1.3058750021979213,
+    -8.078815137906881
+   ],
+   "fov": 36,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7798369981807004,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.116081072923718,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S1.3": {
+   "position": [
+    0.2326679342240821,
+    1.2037090343379722,
+    -6.832496765236055
+   ],
+   "target": [
+    -0.1299628935521906,
+    1.139,
+    -8.01276670259363
+   ],
+   "fov": 30,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.46595562549020386,
+    "heads": []
+   }
+  },
+  "S2.1": {
+   "position": [
+    1.0916462192607768,
+    1.9403135379044059,
+    -8.856866410022132
+   ],
+   "target": [
+    1.1118835319901208,
+    0.8879907635530024,
+    -1.3692281515083622
+   ],
+   "fov": 42,
+   "warnings": [
+    "Old Man: head obstructed.",
+    "Old Man: body obstructed.",
+    "Old Man: hands obstructed."
+   ],
+   "framing": {
+    "regionHeight": 0.4618786128365352,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.35648501020528234,
+      "obstructed": false
+     },
+     {
+      "name": "Old Man",
+      "visible": true,
+      "headroom": 0.44268699024055747,
+      "obstructed": true
+     }
+    ]
+   }
+  },
+  "S2.2": {
+   "position": [
+    1.3032214663949664,
+    0.6241579260544011,
+    -0.04880585929628711
+   ],
+   "target": [
+    3.041831437089111,
+    0.5168750021979213,
+    1.0493487946559554
+   ],
+   "fov": 36,
+   "warnings": [
+    "Camera crosses the dialogue axis."
+   ],
+   "framing": {
+    "regionHeight": 0.7793205436776434,
+    "heads": [
+     {
+      "name": "Old Man",
+      "visible": true,
+      "headroom": 0.11658775583560116,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S2.3": {
+   "position": [
+    -1.4518050634564834,
+    1.718,
+    -4.790824206904386
+   ],
+   "target": [
+    3.0292505972073376,
+    0.6727518264672983,
+    0.9854028718351193
+   ],
+   "fov": 13.316751786051487,
+   "warnings": [
+    "Old Man: head obstructed.",
+    "Old Man: body obstructed.",
+    "Old Man: hands obstructed."
+   ],
+   "framing": {
+    "regionHeight": 0.5825501016517709,
+    "heads": [
+     {
+      "name": "Old Man",
+      "visible": true,
+      "headroom": 0.30744989834822894,
+      "obstructed": true
+     }
+    ]
+   }
+  },
+  "S3.1": {
+   "position": [
+    3.8266634098475465,
+    1.0475467960305211,
+    -0.19205989354444175
+   ],
+   "target": [
+    2.569242801130292,
+    0.9468750021979213,
+    1.2716633841688498
+   ],
+   "fov": 36,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.787743695188641,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.10934906477637113,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S3.2": {
+   "position": [
+    3.4642526735838293,
+    0.968418268797756,
+    -0.030732609845203207
+   ],
+   "target": [
+    2.6947584636434896,
+    0.8999999999999999,
+    1.0238784908239746
+   ],
+   "fov": 30,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.4571324198618887,
+    "heads": []
+   }
+  },
+  "S3.3": {
+   "position": [
+    1.0316152214491612,
+    1.36,
+    0.7709021709634611
+   ],
+   "target": [
+    3.170897077562448,
+    0.6554804701974263,
+    0.999025319753711
+   ],
+   "fov": 41.8540126714188,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.5938328669571453,
+    "heads": [
+     {
+      "name": "Old Man",
+      "visible": true,
+      "headroom": 0.29616713304285464,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S4.1": {
+   "position": [
+    4.4184786177456905,
+    2.5966844896122274,
+    12.59679900763955
+   ],
+   "target": [
+    -0.06591428925965148,
+    0.9068750009313226,
+    1.4407405342265243
+   ],
+   "fov": 42,
+   "warnings": [
+    "The Blessed One (Buddha): subject is very small in the wide shot.",
+    "Poor Young Man: held prop obstructed."
+   ],
+   "framing": {
+    "regionHeight": 0.448177169257262,
+    "heads": [
+     {
+      "name": "The Blessed One (Buddha)",
+      "visible": true,
+      "headroom": 0.3768228307427379,
+      "obstructed": false
+     },
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.46980470733169505,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S4.2": {
+   "position": [
+    0.6388450502425641,
+    1.4361590328124219,
+    -2.327768805569356
+   ],
+   "target": [
+    -0.4820421200316721,
+    1.3268750021979212,
+    -4.097385822729612
+   ],
+   "fov": 36,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7724345374573081,
+    "heads": [
+     {
+      "name": "The Blessed One (Buddha)",
+      "visible": true,
+      "headroom": 0.12234621398353335,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S5.1": {
+   "position": [
+    3.2126456619303276,
+    1.5690797489436972,
+    -1.6482764255198032
+   ],
+   "target": [
+    -0.29999999999999993,
+    1.0243750024959444,
+    -3.286249998062849
+   ],
+   "fov": 42,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.5843573930802959,
+    "heads": [
+     {
+      "name": "The Blessed One (Buddha)",
+      "visible": true,
+      "headroom": 0.24064260691970418,
+      "obstructed": false
+     },
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.2772929338221586,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S5.2": {
+   "position": [
+    0.5305647879316482,
+    1.2998711574206094,
+    -4.666151939227252
+   ],
+   "target": [
+    -0.46999416588667386,
+    1.1968750021979213,
+    -2.9642695849709058
+   ],
+   "fov": 36,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7826699864989388,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.11325248559370737,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S6.1": {
+   "position": [
+    0.9004998149518624,
+    1.74,
+    -4.70682667397366
+   ],
+   "target": [
+    -0.5183991222416418,
+    1.2688901890663309,
+    -3.027535651553377
+   ],
+   "fov": 36.68036510347502,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.6699609808397009,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.2200390191602991,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S6.2": {
+   "position": [
+    0.6583052887422227,
+    1.4694355231022675,
+    -4.143601787967631
+   ],
+   "target": [
+    -0.40771757472055314,
+    1.3818750013038517,
+    -2.850424657816999
+   ],
+   "fov": 30,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7651467991350881,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.1481994897655004,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S7.1": {
+   "position": [
+    0.48000000000000004,
+    1.61,
+    -1.7249999999999999
+   ],
+   "target": [
+    -0.4658935671121996,
+    1.3510894722704043,
+    -4.131390806312842
+   ],
+   "fov": 30.30402522478121,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7245380907987647,
+    "heads": [
+     {
+      "name": "The Blessed One (Buddha)",
+      "visible": true,
+      "headroom": 0.16546190920123538,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S7.2": {
+   "position": [
+    0.6583052887422222,
+    1.5994355231022674,
+    -2.8188982120323685
+   ],
+   "target": [
+    -0.4077175747205533,
+    1.5118750013038516,
+    -4.112075342183001
+   ],
+   "fov": 30,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7651467991350883,
+    "heads": [
+     {
+      "name": "The Blessed One (Buddha)",
+      "visible": true,
+      "headroom": 0.1481994897655004,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S7.3": {
+   "position": [
+    0.6583052887422227,
+    1.4694355231022675,
+    -4.143601787967631
+   ],
+   "target": [
+    -0.40771757472055314,
+    1.3818750013038517,
+    -2.850424657816999
+   ],
+   "fov": 30,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7651467991350881,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.1481994897655004,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S8.1": {
+   "position": [
+    0.5305647879316482,
+    1.2998711574206094,
+    -4.666151939227252
+   ],
+   "target": [
+    -0.46999416588667386,
+    1.1968750021979213,
+    -2.9642695849709058
+   ],
+   "fov": 36,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.7826699864989388,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.11325248559370737,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S9.1": {
+   "position": [
+    1.2360232492715002,
+    1.4001955927960958,
+    8.667242768812898
+   ],
+   "target": [
+    0.12880593556613285,
+    1.2968750021979212,
+    7.0252365393796365
+   ],
+   "fov": 36,
+   "warnings": [],
+   "framing": {
+    "regionHeight": 0.782424949475763,
+    "heads": [
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.11361437199571617,
+      "obstructed": false
+     }
+    ]
+   }
+  },
+  "S9.2": {
+   "position": [
+    4.679684200531762,
+    2.6016555393481586,
+    12.587959121896759
+   ],
+   "target": [
+    -0.05657210389288403,
+    0.9068750009313226,
+    1.4980033441028127
+   ],
+   "fov": 42,
+   "warnings": [
+    "The Blessed One (Buddha): subject is very small in the wide shot."
+   ],
+   "framing": {
+    "regionHeight": 0.4479793545382484,
+    "heads": [
+     {
+      "name": "The Blessed One (Buddha)",
+      "visible": true,
+      "headroom": 0.3770206454617515,
+      "obstructed": false
+     },
+     {
+      "name": "Poor Young Man",
+      "visible": true,
+      "headroom": 0.46804267019443024,
+      "obstructed": false
+     }
+    ]
+   }
+  }
+ }
+}

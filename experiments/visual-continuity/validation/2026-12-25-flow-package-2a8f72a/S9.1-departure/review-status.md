@@ -1,0 +1,30 @@
+# S9.1 departure
+
+Scene 9, shot 1. medium · 16:9. Monastery Hall near Rajagaha · v1.
+
+**Status in the app: 3D ready**
+
+Required characters are all visible, and every visible character has a reference image.
+
+## Attachment order
+
+1. `1-3D-blocking-frame-Scene-9-Shot-1-Semantic-Color.png`: 3D blocking frame (Composition)
+2. `2-The-Blessed-One-Buddha.jpg`: The Blessed One (Buddha) (Character identity)
+3. `3-Poor-Young-Man.jpg`: Poor Young Man (Character identity)
+4. `4-Material-sheet.jpg`: Material sheet (Materials only)
+5. `5-Water-Pot.jpg`: Water Pot (Object design only)
+
+## Warnings shown in the app
+
+- Scale — Right post front appears 141% of its width in the master image.
+- Scale — Left post front appears 134% of its width in the master image.
+
+## Missing assets
+
+- Stone slab seat: no design image. Flow has the material sheet and the blocking shape only.
+
+## Notes for review
+
+These notes were written while preparing the package. The app does not show them.
+
+- None

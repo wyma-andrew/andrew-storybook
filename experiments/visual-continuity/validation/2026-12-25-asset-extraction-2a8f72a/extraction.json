@@ -1,0 +1,62 @@
+{
+ "characters": [
+  {
+   "existingId": "13d8d926-b0bc-47bf-bc89-23b99eb5ec9f",
+   "knownIdentity": "Siddhartha Gautama (Gautama Buddha)",
+   "name": "The Blessed One (Buddha)",
+   "age": "Idealized, dignified mature adult with no precise age",
+   "facialFeatures": "IDENTITY LOCK: serene, symmetrical South Asian face with a smooth oval shape and gently rounded jaw; calm, downcast or softly focused almond-shaped eyes; long gentle eyebrows; straight, refined nose; composed full lips; a subtle urna centered between the brows; elongated earlobes; clean-shaven",
+   "bodyProportions": "IDENTITY LOCK: tall, graceful and balanced build with broad relaxed shoulders, upright spine, natural human proportions and long, fine hands",
+   "hairstyle": "IDENTITY LOCK: ushnisha-shaped cranial prominence, with the head and prominence fully covered in compact dark snail-shell curls and an even, well-defined hairline",
+   "skinTone": "Warm golden-brown",
+   "clothing": "WARDROBE LOCK: refined, unadorned monastic robes of finely woven cotton in warm saffron-ochre, a wrapped lower robe and a full outer robe draped in elegant, orderly folds; no closures beyond the wrap and tuck; bare feet; no jewelry and no crown"
+  },
+  {
+   "existingId": "b49d79a7-865f-4b3e-8adf-f92cdbc361f9",
+   "knownIdentity": "",
+   "name": "Poor Young Man",
+   "age": "Late teens to early twenties",
+   "facialFeatures": "IDENTITY LOCK: South Asian face, narrow and slightly angular with visible cheekbones; large, dark brown, earnest-shaped eyes; straight nose with a modest rounded tip; thick natural eyebrows; faint youthful stubble on the upper lip",
+   "bodyProportions": "IDENTITY LOCK: medium height, lean and wiry from manual labor, narrow waist, sinewy arms and sturdy feet, natural proportions",
+   "hairstyle": "IDENTITY LOCK: black, slightly wavy, shoulder-length hair tied back in a simple low knot with a plain cotton cord; natural, uneven hairline",
+   "skinTone": "Medium-deep warm brown",
+   "clothing": "WARDROBE LOCK: coarse, undyed handwoven cotton lower cloth wrapped and tucked at the waist, reaching the knees; a thin, faded earth-brown cotton cloth draped over one shoulder; plain twisted-cloth waist tie; barefoot; no ornaments"
+  },
+  {
+   "existingId": "e8c6a2d7-b9d1-4ac4-a610-42ca7dccde2a",
+   "knownIdentity": "",
+   "name": "Old Man",
+   "age": "About seventy",
+   "facialFeatures": "IDENTITY LOCK: South Asian face, long and gaunt with hollow cheeks; small, deep-set dark eyes; prominent nose with a slight bridge curve; deep forehead lines and creases around the eyes; sparse white eyebrows; short, thin white beard and mustache",
+   "bodyProportions": "IDENTITY LOCK: short to medium height, thin and frail, slightly stooped shoulders, bony arms and knotted joints",
+   "hairstyle": "IDENTITY LOCK: thinning white hair, high receding hairline, remaining strands gathered into a small knot at the back",
+   "skinTone": "Weathered medium-brown",
+   "clothing": "WARDROBE LOCK: worn, off-white handwoven cotton lower cloth wrapped to below the knees; a faded clay-brown cotton shoulder wrap; simple tucked drape with no closures; barefoot; no ornaments"
+  }
+ ],
+ "locations": [
+  {
+   "existingId": "ab2fb095-095e-412c-9207-cb3527cba203",
+   "name": "Forest Path near Rajagaha",
+   "description": "A narrow, packed-earth footpath winding through dry deciduous forest near the ancient city of Rajagaha, edged with grasses, shrubs, scattered stones and exposed roots, with rocky hills beyond the trees. Beside the path stands a broad-canopied tree with a thick trunk and spreading roots that form a natural resting place."
+  },
+  {
+   "existingId": "31cd0a56-50a4-4f5d-8b13-71c2827a6616",
+   "name": "Monastery Hall near Rajagaha",
+   "description": "A simple, open-sided ancient Indian monastery hall in a quiet wooded clearing, with sturdy timber posts, plain earthen or brick walls, a thatched roof and a swept earthen floor. A low, unadorned raised stone seat stands as the focal point, with clear floor space before it and an open entrance leading out to the grounds."
+  }
+ ],
+ "props": [
+  {
+   "existingId": "prop-1gzimcv",
+   "name": "Water Pot",
+   "description": "A medium-sized, hand-formed, unglazed reddish-brown terracotta water pot with a rounded belly, short narrow neck and flared rim, slightly uneven surface and small signs of wear, sized to be carried by one person.",
+   "handheld": {
+    "shape": "vessel",
+    "size": 0.3,
+    "grip": "two-hands",
+    "color": "#a0522d"
+   }
+  }
+ ]
+}

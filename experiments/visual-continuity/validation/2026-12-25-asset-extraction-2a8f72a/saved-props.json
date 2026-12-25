@@ -1,0 +1,27 @@
+[
+ {
+  "handheld": {
+   "shape": "vessel",
+   "size": 0.3,
+   "grip": "two-hands",
+   "color": "#a0522d"
+  },
+  "handheldSource": "ai",
+  "name": "Water Pot",
+  "description": "A medium-sized, hand-formed, unglazed reddish-brown terracotta water pot with a rounded belly, short narrow neck and flared rim, slightly uneven surface and small signs of wear, sized to be carried by one person.",
+  "id": "prop-1gzimcv",
+  "associationWarning": "No matching object in a 3D location."
+ },
+ {
+  "id": "visual-1gdyp0a",
+  "name": "Trailside stones",
+  "description": "Angular weathered grey-tan rocks lying in soil and dry grass",
+  "source": "location"
+ },
+ {
+  "id": "visual-17v8972",
+  "name": "Stone slab seat",
+  "description": "Flat rough-hewn grey-brown stone slab resting on a low solid base of stacked stone or brick blocks.",
+  "source": "location"
+ }
+]

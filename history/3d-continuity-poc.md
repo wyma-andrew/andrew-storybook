@@ -374,6 +374,149 @@ The isolated production route fixture used mocked storage and a revisioned row t
 
 The user approved V1 for production after the isolated persistence check passed. Close the PoC at production commit d84f9b8 with checkpoint 46f92ff retained. The supported workflow and limitations above define the release scope. Exact architectural fidelity in generated images remains outside that scope.
 
+## 2026-12-25 — Prop reference guidance before location approval
+
+Before the first approved 3D version, show neutral guidance that matching follows approval. An unmatched warning at this stage implies a failed search when there are no objects to compare. Keep the existing warnings once an approved version exists.
+
+Display the prop matching guidance and warnings in Burmese at the card boundary so existing saved warning text remains readable.
+
+## 2026-12-25 — Pilot P1 staging and camera corrections
+
+The user accepted the audit of the ten-scene pilot (project `06181472-5335-4c6a-b303-929eb32debd1`) and approved six corrections in the shared staging and camera code. The local tag `visual-continuity-pre-p1` marks commit 634d4fe before the change.
+
+- Any level box or cylinder marked `usable: sit` accepts `sit-seat`. The planner already receives `usable`, so requiring `kind: seat` rejected valid plans and moved the actor away. Rounded mounds stay excluded because their bounding-box top is not the contact height.
+- Stationary poses prefer positions outside passable plant volumes at body height. Walking actors and actors anchored to the plant itself stay where the plan put them. If no clear position is nearby, keep the authored one and warn.
+- When two facing actors share one small anchor, relocation starts from their authored separation. Other relocations keep the 2.4 m dialogue radii. Rejected: lowering the general minimum, because it would tighten ordinary dialogue staging.
+- A ground or platform facing target that contains the actor has no direction. Use the anchor's front, or its yaw when it has no front, and warn. A step without a recorded front can therefore face the wrong way.
+- Camera scoring counts scenery hiding more than a third of the framed body, or all framed hands. Other actors do not count, so over-shoulder overlap remains. Manual angles are kept and only produce a warning.
+- A non-wide shot without actors frames its focus object from the reference camera's side. Wide shots, and ground, platform or opening targets, keep the reference view.
+
+Identical cameras for the same staging, focus and shot type remain intentional. Pilot Scene 1 Shot 2, Scenes 3 and 4, and Scene 10 changed. The other 14 pilot frames and all 10 Palace frames were byte-identical to the checkpoint. No project writes, AI requests or Flow generation.
+
+Deliberately left open: handheld props, cross-legged seating on a raised seat, shin and slab intersection, warnings for consecutive duplicate frames, reverse-angle scenery, the Scene 5 arrival position, lighting keywords and Original-mode actor colors. Seated actors are not moved away from plants beside their seat.
+
+## 2026-12-25 — Pilot P2 PoC: cross-legged seating and handheld props
+
+The user approved P1 and asked for a minimal, uncommitted PoC. They then required it to be generic: the Buddha and the water pot are only validation examples, and new stories must work through metadata and director choices without code changes.
+
+- `sit-cross-legged` is a separate pose. `sit-seat` keeps the legs-down throne posture and `sit-floor` keeps its mesh, so approved frames do not change. On a level seat with placement `on`, the pelvis, knees and feet must all fit on the top surface and clear neighbouring parts. The solver first tries small shifts, then turns toward the seat front. If nothing fits it falls back to `sit-seat` with a warning. Elsewhere the actor sits on a walkable surface.
+- A Prop Asset may carry `handheld` metadata: physical form (`vessel`, `flat`, `rod` or `small`), longest dimension in metres, one-hand or two-hands grip, and color. Asset extraction fills it, with `none` for things nobody holds. Code never infers form from a prop's name. Metadata lives on the asset, so size and form are the same in every scene.
+- An actor may carry `held`: a prop ID and `carry` or `offer`. The ID leads to the existing name, semantic color and approved image. A second holder in a scene, or a prop without metadata, is dropped with a warning.
+- The held object has its own visibility entry. Prompts, legends and attachments include it only when visible, describe its form and grip, and limit the "no additional objects" rule to other objects.
+- Medium framing includes the held object unless it is longer than 0.7 m, since a staff would shrink the actor. Camera scoring counts a hidden one as a fault.
+
+The user approved extending the director schema with the new pose and `held`. This does not reopen the 2026-12-23 rejection of a new director schema, which concerned object mapping. The provider's strict schema needs every field, so an empty prop ID means nothing is held, and `mergeScenes` removes it. Older saved projects load unchanged.
+
+Rejected: a catalogue of named props, changing `sit-seat` on wide seats, and free-form meshes for held objects.
+
+All 10 Palace and 23 pilot frames, observations, prompts and attachments matched the P1 commit. Fixtures cover other characters with a staff, ledger, fruit and cup, on seats, platforms and floors. Previews used in-memory copies with placeholder approved images. No project writes, AI requests or Flow generation, so the director's actual choices are untested.
+
+The user approved the visuals and generic fixtures; committed as `1106c9f`.
+
+Known gaps: no receiving or drinking pose. Reference upload and editor controls followed in the next entry. One-hand grips always use the right hand. Hands use fixed targets with no inverse kinematics.
+
+## 2026-12-25 — Handheld prop references
+
+_Approval rule superseded by "Automatic by default, phase 1" (2026-12-25)._
+
+- A handheld Prop Asset may hold one approved `reference`, outside any location version. Upload and approval use the existing Assets card and the existing `upload-key-object` and `approve-key-object` actions without a location. Replacing the image resets approval. Rejected: a separate asset manager, and copying the image into every location version, which would let the copies diverge.
+- For a visible held object, Flow uses the shared reference first and the pinned version's image second. A stationary matched object uses the opposite order. One prop still produces one attachment.
+- Existing projects need no extraction or new scene plan. The Assets card sets the form, grip and size, and the Staging panel sets what an actor holds. Setting a prop as handheld copies its location image once if all approved versions agree on one.
+- Re-extraction keeps configured handheld settings and references. It also keeps a prop that is held in a scene or has a reference even if the new extraction omits it, because dropping it would lose the approved image.
+- The server rejects a second holder in a scene, and rejects removing handheld settings while an actor holds the prop.
+
+Committed as `5896494` after a browser smoke test on an isolated pilot copy with a local stand-in database. Checked with mocked storage and in-memory copies of the pilot. No project writes, AI requests or Flow generation. The AI director run is in the next entry.
+
+## 2026-12-25 — AI director validation on the pilot copy
+
+One generation ran through the normal route and Terminal CLI worker on an isolated copy. The only setup was marking the existing Water Pot as a vessel in its asset settings. Codex CLI default model `gpt-6.1-terra`, reasoning effort none, 18,788 tokens, 58 seconds, 8 scenes and 13 shots. No retry, no Flow generation, original project unchanged.
+
+Chosen without help: the young man carries the pot while walking and offers it while kneeling to the old man; nobody else holds it; the Buddha sits cross-legged on the stone slab in every monastery scene; over-shoulder shots cover the dialogue. All IDs were valid.
+
+Problems found, not fixed:
+
+- Two close-ups used the prop ID as `focusId`. The compiler supports only characters and location parts there, so it fell back to the first actor, who happened to be the holder. The pot is cropped at the frame bottom.
+- The old man was placed on the 80 m forest floor instead of near the fig tree. The offering scene resolved to the center of that floor, about 24 m from the previous scene.
+- Shot actions came back in Burmese and enter the English Flow prompt unchanged. The Claude path asks for English, the Codex path does not.
+- Every scene lighting field was empty. There was no establishing shot, and 13 shots against 23 in the saved plan.
+- The young man keeps the pot in both hands while paying respect, so no hands-together gesture is shown. Drinking appears only in the action text because no such pose exists.
+
+## 2026-12-25 — Director and compiler corrections after the validation run
+
+The user asked for minimal, generic fixes to the five problems above, checked against the saved director output with no new AI request.
+
+- **Spatial continuity is resolved in `mergeScenes`, not at render time.** For consecutive scenes in one location, a character keeps the previous anchor and gets a `mark`, the resolved floor position. A director `movement: "move"`, a walk, a seat or a new location ends it. Plans without `movement` count as staying, except after a walk, when the planned anchor is the arrival point. Saved projects have no `mark`, so their frames do not change. Rejected: recomputing continuity on every render, which would restage approved projects and make each frame depend on earlier edits.
+- Choosing a new anchor or placement in the Staging panel, or restaging, clears the mark. Editing one scene does not move later scenes.
+- A marked actor who no longer fits may shift up to 1 m, with a warning. Newcomers place themselves around marked actors.
+- An offer between two characters further than 1.45 m apart moves the giver within reach, never the recipient. It warns when no clear spot exists. This also applies to unmarked actors.
+- **A held prop can be the focus.** A close-up frames the prop's world-space bounds; a medium shot frames the holder with the whole prop. The holder's head may leave a prop close-up. If nobody holds the focused prop, the old fallback stays and a warning says so.
+- **Hand conflicts are reported, never repaired.** The director states `freeHands` for each action and the prop's grip decides the conflict. Holder changes without a preceding offer, and props that stop being held, are also reported. Rejected: detecting actions by keywords, which would be story- and language-specific.
+- **English** is required by the director instruction and schema descriptions for actions and lighting. Narrative and dialogue stay in the original language. Text in another script is reported and still enters the prompt unchanged; it is not translated or rejected, because rejecting it would waste a paid run. The check is by script, so another Latin-script language is not caught.
+- **Lighting** repeats the last established text for that location unless `lightingChanges` is true. If none exists, the prompt uses the lighting sentences from the approved location summary. An empty scene field is therefore valid.
+
+On the saved output, the offering scene stays beside the old man instead of jumping about 24 m, both prop close-ups show the whole pot, and prompts carry the location light. All 33 Palace and pilot frames and the 24 P2 frames were unchanged; the 16 alternate fixture frames changed only in the prompt's Lighting line. The new schema fields and instructions have not been run with AI. The saved output predates `freeHands`, so its homage scene raises no hand warning.
+
+Still unsupported: drinking, receiving, homage with a held prop, putting a prop down, and handover animation. The "Camera intersects scene geometry" shot, missing establishing shots and shot count were out of scope.
+
+Approved as an intermediate checkpoint, not final production approval, and committed as `aa565a0`. All 65 tests, TypeScript and ESLint passed. A desktop browser check on an isolated pilot copy covered prop close-ups, the offering scene, Semantic Color, the hand, language and reach warnings, saving an English action and lighting, and clearing a mark by choosing a new anchor. The hand conflict used a manually set `freeHands`. No console or server errors. Mobile layout and ZIP export were not checked.
+
+## 2026-12-25 — Second AI director validation, on `aa565a0`
+
+Same narrative, approved assets and isolated copy as the first run. Three requests were sent, each with the user's go-ahead:
+
+1. Codex `gpt-6.1-terra`: refused by the usage limit. No output.
+2. Claude Code `claude-opus-5-6`, effort low: stopped after one placeholder scene without shots. `mergeScenes` rejected it and nothing was saved. One run does not prove that low effort is the cause.
+3. Claude Code `claude-opus-5-6`, effort medium: 9 scenes, 22 shots, 43 seconds, 12,082 input and 6,293 output tokens. All results below are from this run. The first validation used a different model, so differences cannot be credited to the corrections alone.
+
+Worked: every ID was valid; the old man is anchored to the fig tree and keeps the same position when the water is offered; both prop close-ups show the whole pot; the pot has one holder throughout; lighting is filled in and constant per location; all shot actions are English; no camera intersects geometry (the first run had one); the forest path, the tree, the hall interior and the hall exterior each have a wide shot. The director set `freeHands: both` for both homage scenes, so the hand warning appeared without manual input.
+
+Problems found, not fixed:
+
+- Unsupported actions raise no warning unless they conflict with a held prop. The old man "drinks from his cupped hands", the pot "tilts", the young man "bows" and the Buddha "raises one hand", but the frames show the default pose. The prompt then contradicts Image 1.
+- The arrival scene anchors the walking young man to the front step, but facing the Buddha resolves him deep inside the hall, near the seat. He hides most of the Buddha and the pot in the wide shot. The same anchor resolves outside the hall in the departure scene.
+- The young man was planned as staying for the offer and was moved about 3.4 m to come within reach, with a warning.
+- Dialogue came back in English. The worker's Claude path tells it to write every text value in English, which overrides the director instruction. The saved narrative is unchanged.
+- Three close-ups of the young man share one identical frame, and so do two medium shots.
+
+## 2026-12-25 — Unsupported actions, travel staging and dialogue language
+
+The user approved three generic corrections after the second validation, with no AI request. That run's plan, compiled copy, prompts, frames and metrics are kept in `experiments/visual-continuity/validation/2026-12-25-claude-opus-5-6/`.
+
+- **The director declares what the frame cannot show.** Each shot has `unshown`, a list of physical parts of the action beyond pose, position, facing and a carried or offered prop. Each entry becomes a review warning and a line in the Flow prompt saying Image 1 gives only the starting pose for it. The action text stays as written. The user confirmed the earlier rejection of keyword detection, so nothing checks whether the declaration is complete.
+- **A plan without `unshown` is reported as "Action not checked".** This includes every plan saved before this change. Its prompt stays the same. Editing the action, a pose or a held prop removes the declaration, because it may no longer be true.
+- **Travel is recorded in `mergeScenes`.** A walk or planned move stores `Actor.travel`, with `from` when the character was already in the location. A traveller whose landmark is too small to stand on takes the nearest clear spot beside it, outer side first, instead of a spot next to the person they face. Leaving onto a broad surface starts from the last position, not the surface's center. The 6 m interaction warning does not apply to travellers. Saved projects have no `travel`, so their staging does not change.
+- **Wide shots count a character as hidden** when others cover more than a third of the sampled body points. The camera looks for another angle and warns when none is clear. Other shot types keep intentional overlap.
+- **Dialogue keeps the narrative's language.** `LANGUAGE_RULE` is shared by the route and the worker. The Claude worker path no longer orders English for scene plans; its other jobs keep that order. The Codex path had no conflicting order. A warning compares the scripts of narrative and dialogue, so two languages in one script are not told apart. The approved Palace and pilot plans have English dialogue for a Burmese narrative and now show this warning; they were not changed.
+- **Semantic Color needed no change.** Character and prop markers stayed the same in all 22 shots and matched the reference images. Original mode still colors actors by their order in the scene, so a character may change color between scenes; its prompt never names those colors.
+
+Checked on the saved 22-shot plan: only the arrival and departure scenes changed. The arrival is now at the front step with both characters visible. All 33 Palace and pilot frames, 24 P2 frames and 16 alternate fixture frames are identical. 73 tests, TypeScript and ESLint pass. The worker's instructions were read with stand-in CLIs. Not run with AI. The `unshown` warnings were exercised with hand-written entries.
+
+Still open: the poses themselves (drinking, bowing, gestures, receiving), the pot hidden behind the walker's back in the arrival shot, the giver's jump to come within reach, and repeated identical close-ups.
+
+Approved as an intermediate checkpoint, not final production approval, and committed as `ba34fd5`. A desktop browser check on an isolated copy covered all 22 shots: the four hand-declared shots showed the warning and the matching prompt line, a scene without declarations showed "Action not checked", and editing a declared shot's action replaced its warning with "Action not checked" and removed the prompt line. The arrival shot showed both characters. The instruction the route sends was read through a stand-in CLI.
+
+## 2026-12-25 — Third AI director validation, on `ba34fd5`
+
+One Claude Code run (`claude-opus-5-6`, effort medium), same setup as the second validation: 9 scenes, 21 shots. The plan, prompts, frames and report are in `experiments/visual-continuity/validation/2026-12-25-claude-opus-5-6-ba34fd5/`.
+
+- **Confirmed with AI:** the director declared unsupported parts in 7 shots, and a manual reading found none missing. Warnings and prompts agree in every shot. Dialogue is exact Burmese text from the narrative, and visual text is English. Arrival and departure are placed at the front step with both characters visible.
+- **New finding, not fixed:** in scene 2 foliage hides the old man in the wide shot and in the over-shoulder shot aimed at him. The compiler warns, but the prompt still describes him and attaches no reference. The same plan gives the same frames on `aa565a0`, so this is not a regression.
+- **Still open:** joined palms while both hands hold the pot (warned, but the prompt keeps both), repeated close-ups, and the pot hidden behind the walker in the arrival shot.
+
+## 2026-12-25 — Required character visibility and reference consistency
+
+The user accepted `ba34fd5` and asked for one last correction, with no AI request: a character the shot needs must not be hidden without anyone noticing.
+
+- **Who is required** comes from the shot's structure, not its text. A wide shot needs every character in the scene, an over-shoulder shot needs its focus and foreground characters, and a medium or close-up needs its focus character. A close-up of a prop, an object shot and everyone else in a medium or close-up require nobody, so characters left out on purpose stay out. A character named only in the action text is not detected, in line with the rejection of keyword checks.
+- **Trigger.** The compiler keeps its usual camera choice. Only when a required character is fully hidden or out of frame does it try more views: other angles, heights and distances, or other positions behind the shoulder. It accepts only views that show every required character and are not inside geometry. In this search an obstruction costs more than crossing the dialogue axis, because the preferred side is often the blocked one. The crossing is still reported.
+- **Unchanged on purpose.** Partial occlusion does not start the search. A camera with any operator value (yaw, height, distance or FOV) is never replaced, only flagged; the first version protected yaw alone and moved 9 of 168 manual settings. Characters, poses, geometry and vegetation are never moved.
+- **No clear view.** The shot shows "Needs review" instead of "3D ready" or "Final ready", and the warning names the character. The Flow prompt starts with "REVIEW REQUIRED, do not generate yet", lists the character as required but not visible, and keeps their reference attached. The ZIP download names such shots.
+- **Missing reference images.** The Flow panel names any described character without an uploaded image. Before, the reference was left out silently.
+
+Checked on the saved 21-shot plan: only S2.1 and S2.3 changed. Both now show the old man and attach his reference, with the same staging. The other 155 saved frames, including Palace and pilot, are identical. 78 tests, TypeScript and ESLint pass. The four shot-type test scenes were confirmed to hide the character when the new search is switched off. A browser check on an isolated copy passed. Accepted and committed as `e400005`.
+
+Known limits: both corrected shots cross the dialogue axis, and foliage still fills much of S2.3. The longer search took up to about 0.25 s per shot in the forest and runs only for blocked shots.
+
 ## 2026-12-25 — Automatic by default, phase 1: object images and handheld values
 
 The user replaced the approval policy after the audit in `experiments/visual-continuity/automatic-by-default-audit.md`. Results become active on success, manual controls are optional overrides, and only unresolved problems ask for review. The older entries keep their text as the record. The rules below replace theirs where they differ.
@@ -399,3 +542,22 @@ Second half of the policy above. It replaces the location approval step in "Loca
 - **Existing scenes keep their version** and change only through "Restage using active location". An unclear prop match in a new version no longer detaches that prop from the versions where it was already linked, which used to drop its image from pinned scenes.
 
 Known consequences: an object the AI renames appears as a separate Assets card for each version, and a new version may shift Semantic Color marker colors, as before. Drafts saved before this change stay drafts.
+
+### Validation of both phases
+
+Committed as `da18186` (phase 1) and `2a8f72a` (phase 2). 80 tests, TypeScript and ESLint pass. The Palace and pilot projects and two archived plans load the same as on `e400005`, apart from one reworded internal message, and the camera, staging and rendering code did not change. A browser check on an isolated copy with stand-in AI replies covered upload, replace, Don't use, a manual size surviving re-extraction, a rejected empty analysis, a held incomplete one, a new version with carried images, restoring version 1 and the Burmese prop message.
+
+One real asset extraction (`claude-opus-5-6`, effort medium) ran on a copy of the pilot whose Water Pot had its handheld values removed. The AI returned vessel, 0.3 m, two hands and `#a0522d`, and they were saved as an AI estimate. Prop, character and location IDs, scenes and versions were unchanged. The narrative has one prop, so other forms, one-hand grips and props that should not be handheld are untested with AI. Output is in `experiments/visual-continuity/validation/2026-12-25-asset-extraction-2a8f72a/`.
+
+The original pilot has handheld values saved before the source was recorded. They count as the operator's, so re-extraction does not replace them, and there is no control to return a prop to AI values.
+
+## 2026-12-25 — Stable baseline after the first Flow test
+
+The user accepted `da18186` and `2a8f72a`, then tested the second Flow package by hand and reported success. This is the stable baseline, tagged `visual-continuity-stable-baseline-2026-12-25`. No code changed after `2a8f72a`.
+
+- **Water pot reference.** It is a render of the existing blocking vessel, with the blocking size left at 0.28 m. It was uploaded in an isolated copy and came into use without approval. The original pilot does not have it. The five frames stayed identical to the `e400005` package, and each prompt gained only the pot's image line.
+- **S4.1 has no pot reference on purpose.** The pot is almost hidden there. The action line still mentions it, so the prompt gives mixed instructions. Left open.
+- **Flow result.** Only the S2.3 image was reviewed here. Camera side, poses, grip, wardrobe and the single pot followed the blocking frame and references.
+- **Simplified scenery can be misread.** In S2.3, root cylinders became felled logs, foliage became a trunk, and marker colors tinted stones and shrubs. The prompt lists only props and seats by name, so tree parts have no label beyond "Vegetation". This is a likely cause, not a tested one. It is a known limit of the baseline, not a regression.
+
+Details are in `experiments/visual-continuity/validation/2026-12-25-flow-package-2a8f72a/flow-results.md`. Images are kept outside git. See the `README.md` in the `validation` folder.

@@ -1,0 +1,19 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+His hands grip the worn terracotta pot as he walks.
+Composition: Poor Young Man (walking, carrying the Water Pot in both hands, head out of view) at centre to screen-right, cut by the top and bottom edge. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Warm, low-to-mid-angle sunlight, dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills
+Semantic mapping:
+Poor Young Man: visible hips, torso, neck, legs, arms, hands belong to this human character.
+Handheld object: Poor Young Man is carrying the Water Pot (centre) with both hands. The vessel placeholder in the hands represents this one object. Render it as a real object held by both hands, once, at the scale shown.
+Environmental placeholders: Near rocky hill (screen-left, cut by the left and top edge, preserve only the visible portion); Far central hill (screen-right, cut by the top edge, preserve only the visible portion). Preserve each named object in place as its stated type, with no additional environmental objects.
+Visible surfaces and occlusions (Image 1):
+Dry forest floor (across the frame): top only.
+Dirt trail far (screen-right): top only.
+Dirt trail distance (screen-right): top and vertical face.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S1.3.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-Poor-Young-Man.jpg — Match only the identity and wardrobe of Poor Young Man (walking, carrying the Water Pot in both hands, head out of view) at centre to screen-right, cut by the top and bottom edge. Follow the blocking pose and visible anatomy.
+Image 3: 3-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Keep every handheld object listed above. Do not add any other people, objects, text, frames or watermarks.

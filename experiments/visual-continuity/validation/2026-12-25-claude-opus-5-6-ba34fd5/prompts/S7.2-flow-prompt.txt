@@ -1,0 +1,17 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The Blessed One speaks with calm compassion.
+Composition: The Blessed One (Buddha) (sitting cross-legged with both legs folded on the support, facing the camera) at centre to screen-right, cut by the bottom edge. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside
+Semantic mapping:
+The Blessed One (Buddha): visible torso, neck, head, arms, hands belong to this human character.
+Environmental placeholders: Stone slab seat (centre, cut by the bottom edge, preserve only the visible portion); Distant forest behind (centre to screen-right, preserve only the visible portion); Distant forest (screen-left, cut by the left edge, preserve only the visible portion). Preserve each named object in place as its stated type, with no additional objects.
+Visible pillars and their bases are structural supports.
+Visible surfaces and occlusions (Image 1):
+Forest clearing earth (screen-left): top only.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S7.2.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-The-Blessed-One-Buddha.jpg — Match only the identity and wardrobe of The Blessed One (Buddha) (sitting cross-legged with both legs folded on the support, facing the camera) at centre to screen-right, cut by the bottom edge. Follow the blocking pose and visible anatomy.
+Image 3: 3-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Do not add extra people, objects, text, frames or watermarks.

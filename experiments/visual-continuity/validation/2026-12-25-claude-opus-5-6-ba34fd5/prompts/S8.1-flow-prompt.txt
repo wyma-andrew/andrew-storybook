@@ -1,0 +1,29 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The joyful young man joins his palms and bows before the Blessed One.
+Image 1 does not show these parts of the action: Young Man pressing his palms together; Young Man bowing. For them, Image 1 gives only the starting pose, position and framing.
+Composition: The Blessed One (Buddha) (sitting cross-legged with both legs folded on the support, head out of view) at centre to screen-right, cut by the right and top and bottom edge; Poor Young Man (kneeling, carrying the Water Pot in both hands, facing the camera) at centre, cut by the bottom edge. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Bright natural daylight, warm and filtered through leaves, with dappled patches on the ground, soft to moderate shadows, strong bounce from the earth and a gently shaded roof underside
+Semantic mapping:
+The Blessed One (Buddha): visible hips, torso, neck, legs, feet, arms belong to this human character.
+The skin-colored blocks at the ends of The Blessed One (Buddha)'s legs (screen-right) represent human feet. Render anatomically correct feet or footwear matching the character reference; keep their contact and crop.
+Poor Young Man: visible hips, torso, neck, head, legs, feet, arms, hands belong to this human character.
+The skin-colored blocks at the ends of Poor Young Man's legs (screen-left, cut by the bottom edge) represent human feet. Render anatomically correct feet or footwear matching the character reference; keep their contact and crop.
+Handheld object: Poor Young Man is carrying the Water Pot (centre) with both hands. The vessel placeholder in the hands represents this one object. Render it as a real object held by both hands, once, at the scale shown.
+Environmental placeholders: Stone slab seat (centre, cut by the bottom edge, preserve only the visible portion). Preserve each named object in place as its stated type, with no additional environmental objects.
+Visible pillars and their bases are structural supports.
+Physical relationships and support:
+Raised earthen floor with stone edging (screen-left to centre) is 0.25 m above Forest clearing earth (across the frame).
+The Blessed One (Buddha) sits cross-legged on Stone slab seat (centre). The pelvis and both folded legs rest on its top surface; no leg hangs over an edge.
+Poor Young Man kneels on Raised earthen floor with stone edging (screen-left to centre).
+post front (centre), post second (centre), post middle (centre) rest on Raised earthen floor with stone edging (screen-left to centre).
+Visible surfaces and occlusions (Image 1):
+Forest clearing earth (across the frame): top only.
+Raised earthen floor with stone edging (screen-left to centre): top only.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S8.1.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-The-Blessed-One-Buddha.jpg — Match only the identity and wardrobe of The Blessed One (Buddha) (sitting cross-legged with both legs folded on the support, head out of view) at centre to screen-right, cut by the right and top and bottom edge. Follow the blocking pose and visible anatomy.
+Image 3: 3-Poor-Young-Man.jpg — Match only the identity and wardrobe of Poor Young Man (kneeling, carrying the Water Pot in both hands, facing the camera) at centre, cut by the bottom edge. Follow the blocking pose and visible anatomy.
+Image 4: 4-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Keep every handheld object listed above. Do not add any other people, objects, text, frames or watermarks.

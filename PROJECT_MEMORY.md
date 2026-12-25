@@ -5,7 +5,35 @@ Mandatory working rules are in `AGENTS.md`. Full reasoning, rejected options,
 and earlier experiments are in `history/`, especially
 `history/3d-continuity-poc.md` for Buddha Story Studio.
 
-## Active handoff — Architectural boundaries (2026-12-25)
+## Active handoff — Visual Continuity production integration (2026-12-25)
+
+- Accepted PoC checkpoint `46f92ff` preserves lamp geometry and architectural shading. Production integration approved. Stop exploratory generation.
+- The selected-frame depth pass provides crop edges, visible regions and slab faces. Flow separates measured physical relationships from visible surfaces and projects stair directions through the shot camera. Object fragments share one visibility rule across prompt, legend and attachments.
+- Existing material and Master Location controls remain independent. Revision 126 lacks a saved sheet. The isolated upload and reload fixture verified identical JPEG bytes and ordered prompts with both Master settings. No project writes or AI requests.
+- Four focused tests, TypeScript, ESLint and diff check passed. Generative fidelity remains unverified.
+
+## Pilot P1 corrections (2026-12-25)
+
+- Shared staging and camera fixes: semantic seats, plant avoidance for stationary poses, authored contact distance on a shared small anchor, underfoot facing targets, body and hand occlusion scoring, and object framing in actorless non-wide shots.
+- Palace frames matched checkpoint tag `visual-continuity-pre-p1`. Approved and committed as `65fd80a`. P3 audit items are not started. See the history entry for limits.
+
+## Pilot P2 PoC (2026-12-25)
+
+- Adds the `sit-cross-legged` pose for large level surfaces and optional handheld props. Prop Assets store form, size, grip and color. Actors store a prop ID and carry or offer. No character or prop names in code.
+- Asset extraction and director schemas include these fields. Not yet run with AI. Restart the Terminal CLI worker to load them.
+- Approved and committed as `1106c9f`. Prop-level reference upload, approval and manual handheld controls passed a browser smoke test and are committed as `5896494`. One AI director validation picked the right poses, holder and carry/offer actions, but showed gaps in prop focus, ground placement, prompt language and lighting (see history).
+- Corrections for those gaps are committed as `aa565a0`, an intermediate checkpoint and not final production approval: staging continuity through `Actor.mark`, held-prop camera focus, hand/prop conflict warnings, English prompt text and per-location lighting. Checked against saved output and in the browser on an isolated copy. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Not yet compared on the same model as the first run.
+- Corrections after that run are committed as `ba34fd5`, an intermediate checkpoint and not final production approval: director-declared `unshown` action parts, `Actor.travel` for arrivals and departures, hidden-actor checks in wide shots, and dialogue in the narrative language. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Accepted by the user.
+- Required characters must be visible: the camera compiler looks for another view only when one is fully hidden, and otherwise marks the shot "Needs review" and keeps the reference attached (see history). A camera with any operator value is only flagged. Committed as `e400005`; browser smoke check passed.
+
+## Automatic by default (2026-12-25)
+
+- Phase 1 `da18186` (object images, handheld source) and phase 2 `2a8f72a` (3D locations) are committed and browser-tested on an isolated copy. One real asset extraction filled the pilot copy's Water Pot correctly. Other handheld forms are untested with AI. See history.
+- Both accepted by the user. No code changed after `2a8f72a`. Stable baseline tag: `visual-continuity-stable-baseline-2026-12-25`.
+- The user reported the manual Google Flow test as successful. Only the S2.3 image was reviewed: composition, poses and the pot held, but simplified scenery was misread (roots as logs) and marker colors tinted stones and shrubs. No fix is planned yet. See `flow-results.md` in the validation folder.
+- The pot reference is a render of the blocking vessel and is not in the original project. Validation images are kept outside git. See `experiments/visual-continuity/validation/README.md`.
+
+## Architectural boundaries (2026-12-25)
 
 - Scene 2 Shot 2 only. Semantic shading adds a narrow top highlight and darker risers on level walkable platform boxes. Existing stair slabs remain intact. The gallery and step expose risers. The dais, front steps and upper platform show tops only.
 - Compared with lamp checkpoint 66923bb. Visibility, prompt, camera and seven attachments matched. Await review before Flow. Exports: `/Users/waiyanminaung/.codex/visualizations/2026/12/23/01a2a44b-955c-7623-b30a-52b5c788f2b5/architecture-boundaries-shot-2/`.
@@ -90,7 +118,8 @@ and earlier experiments are in `history/`, especially
   validates camera framing/obstruction. Keep dialogue-axis continuity and
   user-adjustable yaw, height, distance and FOV. No free orbit.
 - A scene has actors, action, optional dialogue and lighting override, and
-  numbered shots. Supported poses: stand, sit-seat, sit-floor, kneel, walk, lie.
+  numbered shots. Supported poses: stand, sit-seat, sit-floor, kneel, walk, lie,
+  sit-cross-legged (P2 PoC).
   Shot types: wide, medium, close-up, over-shoulder.
 - Approved geometry is authoritative for placement and camera composition.
   Reference-derived world-space lighting, exposure, softness, shadows, ambient
@@ -143,12 +172,25 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-25: Stable Visual Continuity baseline recorded after the first manual Flow test.
+
 - 2026-12-25: Automatic by default. Uploaded object images and complete 3D locations are active at once; review is for unresolved problems only. Replaces the earlier approval rules.
+
+- 2026-12-25: Visual Continuity PoC accepted. Production integration approved after isolated material persistence verification.
 
 - 2026-12-25: Render-only architectural boundary PoC ready for review.
 
 - 2026-12-25: Render-only lamp pilot ready for review.
 
+- 2026-12-25: Required character visibility and reference consistency added; no AI run.
+- 2026-12-25: Third AI director validation run with Claude on `ba34fd5`; results archived.
+- 2026-12-25: Unsupported-action declarations, travel staging and dialogue language separation added after the second validation; no AI run.
+- 2026-12-25: Second AI director validation run with Claude Code on an isolated copy; findings recorded, no code changed.
+- 2026-12-25: Director and compiler continuity corrections committed as an intermediate checkpoint without an AI run.
+- 2026-12-25: AI director validated once on an isolated pilot copy; findings recorded, no code changed.
+- 2026-12-25: Handheld props get one approved reference shared by all locations; browser-tested and committed.
+- 2026-12-25: Pilot P2 generic poses and handheld props approved and committed.
+- 2026-12-25: Pilot P1 staging and camera corrections approved and committed.
 - 2026-12-24: Spatial Relationship Prompt PoC approved for checkpoint with Architectural Semantic Color.
 
 - 2026-12-24: Architectural Semantic Color and elevation shading validated.

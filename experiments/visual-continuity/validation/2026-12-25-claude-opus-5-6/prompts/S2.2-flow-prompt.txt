@@ -1,0 +1,18 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The old man's tired face droops as he breathes heavily in the shade.
+Composition: Old Man (sitting cross-legged, facing the camera) at centre to screen-right, cut by the bottom edge. 
+Setting: exterior location; keep every structure where the blocking frame shows it.
+Lighting: Warm, low-to-mid-angle sunlight, dappled through leaves, with soft-edged shadows, generous bounce from the reddish ground and slight atmospheric haze on the distant hills
+Semantic mapping:
+Old Man: visible torso, neck, head, arms belong to this human character.
+Environmental placeholders: foreground plants (screen-right, cut by the right edge, preserve only the visible portion); Rocks among roots (screen-right, cut by the right and bottom edge). Preserve each named object in place as its stated type, with no additional objects.
+Physical relationships and support:
+Rocks among roots (screen-right) rests on Dry forest floor (centre to screen-right).
+Visible surfaces and occlusions (Image 1):
+Dry forest floor (centre to screen-right): top only.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References:
+Image 1: S2.2.png — Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Colored geometry represents the semantic elements described below.
+Image 2: 2-Old-Man.jpg — Match only the identity and wardrobe of Old Man (sitting cross-legged, facing the camera) at centre to screen-right, cut by the bottom edge. Follow the blocking pose and visible anatomy.
+Image 3: 3-Material-sheet.jpg — Use this sheet for architectural materials, colors, texture and wear. Follow Image 1 for layout and visibility.
+Do not add extra people, objects, text, frames or watermarks.
