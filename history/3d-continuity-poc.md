@@ -593,3 +593,13 @@ Not covered: stairs stay single slabs, following "Architectural boundary shading
 ### Medium Semantic Geometry V1 completed
 
 The user accepted the result and closed the phase. Commit `c6630f1` is the production baseline. Further geometry work, validation runs and Flow test packages are stopped, and normal website production continues. The gaps above stay open on purpose.
+
+### Maintenance fix: classify by meaning, not by primitive
+
+V1 stays completed. In a new project the analyzer recorded tree roots as boxes and named rocks "Small pale stone, left verge" and "Rock pile base, right". All of them stayed blocks, because roots had to be cylinders and "stone" had to be the last word of the name. The approved fix changes which existing form a part gets, and adds no new form.
+
+- **The recorded shape no longer decides what an object is.** Kind, parent and orientation come first, then the category word in the name. Box, cylinder and mass parts can all become roots, trunks, limbs, crowns, shrubs, hills, rocks or grass. Pots, parasols, doors and floor lamps also accept more than one primitive.
+- **`part-names.js` finds the object a name describes.** It drops the place and neighbours, so "Boulder behind roots" is a boulder and "Wall beside window" is a wall. The last category word wins: "Scrub-covered hill" is a hill.
+- **Regular forms stay regular.** Worked stone, slabs, blocks, bases and parts attached to seats or platforms keep their primitive. So does a root marked `sit`. The analyzer marks roots people can step over as `stand`, so that value does not keep a root as a block.
+
+Checked on saved data with no AI request: all 21 validation frames and the four test scenes are byte-identical to `df72444`. In the new project only its five box roots and two rocks changed form. Known limits: round tables and stools stay plain cylinders because no round form exists, and names in other languages still rely on kind and structure alone.

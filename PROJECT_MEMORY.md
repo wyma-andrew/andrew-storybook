@@ -8,6 +8,7 @@ and earlier experiments are in `history/`, especially
 ## Medium Semantic Geometry V1 — completed (2026-12-25)
 
 - Production baseline: `c6630f1`. Accepted by the user. No further geometry work, validation runs or Flow test packages are planned. Continue with the normal website workflow.
+- Maintenance fix (2026-12-25): objects are classified by meaning, not by the analyzer's primitive or exact name (`part-names.js`). No new forms. V1 stays completed.
 - All supported categories are drawn with recognizable, lightweight, deterministic shapes by default. `natural-geometry.js` covers nature and `built-geometry.js` covers furniture and built details. Display only: cameras and staging keep the primitives in `buildPart`.
 - Effect on Google Flow is untested. Known gaps, and why stairs stay single slabs, are in `history/3d-continuity-poc.md` under "Medium geometry standard".
 
@@ -178,6 +179,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-25: Medium Semantic Geometry V1 maintenance fix: classification no longer depends on the recorded primitive.
 - 2026-12-25: Medium Semantic Geometry V1 completed at `c6630f1`, the new production baseline.
 
 - 2026-12-25: Stable Visual Continuity baseline recorded after the first manual Flow test.
