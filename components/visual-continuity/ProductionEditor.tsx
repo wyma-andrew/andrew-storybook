@@ -14,7 +14,7 @@ import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, placementConflicts, referenceFileName, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
+import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, reviewReasons, referenceFileName, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
 import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
@@ -289,9 +289,9 @@ function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { 
       observer.disconnect();
       try {
         const { actors, camera } = resolveShot(version.space, scene, shot, characters, props);
-        renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224, false);
+        const { observation } = renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224);
         renderedKey.current = key;
-        onReview(shot.id, camera.hidden.length > 0 || actors.some((actor: { unplaced?: string }) => actor.unplaced));
+        onReview(shot.id, missingCharacters(observation).length + reviewReasons(observation).length > 0);
       } catch {
         onReview(shot.id, false);
         element.replaceChildren();
@@ -459,8 +459,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     colorLegend: activeFrame.legend, props: production.props, conflicts,
   }) : "";
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
-  const unplaced = activeFrame.observation ? placementConflicts(activeFrame.observation) : [];
-  const review = [...unplaced, ...conflicts];
+  const review = [...(activeFrame.observation ? reviewReasons(activeFrame.observation) : []), ...conflicts];
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
@@ -549,9 +548,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           const shotVersion = production.locations.find((item) => item.id === scene.locationId)?.versions.find((item) => item.id === scene.versionId);
           if (!shotVersion) throw Error("Location version not found.");
           const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters, production.props);
-          if (camera.hidden.length) unresolved.push(labelFor(scene, shot));
-          if (actors.some((actor: { unplaced?: string }) => actor.unplaced)) misplaced.push(labelFor(scene, shot));
-          const { png } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene), 1280, false);
+          const { png, observation } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene), 1280);
+          if (missingCharacters(observation).length) unresolved.push(labelFor(scene, shot));
+          if (reviewReasons(observation).length) misplaced.push(labelFor(scene, shot));
           entries.push({ name: `3D-frames/${frameNameFor(scene, shot)}`, bytes: base64Bytes(png.split(",")[1]) });
         } catch {
           missing.push(`${labelFor(scene, shot)} 3D frame`);
@@ -565,7 +564,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       if (entries.length) downloadZip(entries, `${fileName(project.name)}-shots.zip`);
       if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
       if (unresolved.length) toast.error(`Needs review, a required character is hidden: ${unresolved.join(", ")}`);
-      if (misplaced.length) toast.error(`Needs review, a character or prop is not at a valid place: ${misplaced.join(", ")}`);
+      if (misplaced.length) toast.error(`Needs review, a character or prop is misplaced or not clearly visible: ${misplaced.join(", ")}`);
       if (conflicting.length) toast.error(`Needs review, the action conflicts with the held prop or is not checked against it: ${conflicting.join(", ")}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");

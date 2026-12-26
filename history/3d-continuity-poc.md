@@ -810,3 +810,31 @@ Checked on 153 shots of seven plans. 142 keep identical frames, staging and prom
 - In the fifth run's plan, S6.1 and S8.2 are the same frame, and so are S6.2 and S9.2. Nothing warns about repeated frames.
 - S4.2 shows the old man drinking partly hidden behind the young man, without a warning.
 - The old man moves 0.3 m between Scenes 3 and 4 although he stays, because a root is under his turned legs in Scene 3.
+
+## 2026-12-26 — Five P1 corrections from the end-to-end audit
+
+Status: accepted after a closeout check. The audit is in `ai-storybook-artifacts/2026-12-26-end-to-end-audit/`. No AI request and no Flow run. Geometry, cameras, staging and saved plans are unchanged.
+
+- **"Facing the camera" now means within 15°.** It used to cover 60°, so people looking at someone beside the camera were described as looking into it. Up to 60° is now a three-quarter view with its screen side. The composition line also says who a character looks at, and "not into the lens" when their face is turned toward the camera side. The target comes from the plan's `facingId`, and is left out when a seat or a walk turned the body more than 15° away from it. A target outside the frame is not named, because naming someone can make Flow draw them.
+- **Character descriptions are no longer shortened.** The 90-character cut left "cranial prominence covered, like the rest of the head", which states a covered head. Rejected: a higher limit or cutting at sentences, because either can still drop part of an outfit. Object descriptions keep their limit.
+- **A required prop must be visible.** Required means structure, as for characters: every carried or offered prop in a wide shot, a resting one when the camera frames it, and any prop the shot is focused on. Other shots may crop or leave out a prop. A focused prop nobody holds, and a planned prop the staging had to drop, are flagged too.
+  - Rejected: looking for prop names in the action text, in line with the earlier rejection of keyword checks. Accepted consequence: a plan where nobody holds a prop that the action mentions is not flagged.
+  - **Known legacy gap:** Pilot S2.1, S2.2, S4.1 and S4.2 mention the water pot, but their saved scenes have no holding, so nothing structured says it is required. They show "3D ready" without the pot. Check them by eye, and set the holding or regenerate the scenes before using them.
+- **Characters use the same size limit as objects:** 10 pixels of the 320 × 180 check, or 20 when cropped. Below it, a required character is "must be visible" and anyone else counts as out of frame. A subject in frame whose head has fewer than 3 pixels is flagged but stays in the prompt with their reference. The foreground person of an over-shoulder shot is exempt, because a cropped head is normal there.
+- **Which warnings block a shot:** the above, plus geometry that is simply wrong: something intersecting, people overlapping, or an offered prop out of reach. Framing notes do not: a small but recognizable secondary character, crossing the dialogue axis, partial obstruction, slight shifts. "Ground contact unresolved" also stays a note (see the closeout below).
+- The shot list, header, prompt and ZIP message read the same reasons. The list and the ZIP now run the visibility check too.
+
+Checked on the 153 saved shots: all frames, cameras, positions, warnings and, except one, attachments are identical. "3D ready" went from 131 to 127. New reviews: ORIG S4.1 and S5.1, and S4.1 of the third run in both of its copies. "Facing the camera" went from 149 uses, 118 of them more than 15° off, to 30, none of them off. ORIG S10.1 no longer lists or attaches someone seen as a single pixel. Undoing only the new wording gives back the old prompt text in the other 152 shots.
+
+**Closeout.** 25 of the 127 ready shots still carry one of these notes. None moved from "Needs review" to ready, and no warning was reworded or removed.
+
+| Note | Shots | Why it does not block |
+| --- | --- | --- |
+| Small secondary character in a wide shot | 9 | 55 to 102 pixels with a visible head; the main character has over 500. Two of them also have a partly hidden pot, still above the size limit, described and attached. |
+| Camera crosses the dialogue axis | 8 | Accepted earlier; the subjects are visible. |
+| Body or hands partly hidden | 3 | The person is recognizable. |
+| Ground contact unresolved | 5 | The seated old man in Scene 3 of ORIG and D5. His body is on the ground, not floating. In the two scenes measured, one corner of his footprint lies over a 0.24 m tree root, so his legs can touch the root in the frame. A real but small staging flaw, left open. |
+
+In the browser, ORIG S4.1, S5.1 and S7.2 showed the review status and the prompt warning. S8.2 showed the new eyeline and the full description. S10.1 had no Buddha in the prompt or the attachments. All 25 shots of D5 showed "3D ready". Saved projects were unchanged afterwards. The ZIP download was not run in the browser.
+
+**Unverified:** whether Flow follows the eyeline wording.
