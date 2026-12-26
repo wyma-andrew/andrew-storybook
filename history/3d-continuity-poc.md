@@ -683,3 +683,29 @@ The Flow production panel no longer shows the prompt text. The user rarely reads
 - Delete stays on the card, because this editor has no options menu like Story options. It is still permanent; there is no Trash here.
 - The order is unchanged: last updated first. Stories lists by creation, so a rename moves a Buddha Story to the front.
 - The "Untitled project" default is gone, because a title is now required.
+
+## 2026-12-26 — Location version authority, hand conflicts per shot, and nearby landmarks
+
+Requested by the user after the location prompt audit and manual Flow results. Accepted provisionally, then committed after a targeted closeout.
+
+**The approved location version decides how a place looks.** The director used to receive only the script's location description, so its actions could repeat a look the analyzed images do not have. `planContext` now sends the active version's `appearance`, object designs, lighting and parts, and passes the script text as `scriptDescription`, for purpose and story context only. An object matched to geometry is described the same way. Objects found only by an earlier analysis are left out.
+
+- Rejected: replacing the script description with `appearanceSummary`. The summary has no narrative purpose, and the director needs it.
+- Existing scenes keep their pinned version. Restage stays explicit. It now also replaces scene lighting that is an exact copy of the old version's analyzed lighting; edited lighting stays.
+- Every Flow prompt says that the blocking frame and references outrank any look described in the action, because saved actions may still carry old wording.
+
+**A matched object is described by its version.** `objectDesign` reads the version's design group, then part notes, for the object reference prompt and the Flow attachment. The prop keeps its name and script description in Assets. An image shared by all locations is still described by its prop.
+
+**Hand conflicts block the shot that shows them.** This closes the open item about joined palms while both hands hold the pot. `handConflicts` marks a shot "Needs review" and starts its prompt with REVIEW REQUIRED. The plan is still never repaired.
+
+- `freeHands` covers a whole scene, so a declared shot counts only when it has an `unshown` part and is framed on the holder. Any declared part counts, not only a hand gesture: telling them apart would need the keyword detection rejected earlier. A false review is accepted over a missed conflict.
+- The scene-level warning is unchanged and still appears for the other shots of the scene.
+- Editing a pose or holding clears `unshown`, but not while a hand conflict remains, because that would hide the conflict. Saving an action without changing its text also keeps it.
+- Rewording an action still clears `unshown`, because it described the old text. The shot then stays "Needs review" as unchecked, with its own message, while the holder's hands are planned to be free. Nothing recorded can confirm that the new wording fits the prop, and an earlier version of this change let such a shot become ready. Accepted consequence: only a change of holding or a new director plan clears it, even when the new wording is fine.
+- The director is told to perform an action as the grip allows, unless the narrative names a gesture that needs the hands. Not yet run with AI.
+
+**A person beside a landmark is described.** `spatial-relationships.js` adds at most one landmark per visible actor, with up to two kinds of visible connected parts, placed as the camera sees them.
+
+- The planned landmark counts within 1.5 m of the body's centre. Anything else, its own connected parts included, counts only within 0.6 m, and an unplanned landmark never for a walking actor. With one wide limit, S3.1 called a root 1.5 m away "next to" the old man, while the root he sits at was hidden from the camera. That prompt now names only the trunk beside him.
+- Tilted parts, foliage masses and guessed parts are skipped, because their footprint does not show where the surface is.
+- "In front of" and "behind" are used only for seats and doors with a recorded front. Everything else is "beside".

@@ -33,6 +33,13 @@ and earlier experiments are in `history/`, especially
 - Corrections after that run are committed as `ba34fd5`, an intermediate checkpoint and not final production approval: director-declared `unshown` action parts, `Actor.travel` for arrivals and departures, hidden-actor checks in wide shots, and dialogue in the narrative language. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Accepted by the user.
 - Required characters must be visible: the camera compiler looks for another view only when one is fully hidden, and otherwise marks the shot "Needs review" and keeps the reference attached (see history). A camera with any operator value is only flagged. Committed as `e400005`; browser smoke check passed.
 
+## Location authority and hand conflicts (2026-12-26)
+
+- The active location version decides how a place and its matched objects look, for the director, object reference prompts and Flow attachments. The script description is context only. Scenes keep their pinned version.
+- A shot that shows a declared gesture while the holder's hands are full is "Needs review", and its prompt says not to generate. Rewording the action leaves it "Needs review" as unchecked; a change of holding or a new director plan clears it. The plan is never repaired.
+- Prompts name one visible landmark beside an actor, with its connected parts, relative to the camera.
+- Checked on 43 saved shots of two projects: frames, positions and attachments unchanged. Browser smoke check passed on an isolated copy. The director rules are not yet run with AI; no worker restart is needed for them.
+
 ## Automatic by default (2026-12-25)
 
 - Phase 1 `da18186` (object images, handheld source) and phase 2 `2a8f72a` (3D locations) are committed and browser-tested on an isolated copy. One real asset extraction filled the pilot copy's Water Pot correctly. Other handheld forms are untested with AI. See history.
@@ -189,6 +196,7 @@ and earlier experiments are in `history/`, especially
 ## Change log (recent decisions)
 
 - 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
+- 2026-12-26: Location version outranks script wording, hand conflicts block their shot, and nearby landmarks are described.
 - 2026-12-25: Order-independent reference mapping accepted as production-ready.
 - 2026-12-25: Flow references are order-independent. Exported filenames lost their attachment numbers.
 - 2026-12-25: Semantic Color is the default Storyboard preview, replacing Original.

@@ -30,6 +30,7 @@ vi.mock("@/lib/supabase/route", () => ({ supabaseRoute: async () => ({
 
 import { POST } from "@/app/api/visual-continuity/production/route";
 import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
+import { handConflicts } from "./continuity.js";
 import { LANGUAGE_RULE, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
 import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
@@ -107,6 +108,37 @@ it("saves a full generic story with private masters, version pinning and final i
   const reworded = await run("edit-shot", { sceneId, shotId, actionText: "Traveler rests" });
   expect(reworded.scenes[0].shots[0]).toMatchObject({ action: "Traveler rests" });
   expect(reworded.scenes[0].shots[0]).not.toHaveProperty("unshown");
+});
+
+it("restages copied light with the version and keeps a hand conflict flagged until it is resolved", async () => {
+  const space = (light: string) => compileSpace({ setting: "exterior", bounds: [12, 5, 12], parts: [], appearanceSummary: `Plain yard. ${light}.` }, "yard", "Yard");
+  const actor = { characterId: "a", partId: "ground", pose: "stand", placement: "on", facingId: "", held: { propId: "tray", hold: "carry" }, freeHands: "both" };
+  const scene = (id: string, lighting: string) => ({ id, locationId: "yard", versionId: "v1", action: "", dialogue: "", lighting, actors: [structuredClone(actor)],
+    shots: [{ id: `${id}-shot`, action: "Waves", unshown: ["Porter waves"], type: "medium", focusId: "a", shoulderId: "", yaw: 0, height: 0, distance: 1, fov: 0, master: false }] });
+  const saved = { version: 2, script: "", extractedScript: "", characterImages: {}, characters: [{ id: "a", name: "Porter" }],
+    props: [{ id: "tray", name: "Tray", description: "", handheld: { shape: "flat", size: 0.4, grip: "two-hands", color: "" } }],
+    locations: [{ id: "yard", name: "Yard", description: "", references: [], versions: [{ id: "v1", space: space("Cold morning light"), references: [] }, { id: "v2", space: space("Warm noon light"), references: [] }] }],
+    scenes: [scene("copied", "Cold morning light"), scene("written", "Torch light at night")] } as unknown as Production;
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production: saved } };
+  const run = async (action: string, details: Record<string, unknown>) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, ...details }) }));
+    expect(response.status).toBe(200);
+    return productionFrom((JSON.parse(JSON.stringify(mock.row)) as BlockingProject).state).scenes;
+  };
+  expect((await run("restage", { sceneId: "copied" })).map(({ versionId, lighting }) => [versionId, lighting])).toEqual([["v2", "Warm noon light"], ["v1", "Torch light at night"]]);
+  expect((await run("restage", { sceneId: "written" }))[1]).toMatchObject({ versionId: "v2", lighting: "Torch light at night" });
+  const edit = (details: Record<string, unknown>) => run("edit-actor", { sceneId: "copied", characterId: "a", ...details }).then(([{ shots }]) => shots[0].unshown);
+  expect(await edit({ pose: "kneel" })).toEqual(["Porter waves"]);
+  expect(await edit({ held: { propId: "tray", hold: "offer" } })).toEqual(["Porter waves"]);
+  const reword = async (actionText: string) => { const scenes = await run("edit-shot", { sceneId: "copied", shotId: "copied-shot", actionText }); return { shot: scenes[0].shots[0], conflicts: handConflicts(saved, scenes[0], scenes[0].shots[0]) }; };
+  expect((await reword("Waves")).shot.unshown).toEqual(["Porter waves"]);
+  const reworded = await reword("Waves with both arms");
+  expect(reworded.shot).not.toHaveProperty("unshown");
+  expect(reworded.conflicts).toEqual([expect.stringContaining("not checked against the held Tray")]);
+  expect(await edit({ pose: "stand" })).toBeUndefined();
+  expect((await reword("Waves again")).conflicts).toHaveLength(1);
+  expect(await edit({ held: null })).toBeUndefined();
+  expect((await reword("Rests")).conflicts).toEqual([]);
 });
 
 it("configures an existing prop as handheld and carries its approved reference across locations", async () => {

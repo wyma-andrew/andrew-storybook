@@ -4,6 +4,7 @@ import { compileSpace, locationLighting } from "./space.js";
 import { activeVersion, associateProps } from "./prop-associations.ts";
 import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
 import { cleanUnshown, continueStaging, validLighting } from "./continuity.js";
+import { objectDesign } from "./prompts.js";
 
 export type Space = ReturnType<typeof compileSpace>;
 export type ImageRef = { path: string; direction: string };
@@ -58,15 +59,22 @@ export const sceneSchema = object({ scenes: array(object({
   shots: array(object({ action: englishSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema, unshown: array(englishSchema) })),
 })) });
 
+export const LOCATION_RULE = "For each location, appearance, objects, lighting and parts come from its approved 3D version and decide how the place and its objects look. scriptDescription is earlier wording from the script: use it only for purpose and story context. Where the two differ in structure, openness, materials or object design, follow the approved version, and do not repeat the script's version of it in any action.";
+export const HANDS_RULE = "Plan each action together with the prop the actor holds. While the prop is held, perform the narrative's action in a way its grip allows, unless the narrative itself names a gesture that needs those hands. When the narrative puts the prop down, hands it over or leaves it behind, end held from that moment, starting a new scene when it changes within one. Otherwise keep it; never drop, duplicate, move or pass on a prop to make an action fit. Set freeHands to the number of empty hands the actor's actions in this scene need (none, one or both), even when that still conflicts with the held prop, and list that gesture in unshown for every shot that shows it.";
+
 export function planContext(production: Production) {
+  const inUse = new Set(production.locations.flatMap((location) => Object.keys(activeVersion(location)?.propAssociations ?? {})));
   return {
     characters: production.characters.map(({ id, name }) => ({ id, name })),
     locations: production.locations.map((location) => {
-      const space = activeVersion(location)?.space;
-      return { id: location.id, name: location.name, description: location.description, lighting: space ? locationLighting(space) : "",
+      const version = activeVersion(location), space = version?.space;
+      return { id: location.id, name: location.name, scriptDescription: location.description, appearance: space?.appearanceSummary ?? "", lighting: space ? locationLighting(space) : "",
+        objects: Object.entries(version?.propAssociations ?? {}).map(([propId, rootIds]) => ({ propId, partIds: rootIds, design: objectDesign(version!, rootIds) })),
         parts: space?.parts.map(({ id, name, kind, usable }) => ({ id, name, kind, usable })) ?? [] };
     }),
-    props: production.props.map(({ id, name, description, handheld }) => ({ id, name, description, ...(handheld ? { handheld } : {}) })),
+    // Objects found only in an earlier version's image no longer describe the place.
+    props: production.props.filter((prop) => prop.source !== "location" || inUse.has(prop.id!)).map(({ id, name, description, handheld, source }) => ({ id, name,
+      ...(!inUse.has(id!) ? { description } : source === "location" ? {} : { scriptDescription: description }), ...(handheld ? { handheld } : {}) })),
   };
 }
 

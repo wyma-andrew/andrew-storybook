@@ -20,7 +20,7 @@ import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/
 import { locationWarnings } from "@/lib/production-3d/space.js";
 import { createZip, type ZipEntry } from "@/lib/zip";
 import { HELD_SHAPES, HOLDS, GRIPS } from "@/lib/production-3d/pose-contacts.js";
-import { planWarnings } from "@/lib/production-3d/continuity.js";
+import { handConflicts, planWarnings } from "@/lib/production-3d/continuity.js";
 import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
 
 const panel = "rounded-lg border border-line-2 bg-panel p-4 space-y-3";
@@ -453,9 +453,10 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     version, scene: current.scene, shot: current.shot, characters: production.characters, characterImages: production.characterImages, props: production.props,
     observation: activeFrame.observation, blockingFilename: frameFileName,
   }) : [];
+  const conflicts = current ? handConflicts(production, current.scene, current.shot) : [];
   const prompt = current && version && activeFrame.observation ? shotPrompt({
     shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
-    colorLegend: activeFrame.legend, props: production.props,
+    colorLegend: activeFrame.legend, props: production.props, conflicts,
   }) : "";
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
@@ -535,12 +536,13 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     if (busy || !shots.length) return;
     setZipProgress({ current: 0, total: shots.length });
     const entries: ZipEntry[] = [];
-    const missing: string[] = [], unresolved: string[] = [];
+    const missing: string[] = [], unresolved: string[] = [], conflicting: string[] = [];
     try {
       for (const [index, { scene, shot }] of shots.entries()) {
         setZipProgress({ current: index + 1, total: shots.length });
         // Rendering blocks the main thread; yield so the progress label can paint.
         await new Promise((resolve) => window.setTimeout(resolve));
+        if (handConflicts(production, scene, shot).length) conflicting.push(labelFor(scene, shot));
         try {
           const shotVersion = production.locations.find((item) => item.id === scene.locationId)?.versions.find((item) => item.id === scene.versionId);
           if (!shotVersion) throw Error("Location version not found.");
@@ -560,6 +562,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       if (entries.length) downloadZip(entries, `${fileName(project.name)}-shots.zip`);
       if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
       if (unresolved.length) toast.error(`Needs review, a required character is hidden: ${unresolved.join(", ")}`);
+      if (conflicting.length) toast.error(`Needs review, the action conflicts with the held prop or is not checked against it: ${conflicting.join(", ")}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");
     } finally {
@@ -775,11 +778,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <div className="space-y-1">
                   {scene.shots.map((shot, shotIndex) => {
                     const active = current?.shot.id === shot.id;
+                    const needsReview = reviews[shot.id] || handConflicts(production, scene, shot).length > 0;
                     return <Button key={shot.id} variant="ghost" aria-pressed={active} disabled={busy} className={`!h-auto !w-full !min-w-0 !justify-start !gap-2 !rounded-md !border !p-1.5 !text-left !whitespace-normal ${active ? "!border-accent !bg-accent-dim" : "!border-transparent hover:!bg-hover"}`} onClick={() => selectShot(shot.id)}>
                       <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} onReview={reviewCallback} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-medium capitalize">{shotIndex + 1} · {shot.type.replaceAll("-", " ")}</span>
-                        <span className={`mt-1 block text-[11px] ${reviews[shot.id] ? "text-warn" : shot.result ? "text-ok" : "text-fg-2"}`}>{reviews[shot.id] ? "Needs review" : sceneVersion && reviews[shot.id] === undefined ? "Checking view" : shot.result ? "Final ready" : sceneVersion ? "3D ready" : "Awaiting location"}</span>
+                        <span className={`mt-1 block text-[11px] ${needsReview ? "text-warn" : shot.result ? "text-ok" : "text-fg-2"}`}>{needsReview ? "Needs review" : sceneVersion && reviews[shot.id] === undefined ? "Checking view" : shot.result ? "Final ready" : sceneVersion ? "3D ready" : "Awaiting location"}</span>
                       </span>
                     </Button>;
                   })}
@@ -799,7 +803,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 {([["blocking", "3D Preview"], ["final", "Final image"]] as const).map(([tab, label]) => <Button key={tab} variant="ghost" size="sm" aria-pressed={previewTab === tab} disabled={busy} className={`!rounded-full !px-4 ${previewTab === tab ? "!bg-raised !text-fg" : "!text-fg-2"}`} onClick={() => changePreview(tab)}>{label}</Button>)}
               </div>
               <div className="ml-auto flex items-center gap-3">
-                <span className={`text-xs ${missing.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
+                <span className={`text-xs ${missing.length + conflicts.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length + conflicts.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
                 <div className="flex gap-1">
                   <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Previous shot" disabled={busy || currentIndex <= 0} onClick={() => selectShot(shots[currentIndex - 1].shot.id)}><ChevronLeft size={16} /></Button>
                   <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>
@@ -875,8 +879,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   <Switch checked={current.shot.master} disabled={busy} onChange={(master) => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, master })} />
                 </label>
               </div>
-              {missing.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
+              {missing.length + conflicts.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
                 {missing.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {missing.join(", ")} must be visible in this shot. Change the camera before using this prompt.</p>}
+                {conflicts.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {conflicts.join(" ")}</p>}
                 {unreferenced.length > 0 && <p className="text-xs text-warn">No character reference image: {unreferenced.join(", ")}.</p>}
               </div>}
               <div className="grid gap-2 border-t border-line pt-3">
