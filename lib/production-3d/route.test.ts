@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase/route", () => ({ supabaseRoute: async () => ({
 import { POST } from "@/app/api/visual-continuity/production/route";
 import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
 import { handConflicts } from "./continuity.js";
-import { LANGUAGE_RULE, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
+import { LANGUAGE_RULE, mergeScenes, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
 import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
 import { resolveShot } from "./shot.js";
@@ -148,6 +148,88 @@ it("restages copied light with the version and keeps a hand conflict flagged unt
   expect(await holding({ pose: "kneel" })).toEqual(put);
   expect(await holding({ placement: "left" })).toEqual(put);
   expect(await holding({ held: { propId: "tray", hold: "carry" } })).toEqual({ propId: "tray", hold: "carry" });
+});
+
+it("replaces an earlier arrival, and a second copy, when the operator places a character", async () => {
+  const space = compileSpace({ setting: "exterior", bounds: [40, 6, 40], parts: [
+    { id: "ground", name: "Ground", kind: "ground", shape: "box", position: [0, -0.05, 0], dimensions: [40, 0.1, 40], yawDeg: 0 },
+    { id: "step", name: "Step", kind: "platform", shape: "box", position: [0, 0.15, 0], dimensions: [0.5, 0.3, 0.3], yawDeg: 0 },
+    { id: "gate", name: "Gate", kind: "platform", shape: "box", position: [9, 0.15, 0], dimensions: [0.5, 0.3, 0.3], yawDeg: 0 },
+  ] }, "yard", "Yard");
+  const travel = { from: [0, 6] };
+  const actor = (extra = {}) => ({ characterId: "a", partId: "ground", pose: "walk", placement: "on", facingId: "", ...extra });
+  const scene = (id: string, actors: unknown[]) => ({ id, locationId: "yard", versionId: "v1", action: "", dialogue: "", lighting: "", actors,
+    shots: [{ id: `${id}-shot`, action: "Arrives", unshown: [], type: "wide", focusId: "a", shoulderId: "", yaw: 0, height: 0, distance: 1, fov: 0, master: false }] });
+  const saved = { version: 2, script: "", extractedScript: "", characterImages: {}, characters: [{ id: "a", name: "Porter" }, { id: "b", name: "Guard" }], props: [],
+    locations: [{ id: "yard", name: "Yard", description: "", references: [], versions: [{ id: "v1", space, references: [] }] }],
+    scenes: [scene("arrive", [actor({ travel })]), scene("twice", [actor(), actor({ characterId: "b" }), actor({ pose: "kneel" })])] } as unknown as Production;
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production: saved } };
+  const edit = async (sceneId: string, details: Record<string, unknown>, action = "edit-actor") => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, sceneId, characterId: "a", ...details }) }));
+    expect(response.status).toBe(200);
+    const current = productionFrom((mock.row as unknown as BlockingProject).state);
+    const item = current.scenes.find(({ id }) => id === sceneId)!;
+    return { actors: item.actors, resolved: resolveShot(space, item, item.shots[0], current.characters, current.props) };
+  };
+  expect((await edit("arrive", { partId: "gate" })).actors[0].travel).toEqual(travel);
+  const kneeling = await edit("arrive", { pose: "kneel" });
+  expect(kneeling.resolved.actors[0].unplaced).toContain("planned at Gate");
+  const placed = await edit("arrive", { partId: "step" });
+  expect(placed.actors[0]).not.toHaveProperty("travel");
+  expect(placed.resolved.actors[0].unplaced).toContain("planned at Step");
+  expect((await edit("arrive", {}, "restage")).resolved.actors[0].unplaced).toContain("planned at Step");
+
+  const { actors, resolved } = await edit("twice", { pose: "stand" });
+  expect(actors.map(({ characterId, pose }) => [characterId, pose])).toEqual([["a", "stand"], ["b", "walk"]]);
+  expect(resolved.camera.review).toEqual([]);
+});
+
+it("keeps later scenes as they are when an earlier one is edited", async () => {
+  const space = compileSpace({ setting: "exterior", bounds: [40, 6, 40], parts: [
+    { id: "ground", name: "Ground", kind: "ground", shape: "box", position: [0, -0.05, 0], dimensions: [40, 0.1, 40], yawDeg: 0 },
+    { id: "deck", name: "Deck", kind: "platform", shape: "box", position: [9, 0.15, 0], dimensions: [3, 0.3, 3], yawDeg: 0 },
+  ] }, "yard", "Yard");
+  const base = { version: 2, script: "", extractedScript: "", characterImages: {}, characters: [{ id: "a", name: "Porter" }],
+    props: [{ id: "jar", name: "Jar", description: "", handheld: { shape: "vessel", size: 0.3, grip: "two-hands", color: "" } }],
+    locations: [{ id: "yard", name: "Yard", description: "", references: [], versions: [{ id: "v1", space, references: [] }] }], scenes: [] } as unknown as Production;
+  const planned = { locationId: "yard", action: "Rests", dialogue: "", lighting: "", actors: [{ characterId: "a", partId: "ground", pose: "kneel", placement: "on", facingId: "", movement: "stay", held: { propId: "jar", hold: "rest" } }],
+    shots: [{ type: "wide", action: "Rests", focusId: "a", shoulderId: "", unshown: [] }] };
+  const scenes = mergeScenes({ scenes: [planned, planned] }, base);
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production: { ...base, scenes } } };
+  const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: 0, action: "edit-actor", sceneId: scenes[0].id, characterId: "a", partId: "deck", held: { propId: "jar", hold: "rest" } }) }));
+  expect(response.status).toBe(200);
+  const [first, second] = productionFrom((mock.row as unknown as BlockingProject).state).scenes;
+  expect(first.actors[0].held!.spot).not.toEqual(scenes[0].actors[0].held!.spot);
+  expect(second).toEqual(scenes[1]);
+});
+
+it("saves nothing and removes the upload when the project changes during the operation", async () => {
+  const state = structuredClone(EMPTY_BLOCKING_STATE);
+  const production = productionFrom(state);
+  production.script = production.extractedScript = "Someone waits.";
+  production.characters = [{ id: "a", name: "Porter" }] as Production["characters"];
+  production.locations = [{ id: "yard", name: "Yard", description: "", references: [], versions: [{ id: "v1", references: [], space: compileSpace({ setting: "exterior", bounds: [12, 5, 12], parts: [] }, "yard", "Yard") }] }];
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...state, production } };
+  mock.files.clear();
+  const post = async (action: string, details: Record<string, unknown> = {}) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, ...details }) }));
+    return { status: response.status, error: (await response.json()).error };
+  };
+  const changed = { status: 400, error: "Project changed during the operation." };
+  mock.job.mockImplementationOnce(async () => {
+    mock.row.revision = 5;
+    return { scenes: [{ locationId: "yard", action: "Waits", dialogue: "", lighting: "", actors: [], shots: [{ type: "wide", action: "Waits", focusId: "", shoulderId: "", unshown: [] }] }] };
+  });
+  const before = structuredClone(mock.row);
+  expect(await post("scenes")).toEqual(changed);
+  expect(mock.row).toEqual({ ...before, revision: 5 });
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+  const set = mock.files.set.bind(mock.files);
+  const during = vi.spyOn(mock.files, "set").mockImplementationOnce((path, bytes) => { mock.row.revision = 6; return set(path, bytes); });
+  expect(await post("upload-character", { characterId: "a", image })).toEqual(changed);
+  during.mockRestore();
+  expect(mock.files.size).toBe(0);
+  expect(mock.row).toEqual({ ...before, revision: 6 });
 });
 
 it("configures an existing prop as handheld and carries its approved reference across locations", async () => {

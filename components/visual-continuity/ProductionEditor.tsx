@@ -14,7 +14,7 @@ import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, reviewReasons, referenceFileName, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
+import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, needsReview, reviewReasons, referenceFileName, shotStatus, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
 import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
@@ -24,6 +24,7 @@ import { handConflicts, planWarnings } from "@/lib/production-3d/continuity.js";
 import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
 
 const panel = "rounded-lg border border-line-2 bg-panel p-4 space-y-3";
+const STATUS_COLOR: Record<string, string> = { "Needs review": "text-warn", "Final ready": "text-ok" };
 type Run = (action: string, details?: Record<string, unknown>) => Promise<boolean>;
 function copyPrompt(value: string) {
   void navigator.clipboard.writeText(value).then(() => toast.success("Prompt copied"), () => toast.error("Could not copy the prompt"));
@@ -297,15 +298,15 @@ function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { 
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
+      let observation: FrameObservation | null = null;
       try {
         const { actors, camera } = resolveShot(version.space, scene, shot, characters, props);
-        const { observation } = renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224);
+        ({ observation } = renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224));
         renderedKey.current = key;
-        onReview(shot.id, missingCharacters(observation).length + reviewReasons(observation).length > 0);
       } catch {
-        onReview(shot.id, false);
         element.replaceChildren();
       }
+      onReview(shot.id, needsReview(observation));
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -453,7 +454,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const frameCallback = useCallback((png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => setFrame({ png, observation, shotId, semantic, legend }), []);
   const [reviews, setReviews] = useState<Record<string, boolean>>({});
   const reviewCallback = useCallback((shotId: string, needsReview: boolean) => setReviews((known) => known[shotId] === needsReview ? known : { ...known, [shotId]: needsReview }), []);
-  const activeFrame = frame.shotId === current?.shot.id && frame.semantic === semanticColor ? frame : { png: "", observation: null, legend: "" };
+  const frameDrawn = frame.shotId === current?.shot.id && frame.semantic === semanticColor;
+  const activeFrame = frameDrawn ? frame : { png: "", observation: null, legend: "" };
   const currentIndex = shots.findIndex(({ shot }) => shot.id === current?.shot.id);
   const labelFor = (scene: Scene, shot: Shot) => `Scene-${production.scenes.indexOf(scene) + 1}-Shot-${scene.shots.indexOf(shot) + 1}`;
   const frameNameFor = (scene: Scene, shot: Shot) => `3D-blocking-frame-${labelFor(scene, shot)}.png`;
@@ -473,6 +475,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const propWarnings = production.locations.flatMap(location => location.versions.flatMap(version => (version.associationWarnings ?? []).map(warning => `${location.name}: ${warning}`)));
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
   const review = [...(activeFrame.observation ? reviewReasons(activeFrame.observation) : []), ...conflicts];
+  const status = shotStatus({ located: Boolean(version), review: conflicts.length > 0 || (frameDrawn ? needsReview(activeFrame.observation) : undefined), final: Boolean(current?.shot.result) });
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
@@ -800,12 +803,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <div className="space-y-1">
                   {scene.shots.map((shot, shotIndex) => {
                     const active = current?.shot.id === shot.id;
-                    const needsReview = reviews[shot.id] || handConflicts(production, scene, shot).length > 0;
+                    const status = shotStatus({ located: Boolean(sceneVersion), review: handConflicts(production, scene, shot).length > 0 || reviews[shot.id], final: Boolean(shot.result) });
                     return <Button key={shot.id} variant="ghost" aria-pressed={active} disabled={busy} className={`!h-auto !w-full !min-w-0 !justify-start !gap-2 !rounded-md !border !p-1.5 !text-left !whitespace-normal ${active ? "!border-accent !bg-accent-dim" : "!border-transparent hover:!bg-hover"}`} onClick={() => selectShot(shot.id)}>
                       <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} onReview={reviewCallback} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-medium capitalize">{shotIndex + 1} · {shot.type.replaceAll("-", " ")}</span>
-                        <span className={`mt-1 block text-[11px] ${needsReview ? "text-warn" : shot.result ? "text-ok" : "text-fg-2"}`}>{needsReview ? "Needs review" : sceneVersion && reviews[shot.id] === undefined ? "Checking view" : shot.result ? "Final ready" : sceneVersion ? "3D ready" : "Awaiting location"}</span>
+                        <span className={`mt-1 block text-[11px] ${STATUS_COLOR[status] ?? "text-fg-2"}`}>{status}</span>
                       </span>
                     </Button>;
                   })}
@@ -825,7 +828,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 {([["blocking", "3D Preview"], ["final", "Final image"]] as const).map(([tab, label]) => <Button key={tab} variant="ghost" size="sm" aria-pressed={previewTab === tab} disabled={busy} className={`!rounded-full !px-4 ${previewTab === tab ? "!bg-raised !text-fg" : "!text-fg-2"}`} onClick={() => changePreview(tab)}>{label}</Button>)}
               </div>
               <div className="ml-auto flex items-center gap-3">
-                <span className={`text-xs ${missing.length + review.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length + review.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
+                <span className={`text-xs ${STATUS_COLOR[status] ?? "text-fg-2"}`}>{status}</span>
                 <div className="flex gap-1">
                   <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Previous shot" disabled={busy || currentIndex <= 0} onClick={() => selectShot(shots[currentIndex - 1].shot.id)}><ChevronLeft size={16} /></Button>
                   <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>

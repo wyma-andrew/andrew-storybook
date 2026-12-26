@@ -235,8 +235,11 @@ export async function POST(request: Request) {
       case "edit-actor": {
         const actor = scene?.actors.find((item) => item.characterId === body.characterId);
         if (!actor) throw Error("Actor not found.");
+        scene!.actors = scene!.actors.filter((item) => item === actor || item.characterId !== actor.characterId);
         if (typeof body.partId === "string" || typeof body.placement === "string") delete actor.mark;
         for (const key of ["partId", "pose", "facingId", "placement"] as const) if (typeof body[key] === "string") actor[key] = body[key].slice(0, 100);
+        // A walk still arrives at its new anchor. Anyone else now stands where the operator put them.
+        if ((typeof body.partId === "string" || typeof body.placement === "string") && actor.pose !== "walk") delete actor.travel;
         if (body.held === null) delete actor.held;
         else if (body.held !== undefined) {
           const propId = body.held.propId;

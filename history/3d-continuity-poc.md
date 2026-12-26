@@ -897,7 +897,7 @@ Status: reviewed as a PoC in a temporary copy, then approved. It supersedes "not
 - The search walks a 5 cm grid, nearest first, with a fixed order for equal distances. A 2.5 cm grid runs only when nothing fits. Surfaces longer than 6 m get a proportionally wider grid.
 - Seats use the same search when the middle is taken or two people share it. Someone with legs hanging down only slides along the seat. A seat too small for folded legs still falls back to `sit-seat` with a warning.
 - An arrival or departure `on` a landmark tries its surface before the ground beside it.
-- **An `on` placement that ends off its surface is always "Needs review"**, also when it is close. The older limit of 1.9 m let a person stand beside a step they were planned on. Arrivals, departures, saved positions and someone who stepped away to offer a prop keep the older limit.
+- **An `on` placement that ends off its surface is always "Needs review"**, also when it is close. The older limit of 1.9 m let a person stand beside a step they were planned on. Arrivals, departures, saved positions and someone who stepped away to offer a prop keep the older limit. (Narrowed on 2026-12-26 to people who walk or offer: see "Reliability of the ready status".)
 - Rejected: changing the surface's `usable` value or removing the pots. The first loses the pose, the second still fails on the front edge.
 - Rejected: applying the full body check to planned spots. It would move people in accepted frames.
 
@@ -912,4 +912,32 @@ Status: reviewed as a PoC in a temporary copy, then approved. It supersedes "not
 - A surface with no room costs up to about 0.3 s per scene, against 0.1 ms normally, because both grids are walked. All 23 live scenes together take 40 ms instead of 30 ms.
 - The two director plans kept in `ai-storybook-artifacts` were not replayed. Their location and character IDs do not match the saved projects used here.
 - Standing `on` a part marked `blocked` is not searched and keeps the older limit.
-- No test covers this yet. The cases above were run by a script outside the repository, with results in `ai-storybook-artifacts/2026-12-26-on-placement-poc/`.
+- The cases above were run by a script outside the repository, with results in `ai-storybook-artifacts/2026-12-26-on-placement-poc/`.
+
+## 2026-12-26 — Reliability of the ready status
+
+Status: reviewed and approved. The gaps come from `ai-storybook-artifacts/2026-12-26-coverage-gap-review/`. Every fix started from a failing test with made-up scenes. No AI request and no Flow run.
+
+**Why.** Four situations could show "3D ready" for a shot that was wrong or never checked.
+
+- **A frame that cannot be drawn is "Needs review".** Verified first in a browser with WebGL disabled: all four shots of a test project and the main preview said "3D ready" or "Final ready". The shot list treated an error as "nothing to review", and the preview header read a missing frame as fine. Both now use `needsReview` and `shotStatus` in `prompts.js`. The header also says "Checking view" until its frame is drawn.
+- **Only a walk may end beside a surface it is planned `on`.** The older exemption covered every `travel` and every saved position, so someone planned to kneel on a step could be on the ground beside it unflagged. Offers keep their own exemption.
+- **Whoever stays where a walk or an offer left them is recorded beside the landmark.** `continueStaging` stores the real side (`left`, `in-front` and so on) instead of `on`. Without this, the narrower rule would flag every arrival that then stays. Only new plans get this. In an older saved plan, such a person can now be flagged; choosing the placement again clears it. None of the 59 saved shots checked has one.
+- **Choosing an anchor or placement removes `travel`, unless the character walks.** The operator's choice replaces the director's arrival. A walk keeps it, because it still arrives, only somewhere else. Restaging keeps it too: without it, people who leave would be put in the middle of the ground.
+- **A character planned twice in one scene is "Needs review" in every shot.** Any change to that character under Staging keeps the first copy and removes the others. Rejected: refusing the whole plan, which loses a job of several minutes, and silently keeping one copy, because nothing says which one the director meant.
+- **A drawn pose that differs from the planned one is "Needs review"**: an unknown pose, `sit-seat` without a seat, or a seat too small for folded legs. These were notes before.
+
+**Access.** `access.test.ts` runs the real route code signed out, without the feature, and against another user's project and images. `access-policies.test.ts` applies every migration to a temporary Postgres on this computer and acts as three test accounts. It is skipped where Postgres is not installed. Loosening the policies on purpose makes it fail. Both layers held, so nothing was changed. **This is verified against the local test database only, not the live one.**
+
+**Checked on saved plans.** All 38 live and 21 pilot shots keep identical staging, cameras, warnings and review status, also when their scenes are planned again from the saved anchors.
+
+**Render check in a browser.** The real editor was bundled outside the repository with a made-up project and opened in a browser, without signing in or saving. With WebGL disabled, the four shots and the preview header went from ready to "Needs review". With WebGL on, frames were drawn, the two valid shots stayed "3D ready" and "Final ready", and the misplaced and the repeated character were "Needs review", with the reason beside the prompt. The pose rule was added after that check and is covered by tests only. The signed-in website and the ZIP download were not run.
+
+**Known limits.**
+
+- The live database was not read. The policy test proves what the migrations define, not what is deployed, and Supabase itself is represented by a small stand-in.
+- Two characters with the same name still share a facing target, because staging looks partners up by name. An expected-failure test records it. The shot is not flagged.
+- Drawn elbows and knees reach past the footprint staging checks. Beside an object, someone sitting on the floor can overlap it by up to 12 cm. Neighbours sitting 0.8 m apart can overlap by about 5 cm. Neither is flagged.
+- When another tab saves during scene generation, the finished plan is refused and lost. The error is clear and nothing saved is damaged.
+- Editing one scene still leaves later ones as they are, without a note when a resting prop moved.
+- No automated test draws a real frame, because the test setup has no browser. The check above was done by hand.

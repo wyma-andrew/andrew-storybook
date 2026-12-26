@@ -43,10 +43,10 @@ and earlier experiments are in `history/`, especially
 ## Location authority and hand conflicts (2026-12-26)
 
 - The active location version decides how a place and its matched objects look, for the director, object reference prompts and Flow attachments. The script description is context only. Scenes keep their pinned version.
-- A spot beside a landmark that does not fit moves up to 1 m, never to another surface first. An `on` placement that does not fit moves to the nearest clear spot on the same surface; if none fits, or it ends off the surface, the shot is "Needs review". Surfaces of 6 m or more keep the older rules. A character still away from the planned landmark makes the shot "Needs review". Saved positions are flagged, not moved.
+- A spot beside a landmark that does not fit moves up to 1 m, never to another surface first. An `on` placement that does not fit moves to the nearest clear spot on the same surface; if none fits, or it ends off the surface, the shot is "Needs review". Surfaces of 6 m or more keep the older rules. A character still away from the planned landmark makes the shot "Needs review". Saved positions are flagged, not moved. Only a walk, or stepping up to offer a prop, may end beside a surface planned `on`.
 - A prop at rest (`hold: rest`) lies beside its owner on a level surface, occupies no hand and keeps its saved `spot` in later scenes there. Without a valid spot the shot is "Needs review". It is shown only in scenes that include its owner. One director run chose it by itself. Its shots show the moment after putting down, never the movement, and the prompt and `HANDS_RULE` say so.
 - A shot that shows a declared gesture while the holder's hands are full is "Needs review", and its prompt says not to generate. Rewording the action leaves it "Needs review" as unchecked; a change of holding or a new director plan clears it. The plan is never repaired.
-- "Needs review" also covers a subject too small to recognize, a required prop the frame does not show, and broken staging. Required follows the shot's structure, never words in the action. Framing notes do not block a shot. Four legacy Pilot shots (S2.1, S2.2, S4.1, S4.2) lack the water pot but cannot be flagged, because their plan has no holding.
+- "Needs review" also covers a frame that could not be drawn, a character planned twice in a scene, a drawn pose that is not the planned one, a subject too small to recognize, a required prop the frame does not show, and broken staging. Required follows the shot's structure, never words in the action. Framing notes do not block a shot. Four legacy Pilot shots (S2.1, S2.2, S4.1, S4.2) lack the water pot but cannot be flagged, because their plan has no holding.
 - Prompts state the real view angle and who a character looks at, and give character descriptions in full.
 - Prompts name one visible landmark beside an actor, with its connected parts, relative to the camera.
 - Checked on 43 saved shots of two projects: frames, positions and attachments unchanged. Browser smoke check passed on an isolated copy. The director rules are not yet run with AI; no worker restart is needed for them.
@@ -213,6 +213,9 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-26: A shot is ready only when its frame was drawn and checked. Failed frames, repeated
+  characters, substituted poses and people off their planned surface are "Needs review". Project access
+  isolation passed against a local test database only, not the live one.
 - 2026-12-26: Staging searches the intended surface for an `on` placement before moving anyone off it. Supersedes the earlier limit to other placements.
 - 2026-12-26: Generic semantic color classification in production. Supersedes one green for vegetation and paths in the floor color.
 - 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
