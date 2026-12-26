@@ -960,3 +960,14 @@ Status: reviewed and approved. The gaps come from `ai-storybook-artifacts/2026-1
 - When another tab saves during scene generation, the finished plan is refused and lost. The error is clear and nothing saved is damaged.
 - Editing one scene still leaves later ones as they are, without a note when a resting prop moved.
 - No automated test draws a real frame, because the test setup has no browser. The check above was done by hand.
+
+## 2026-12-26 — Must fix and Check cards
+
+Status: requested by the user. Display only: which messages block a shot, the Flow prompt and saved data are unchanged.
+
+- **Each problem is one card with Expected, Actual and Fix.** Before, all blocking reasons were joined into one line after "Needs review:".
+- **Two levels.** "Must fix" is everything that makes a shot "Needs review", shown in the Flow panel. "Check" is every other note, folded under the 3D preview where "Review warnings" was. A reason under Must fix is not repeated under Check.
+- Rejected: High, Medium and Low. A middle level does not say whether the shot can be used.
+- `review-issues.ts` turns the existing messages into cards by their wording, because the Flow prompt needs the same sentences. Rejected: rebuilding every message as data at its source, which touches all staging and camera code for no change in behavior. A test reads the message texts from the source files and fails when one is new or reworded without a card. Unknown wording is shown as it is.
+- A frame that cannot be drawn now has its own Must fix card. Before, the shot said "Needs review" without a reason in the Flow panel.
+- In the 3D Locations step every note is "Check", also for an incomplete analysis, because "Use anyway" is allowed there. Its "Needs review" label stays.

@@ -19,6 +19,7 @@ import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyO
 import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
+import { checks, mustFix, type Issue } from "@/lib/production-3d/review-issues";
 import { createZip, type ZipEntry } from "@/lib/zip";
 import { HELD_SHAPES, HOLDS, GRIPS } from "@/lib/production-3d/pose-contacts.js";
 import { handConflicts, planWarnings } from "@/lib/production-3d/continuity.js";
@@ -253,18 +254,29 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
   </article>;
 }
 
-function ReviewWarnings({ messages }: { messages: string[] }) {
+function IssueCard({ level, issue }: { level: "Must fix" | "Check"; issue: Issue }) {
+  const blocking = level === "Must fix";
+  const rows = [["Expected", issue.expected], ["Actual", issue.actual], ["Fix", issue.fix]].filter(([, text]) => text);
+  return <li className={`rounded-md border p-3 text-xs ${blocking ? "border-danger-border bg-danger-bg" : "border-line bg-panel"}`}>
+    <p className="break-words font-semibold"><span className={blocking ? "text-danger" : "text-warn"}>{level}</span> · {issue.title}</p>
+    <dl className="mt-2 grid grid-cols-[4rem_minmax(0,1fr)] gap-x-2 gap-y-1">
+      {rows.map(([label, text]) => <div key={label} className="contents"><dt className="text-fg-2">{label}</dt><dd className="break-words">{text}</dd></div>)}
+    </dl>
+  </li>;
+}
+
+function CheckList({ issues }: { issues: Issue[] }) {
   const [open, setOpen] = useState(false);
-  if (!messages.length) return null;
+  if (!issues.length) return null;
   return <div role="status" className="mt-3">
     <Button variant="ghost" size="sm" aria-expanded={open} className="!h-auto !px-0 !py-0 !font-semibold !text-warn hover:!bg-transparent" onClick={() => setOpen((value) => !value)}>
-      Review warnings ({messages.length}) {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      Check ({issues.length}) {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
     </Button>
-    {open && <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-2">{messages.map((message, index) => <li key={index}>{message}</li>)}</ul>}
+    {open && <ul className="mt-2 space-y-2">{issues.map((issue, index) => <IssueCard key={index} level="Check" issue={issue} />)}</ul>}
   </div>;
 }
 
-function Preview({ version, scene, shot, characters, props, review = [], onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; review?: string[]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
+function Preview({ version, scene, shot, characters, props, review = [], blocking, onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; review?: string[]; blocking?: Issue[]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [previewPng, setPreviewPng] = useState("");
@@ -285,7 +297,7 @@ function Preview({ version, scene, shot, characters, props, review = [], onFrame
       setError(error instanceof Error ? error.message : String(error));
     }
   }, [version, scene, shot, characters, props, onFrame, downloadable, semanticProduction]);
-  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}<ReviewWarnings messages={[...review, ...warnings]} /></>;
+  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}<CheckList issues={checks([...review, ...warnings], blocking)} /></>;
 }
 
 function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"]; onReview: (shotId: string, needsReview: boolean) => void }) {
@@ -476,7 +488,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const locationProps = production.props.filter(prop => !prop.handheld);
   const propWarnings = production.locations.flatMap(location => location.versions.flatMap(version => (version.associationWarnings ?? []).map(warning => `${location.name}: ${warning}`)));
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
-  const review = [...(activeFrame.observation ? reviewReasons(activeFrame.observation) : []), ...conflicts];
+  const blocking = mustFix({ failed: Boolean(version) && frameDrawn && !activeFrame.observation, missing, reasons: [...(activeFrame.observation ? reviewReasons(activeFrame.observation) : []), ...conflicts] });
   const status = shotStatus({ located: Boolean(version), review: conflicts.length > 0 || (frameDrawn ? needsReview(activeFrame.observation) : undefined), final: Boolean(current?.shot.result) });
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
   const pendingLocations = production.locations.filter((item) => {
@@ -865,7 +877,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <div role="group" aria-label="Blocking color mode" className="absolute left-3 top-3 z-10 inline-flex rounded-md bg-panel/60 p-0.5 shadow-md backdrop-blur-sm">
                   {([[false, "Original"], [true, "Semantic"]] as const).map(([semantic, label]) => <Button key={label} variant="ghost" size="sm" aria-pressed={semanticColor === semantic} disabled={busy} className={`!h-6 !rounded !px-2.5 !text-[11px] ${semanticColor === semantic ? "!bg-raised !text-fg" : "!bg-transparent !text-fg-2"}`} onClick={() => setSemanticColor(semantic)}>{label}</Button>)}
                 </div>
-                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} review={planWarnings(production, current.scene, current.shot)} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
+                <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} review={planWarnings(production, current.scene, current.shot)} blocking={blocking} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
               </div>
               {previewTab === "final" && (current.shot.result ? <Reference key={current.shot.result.path} image={current.shot.result} project={project} label="Final Flow shot" downloadName={finalNameFor(current.scene, current.shot)} large /> : <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded border border-line text-center text-fg-2"><ImageIcon size={24} /><p className="text-sm">Upload the final image from Flow production.</p></div>)}
               <div className="mt-3 flex items-center justify-between gap-2 text-xs text-fg-2">
@@ -929,9 +941,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   <Switch checked={current.shot.master} disabled={busy} onChange={(master) => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, master })} />
                 </label>
               </div>
-              {missing.length + review.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
-                {missing.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {missing.join(", ")} must be visible in this shot. Change the camera before using this prompt.</p>}
-                {review.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {review.join(" ")}</p>}
+              {blocking.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
+                {blocking.length > 0 && <ul role="alert" className="space-y-2">{blocking.map((issue, index) => <IssueCard key={index} level="Must fix" issue={issue} />)}</ul>}
                 {unreferenced.length > 0 && <p className="text-xs text-warn">No character reference image: {unreferenced.join(", ")}.</p>}
               </div>}
               <div className="grid gap-2 border-t border-line pt-3">
