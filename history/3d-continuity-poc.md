@@ -721,3 +721,24 @@ Requested by the user after the location prompt audit and manual Flow results. A
 - The planned landmark counts within 1.5 m of the body's centre. Anything else, its own connected parts included, counts only within 0.6 m, and an unplanned landmark never for a walking actor. With one wide limit, S3.1 called a root 1.5 m away "next to" the old man, while the root he sits at was hidden from the camera. That prompt now names only the trunk beside him.
 - Tilted parts, foliage masses and guessed parts are skipped, because their footprint does not show where the surface is.
 - "In front of" and "behind" are used only for seats and doors with a recorded front. Everything else is "beside".
+
+## 2026-12-26 — Stay at the landmark when the exact spot does not fit
+
+A fourth director run, on `5298b34`, planned the old man "in front of" the banyan with an empty `facingId`. The frames put him on the track, 3.9 m from the trunk, while the prompt said "under the tree". The result is kept in `ai-storybook-artifacts/2026-12-26-director-validation-5298b34/`. The user accepted that report and asked for this fix.
+
+**Cause.** An empty `facingId` falls back to the landmark's own direction. The body's footprint turns with it, and one corner then met a 24 cm root, so the planned spot was rejected. Without a person to face, the next step tried walking surfaces in order of their centres' distance and never the ground beside the landmark. Any facing can hit this; an empty one only made it likely.
+
+**Decision.** When a spot beside, in front of or behind a landmark does not fit, staging first tries 0.3, 0.6 and 1 m around it and keeps the facing. Not applied to "on" placements, broad surfaces, or two people sharing one landmark, which have their own rules.
+
+- Rejected: turning the person until the exact spot fits. It would change a planned facing, and does not help when no direction fits.
+- Rejected: requiring `facingId` from the director. Empty means default and is valid.
+
+**A placement that still fails is "Needs review".** Staging marks a character too far from the edge of the planned landmark, without any clear spot, or with an unknown landmark. The limit is what staging itself may use: the 0.8 m gap plus the 1 m shift, or plus the 2.4 m an arrival or departure may take, and 0.1 m of tolerance. It is measured from the edge and in body scale, so a large landmark does not need a larger limit. A single 2.4 m limit was tried first and rejected: over every part of four saved locations, at half, full and double size, it flagged 1 in 80 valid arrivals and missed people moved about 2 m away. The shot list, the Flow panel and the ZIP message show it, and the prompt starts with REVIEW REQUIRED. It applies to every shot of the scene. Someone who stepped within reach to offer a prop is exempt, because that move is intended.
+
+- Saved positions (`mark`) are never moved. A scene planned before this fix can keep a wrong one, and is flagged. Choosing the anchor or placement again clears the mark.
+- Accepted consequence: someone who stepped away to offer a prop and then stays there in the next scene may be flagged if their landmark is far.
+- The arrival deep inside the hall in plans saved without `travel` (pilot Scene 5) is now flagged. Its frame is unchanged.
+
+Checked with no AI request on 128 shots: five saved plans, and the fourth run's plan merged again. 119 frames are identical. Only scenes 2 and 3 of the fourth run changed. A browser check on an isolated copy showed "Needs review" in the shot list and the Flow panel and REVIEW REQUIRED in the prompt.
+
+**Open: putting a prop down.** A scene can only drop `held`. That frees the hands and clears the conflict, but the prop disappears from the frame and the prompt until it is held again. Nothing records where it rests. No prop change was made.

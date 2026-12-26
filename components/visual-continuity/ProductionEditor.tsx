@@ -14,7 +14,7 @@ import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, referenceFileName, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
+import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, placementConflicts, referenceFileName, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
 import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
@@ -291,7 +291,7 @@ function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { 
         const { actors, camera } = resolveShot(version.space, scene, shot, characters, props);
         renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224, false);
         renderedKey.current = key;
-        onReview(shot.id, camera.hidden.length > 0);
+        onReview(shot.id, camera.hidden.length > 0 || actors.some((actor: { unplaced?: string }) => actor.unplaced));
       } catch {
         onReview(shot.id, false);
         element.replaceChildren();
@@ -459,6 +459,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     colorLegend: activeFrame.legend, props: production.props, conflicts,
   }) : "";
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
+  const unplaced = activeFrame.observation ? placementConflicts(activeFrame.observation) : [];
+  const review = [...unplaced, ...conflicts];
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
@@ -536,7 +538,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     if (busy || !shots.length) return;
     setZipProgress({ current: 0, total: shots.length });
     const entries: ZipEntry[] = [];
-    const missing: string[] = [], unresolved: string[] = [], conflicting: string[] = [];
+    const missing: string[] = [], unresolved: string[] = [], conflicting: string[] = [], misplaced: string[] = [];
     try {
       for (const [index, { scene, shot }] of shots.entries()) {
         setZipProgress({ current: index + 1, total: shots.length });
@@ -548,6 +550,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           if (!shotVersion) throw Error("Location version not found.");
           const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters, production.props);
           if (camera.hidden.length) unresolved.push(labelFor(scene, shot));
+          if (actors.some((actor: { unplaced?: string }) => actor.unplaced)) misplaced.push(labelFor(scene, shot));
           const { png } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene), 1280, false);
           entries.push({ name: `3D-frames/${frameNameFor(scene, shot)}`, bytes: base64Bytes(png.split(",")[1]) });
         } catch {
@@ -562,6 +565,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       if (entries.length) downloadZip(entries, `${fileName(project.name)}-shots.zip`);
       if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
       if (unresolved.length) toast.error(`Needs review, a required character is hidden: ${unresolved.join(", ")}`);
+      if (misplaced.length) toast.error(`Needs review, a character is not at the planned place: ${misplaced.join(", ")}`);
       if (conflicting.length) toast.error(`Needs review, the action conflicts with the held prop or is not checked against it: ${conflicting.join(", ")}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");
@@ -803,7 +807,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 {([["blocking", "3D Preview"], ["final", "Final image"]] as const).map(([tab, label]) => <Button key={tab} variant="ghost" size="sm" aria-pressed={previewTab === tab} disabled={busy} className={`!rounded-full !px-4 ${previewTab === tab ? "!bg-raised !text-fg" : "!text-fg-2"}`} onClick={() => changePreview(tab)}>{label}</Button>)}
               </div>
               <div className="ml-auto flex items-center gap-3">
-                <span className={`text-xs ${missing.length + conflicts.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length + conflicts.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
+                <span className={`text-xs ${missing.length + review.length ? "text-warn" : current.shot.result ? "text-ok" : "text-fg-2"}`}>{missing.length + review.length ? "Needs review" : current.shot.result ? "Final ready" : "3D ready"}</span>
                 <div className="flex gap-1">
                   <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Previous shot" disabled={busy || currentIndex <= 0} onClick={() => selectShot(shots[currentIndex - 1].shot.id)}><ChevronLeft size={16} /></Button>
                   <Button variant="ghost" size="sm" className="!w-8 !px-0" aria-label="Next shot" disabled={busy || currentIndex >= shots.length - 1} onClick={() => selectShot(shots[currentIndex + 1].shot.id)}><ChevronRight size={16} /></Button>
@@ -879,9 +883,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   <Switch checked={current.shot.master} disabled={busy} onChange={(master) => void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, master })} />
                 </label>
               </div>
-              {missing.length + conflicts.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
+              {missing.length + review.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
                 {missing.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {missing.join(", ")} must be visible in this shot. Change the camera before using this prompt.</p>}
-                {conflicts.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {conflicts.join(" ")}</p>}
+                {review.length > 0 && <p role="alert" className="text-xs text-warn">Needs review: {review.join(" ")}</p>}
                 {unreferenced.length > 0 && <p className="text-xs text-warn">No character reference image: {unreferenced.join(", ")}.</p>}
               </div>}
               <div className="grid gap-2 border-t border-line pt-3">
