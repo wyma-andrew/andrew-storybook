@@ -874,3 +874,12 @@ Status: approved by the user after a PoC, and in production. It supersedes two d
 - A rock or platform whose name is not in English keeps its general category.
 - Visible pieces under the size limit are not in the legend.
 - Beyond 12 objects, colors are readable but not guaranteed to be far apart. They still depend on the project's current set of characters and objects.
+
+## 2026-12-26 — Asset cards: prop groups and file names
+
+Status: requested by the user. UI only; saved data, matching and prompts are unchanged.
+
+- **Props are shown in two groups.** Handheld Props can take a reference image at once. Location Objects need a 3D location first, so that note appears once under the heading instead of on every card. Rejected: marking the waiting cards by color, because it does not say why they differ.
+- **A waiting Location Object has no Copy prompt**, because its card has nowhere to upload the result yet. Copy object prompt and the upload appear once a 3D location contains a match. Choosing a handheld form moves the card to Handheld Props.
+- **The copy icon beside a card title copies the file name form** (`Sumana-s-Old-Mother`), not the title. Location image files also end with their direction. The icon in the Storyboard reference list still copies the plain name.
+- **Handheld settings are collapsed by default** to a one-line summary. They stay open while values are edited, so the component must not be keyed by the handheld values again.

@@ -31,6 +31,12 @@ function copyPrompt(value: string) {
 function Copy({ value, label = "Copy prompt", prominent = false }: { value: string; label?: string; prominent?: boolean }) {
   return <Button variant={prominent ? "primary" : "secondary"} size={prominent ? "md" : "sm"} className={prominent ? "min-w-0 flex-1" : ""} disabled={!value} onClick={() => copyPrompt(value)}><CopyIcon size={13} /> {label}</Button>;
 }
+function CopyName({ name, label = "name" }: { name: string; label?: string }) {
+  return <MiniButton ghost className="shrink-0 !h-auto !p-1" aria-label={`Copy ${name}`} title={`Copy ${label}`} onClick={() => void navigator.clipboard.writeText(name).then(() => toast.success(`Copied ${name}`), () => toast.error(`Could not copy ${label}`))}><CopyIcon size={13} /></MiniButton>;
+}
+function CardTitle({ name }: { name: string }) {
+  return <div className="flex items-start gap-1"><h3 className="min-w-0 break-words font-semibold">{name}</h3><CopyName name={fileName(name)} label="file name" /></div>;
+}
 function viewPrompt(prompt: string, shotName: string) {
   Dialog.show({
     className: "w-[90vw] !max-w-2xl",
@@ -148,7 +154,7 @@ function Reference({ image, project, label, description, large = false, download
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-1">
         <p className="min-w-0 break-words text-xs font-medium text-fg">{label}</p>
-        <MiniButton ghost className="shrink-0 !h-auto !p-1" aria-label={`Copy ${copyName}`} title="Copy name" onClick={() => void navigator.clipboard.writeText(copyName).then(() => toast.success("Name copied"), () => toast.error("Could not copy name"))}><CopyIcon size={13} /></MiniButton>
+        <CopyName name={copyName} />
       </div>
       <p className="mt-1 text-xs text-fg-2">{description}</p>
     </div>
@@ -175,20 +181,28 @@ type FrameObservation = ReturnType<typeof renderShot>["observation"];
 
 function HandheldReference({ prop, project, busy, run }: { prop: PropAsset; project: BlockingProject; busy: boolean; run: Run }) {
   const { handheld, reference: asset } = prop;
+  const [open, setOpen] = useState(false);
   const save = (change: Record<string, unknown> | null) => void run("edit-prop", { propId: prop.id, handheld: change && { ...handheld, ...change } });
-  return <div className="space-y-3 border-t border-line pt-3">
-    <label className="block text-xs text-fg-2">Handheld form
-      <Select value={handheld?.shape ?? "none"} disabled={busy} onChange={(shape) => { if (shape !== (handheld?.shape ?? "none")) save(shape === "none" ? null : { shape, size: 0 }); }}>
-        <SelectOption value="none" label="Not handheld" />
-        {Object.entries(HELD_SHAPES).map(([shape, { label }]) => <SelectOption key={shape} value={shape} label={label} />)}
-      </Select>
-    </label>
+  return <div className="space-y-3">
+    <Button variant="ghost" size="sm" aria-expanded={open} className="w-full !h-auto !justify-between !rounded-md !bg-sunken !px-3 !py-2 !text-xs !font-medium !text-fg-2 hover:!bg-raised" onClick={() => setOpen((value) => !value)}>
+      <span className="min-w-0 text-left">{handheld ? `Handheld: ${HELD_SHAPES[handheld.shape].label}, ${handheld.grip}, ${handheld.size} m` : "Not handheld"}</span> {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+    </Button>
+    {open && <>
+      <label className="block text-xs text-fg-2">Handheld form
+        <Select value={handheld?.shape ?? "none"} disabled={busy} onChange={(shape) => { if (shape !== (handheld?.shape ?? "none")) save(shape === "none" ? null : { shape, size: 0 }); }}>
+          <SelectOption value="none" label="Not handheld" />
+          {Object.entries(HELD_SHAPES).map(([shape, { label }]) => <SelectOption key={shape} value={shape} label={label} />)}
+        </Select>
+      </label>
+      {handheld && <>
+        {prop.handheldSource === "ai" && <p className="text-xs text-fg-2">AI estimate. Edit any value to override it.</p>}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="min-w-0 text-xs text-fg-2">Grip<Select value={handheld.grip} disabled={busy} onChange={(grip) => save({ grip })}>{GRIPS.map((grip) => <SelectOption key={grip} value={grip} label={grip} />)}</Select></label>
+          <label className="min-w-0 text-xs text-fg-2">Longest side (m)<Input type="number" step={0.01} key={handheld.size} defaultValue={handheld.size} disabled={busy} onBlur={(event) => { const size = Number(event.target.value); if (size > 0 && size !== handheld.size) save({ size }); }} /></label>
+        </div>
+      </>}
+    </>}
     {handheld && <>
-      {prop.handheldSource === "ai" && <p className="text-xs text-fg-2">AI estimate. Edit any value to override it.</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <label className="min-w-0 text-xs text-fg-2">Grip<Select value={handheld.grip} disabled={busy} onChange={(grip) => save({ grip })}>{GRIPS.map((grip) => <SelectOption key={grip} value={grip} label={grip} />)}</Select></label>
-        <label className="min-w-0 text-xs text-fg-2">Longest side (m)<Input type="number" step={0.01} defaultValue={handheld.size} disabled={busy} onBlur={(event) => { const size = Number(event.target.value); if (size > 0 && size !== handheld.size) save({ size }); }} /></label>
-      </div>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-fg-2">Handheld reference · all locations</p>
         <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "In use" : asset ? "Not used" : "Reference needed"}</span>
@@ -212,19 +226,15 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
     return rootIds?.length ? [{ location, version, index, rootIds }] : [];
   }));
   return <article className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
-    <h3 className="font-semibold">{prop.name}</h3>
+    <CardTitle name={prop.name} />
     <p className="text-sm text-fg-2">{prop.description}</p>
-    {!bindings.length && !prop.handheld && (
-      hasLocationVersion
-        ? <p className="text-xs text-warn">{matchMessage}</p>
-        : <p className="text-xs text-fg-2">3D နေရာ တည်ဆောက်ပြီးရင် ဒီပစ္စည်းနဲ့ ကိုက်ညီတဲ့ 3D ပစ္စည်း ရှိမရှိ စစ်ပေးပါမယ်။</p>
-    )}
-    {!bindings.length && <Copy value={`Photorealistic isolated reference of ${prop.name}: ${prop.description}. Plain neutral background.`} />}
-    {prop.id && prop.source !== "location" && <HandheldReference key={JSON.stringify(prop.handheld)} prop={prop} project={project} busy={busy} run={run} />}
+    {!bindings.length && !prop.handheld && hasLocationVersion && <p className="text-xs text-warn">{matchMessage}</p>}
+    {!bindings.length && (prop.handheld || hasLocationVersion) && <div className="flex"><Copy value={`Photorealistic isolated reference of ${prop.name}: ${prop.description}. Plain neutral background.`} prominent /></div>}
+    {prop.id && prop.source !== "location" && <HandheldReference prop={prop} project={project} busy={busy} run={run} />}
     {bindings.map(({ location, version, index, rootIds }) => {
       const asset = prop.id ? version.keyObjects?.[prop.id] : undefined;
       const details = { locationId: location.id, versionId: version.id, propId: prop.id };
-      return <div key={version.id} className="space-y-3 border-t border-line pt-3">
+      return <div key={version.id} className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-fg-2">{location.name} · v{index + 1} · {rootIds.length} {rootIds.length === 1 ? "object" : "shared instances"}</p>
           <span className={asset?.approved ? "text-xs text-ok" : "text-xs text-fg-2"}>{asset?.approved ? "In use" : asset ? "Not used" : "Reference needed"}</span>
@@ -232,7 +242,7 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
         {version.references[0] && <Reference image={version.references[0]} project={project} label="Master Location" description="Object design source" downloadName={`${location.name}-${version.references[0].direction}`} />}
         {asset && <Reference image={asset.image} project={project} label={prop.name} description="Object reference" downloadName={`${location.name}-${prop.name}`} />}
         <div className="flex flex-wrap items-center gap-2">
-          <Copy value={keyObjectPrompt(version, rootIds, prop)} label="Copy object prompt" />
+          <Copy value={keyObjectPrompt(version, rootIds, prop)} label="Copy object prompt" prominent />
           {asset && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("approve-key-object", { ...details, approved: !asset.approved })}>{asset.approved ? "Don't use" : "Use image"}</Button>}
           <Upload disabled={busy} label={asset ? "Replace image" : "Upload image"} onUpload={image => run("upload-key-object", { ...details, image })} />
         </div>
@@ -458,6 +468,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
     colorLegend: activeFrame.legend, props: production.props, conflicts,
   }) : "";
+  const handheldProps = production.props.filter(prop => prop.handheld);
+  const locationProps = production.props.filter(prop => !prop.handheld);
+  const propWarnings = production.locations.flatMap(location => location.versions.flatMap(version => (version.associationWarnings ?? []).map(warning => `${location.name}: ${warning}`)));
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
   const review = [...(activeFrame.observation ? reviewReasons(activeFrame.observation) : []), ...conflicts];
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
@@ -663,12 +676,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         <SectionHead title="Character Prompts" count={`${production.characters.length} detected`} />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
           {production.characters.map((character) => <article key={character.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4">
-            <div><h3 className="font-semibold">{character.name}</h3><p className="mt-1 text-sm text-fg-2">{character.clothing}</p></div>
+            <div><CardTitle name={character.name} /><p className="mt-1 text-sm text-fg-2">{character.clothing}</p></div>
             <div className="flex min-h-36 items-center justify-center rounded-md border border-line bg-sunken p-2">
               {production.characterImages[character.id] ? <Reference image={production.characterImages[character.id]} project={project} label={character.name} /> : <div className="flex flex-col items-center gap-2 text-xs text-fg-2"><ImageIcon size={22} /> Reference image pending</div>}
             </div>
-            <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              <Copy value={characterPrompt({ reference: [character.knownIdentity, character.age, character.facialFeatures, character.bodyProportions, character.hairstyle, character.skinTone, character.clothing].filter(Boolean).join(". ") })} />
+            <div className="mt-auto flex flex-wrap items-center gap-2">
+              <Copy value={characterPrompt({ reference: [character.knownIdentity, character.age, character.facialFeatures, character.bodyProportions, character.hairstyle, character.skinTone, character.clothing].filter(Boolean).join(". ") })} prominent />
               <Upload disabled={busy} label={production.characterImages[character.id] ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-character", { characterId: character.id, image })} />
             </div>
           </article>)}
@@ -679,24 +692,30 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         <SectionHead title="Location Prompts" count={`${production.locations.length} detected`} />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
           {production.locations.map((item) => <article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4">
-            <div><h3 className="font-semibold">{item.name}</h3><p className="mt-1 text-sm text-fg-2">{item.description}</p></div>
+            <div><CardTitle name={item.name} /><p className="mt-1 text-sm text-fg-2">{item.description}</p></div>
             <div className="min-h-36 rounded-md border border-line bg-sunken p-2">
               {item.references.length ? <div className="flex flex-wrap gap-3">{item.references.map((ref) => <div key={ref.path} className="min-w-0"><Reference image={ref} project={project} label={ref.direction} downloadName={`${item.name}-${ref.direction}`} /><Button variant="ghost" size="sm" disabled={busy} onClick={() => void run("remove-master", { locationId: item.id, path: ref.path })}>Remove</Button></div>)}</div> :
                 <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-xs text-fg-2"><ImageIcon size={22} /> Master image pending</div>}
             </div>
-            <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              <Copy value={`Photorealistic empty location reference, cinematic natural color. ${item.description}. Wide establishing view, clear physical architecture and layout, no people.`} />
+            <div className="mt-auto flex flex-wrap items-center gap-2">
+              <Copy value={`Photorealistic empty location reference, cinematic natural color. ${item.description}. Wide establishing view, clear physical architecture and layout, no people.`} prominent />
               <div className="w-25 shrink-0"><Select value={directions[item.id] ?? "Front"} onChange={(direction) => setDirections((previous) => ({ ...previous, [item.id]: direction }))}>{["Front", "Left", "Right", "Rear", "Elevated"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select></div>
               <Upload disabled={busy || item.references.length >= 4} label="Upload master" onUpload={(image) => run("upload-master", { locationId: item.id, image, direction: directions[item.id] ?? "Front" })} />
             </div>
           </article>)}
         </div>
       </section>
-      {!!production.props.length && <section>
-        <SectionHead title="Prop References" count={`${production.props.length} detected`} />
+      {!!handheldProps.length && <section>
+        <SectionHead title="Handheld Props" count={`${handheldProps.length} detected`} />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
-          {production.props.map(prop => <PropReferenceCard key={prop.id} prop={prop} production={production} project={project} busy={busy} run={run} />)}
-          {production.locations.flatMap(location => location.versions.flatMap(version => (version.associationWarnings ?? []).map((warning, index) => <p key={version.id + index} className="text-xs text-warn">{location.name}: {warning}</p>)))}
+          {handheldProps.map(prop => <PropReferenceCard key={prop.id} prop={prop} production={production} project={project} busy={busy} run={run} />)}
+        </div>
+      </section>}
+      {(!!locationProps.length || !!propWarnings.length) && <section>
+        <SectionHead title="Location Objects" count={`${locationProps.length} detected`} sub={!production.locations.some(location => location.versions.length) && "ဒီပစ္စည်းတွေက နေရာတွေထဲမှာ ရှိတဲ့ပစ္စည်းတွေပါ။ 3D နေရာ တည်ဆောက်ပြီးမှ reference ပုံ တင်လို့ရပါမယ်။"} />
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+          {locationProps.map(prop => <PropReferenceCard key={prop.id} prop={prop} production={production} project={project} busy={busy} run={run} />)}
+          {propWarnings.map((warning, index) => <p key={index} className="text-xs text-warn">{warning}</p>)}
         </div>
       </section>}
     </div>}
@@ -815,7 +834,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             </div>
             <div className="border-b border-line bg-sunken p-4">
               <div className={previewTab === "blocking" ? "relative" : "hidden"}>
-                <div role="group" aria-label="Blocking color mode" className="absolute right-3 top-3 z-10 inline-flex rounded-md bg-panel/60 p-0.5 shadow-md backdrop-blur-sm">
+                <div role="group" aria-label="Blocking color mode" className="absolute left-3 top-3 z-10 inline-flex rounded-md bg-panel/60 p-0.5 shadow-md backdrop-blur-sm">
                   {([[false, "Original"], [true, "Semantic"]] as const).map(([semantic, label]) => <Button key={label} variant="ghost" size="sm" aria-pressed={semanticColor === semantic} disabled={busy} className={`!h-6 !rounded !px-2.5 !text-[11px] ${semanticColor === semantic ? "!bg-raised !text-fg" : "!bg-transparent !text-fg-2"}`} onClick={() => setSemanticColor(semantic)}>{label}</Button>)}
                 </div>
                 <Preview version={version} scene={current.scene} shot={current.shot} characters={production.characters} props={production.props} review={planWarnings(production, current.scene, current.shot)} onFrame={frameCallback} semanticProduction={semanticColor ? production : undefined} />
