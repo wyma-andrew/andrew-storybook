@@ -758,7 +758,7 @@ Checked with no AI request on 128 shots: five saved plans, and the fourth run's 
 
 ## 2026-12-26 — A prop can be put down (`rest`)
 
-Status: accepted provisionally. **Unverified: whether the director chooses `rest` by itself.** No director run has used it.
+Status: accepted. A fifth director run, on `854490e`, chose `rest` by itself before a gesture that needs both hands, kept it for four scenes and then carried the prop again. None of its 25 shots has a hand conflict. The result is in `ai-storybook-artifacts/2026-12-26-director-validation-854490e/`. One run, one narrative.
 
 **Decision.** `hold` gets a third value, `rest`, beside `carry` and `offer`. The prop keeps its ID, owner, size, colour and approved image, and occupies no hand, so the hand conflict clears.
 
@@ -777,10 +777,36 @@ Rejected: a scene-level list of loose props. It would give a prop two sources of
 - The prop belongs to an actor entry, so a scene without its owner cannot show it. This is a warning, not "Needs review". Showing it would need the scene-level list.
 - Editing one scene does not change later scenes, as with `mark`.
 - Tables, rocks and other props are not used as supports. Rocks are drawn rounded, so a prop near the edge would float.
-- Putting down and picking up are not shown as movements.
+- Putting down and picking up are not shown as movements. The next entry makes the wording follow this.
 
 Checked with no AI request. In the saved 21-shot plan, only `hold` was changed by hand in Scenes 5 and 8: S5.1, S5.2 and S8.1 go from a hand conflict to none, and the pot stands beside the kneeling man in all three. With `rest` kept through Scenes 5 to 8, its position is the same in all four, and Scene 9 carries it again. All 128 saved shots keep identical frames and prompts.
 
 Contact was measured by casting rays from the prop's base to the drawn scenery, for eight sizes of the four forms beside every actor in six saved plans. The first version checked too few points and read lying roots as upright, so long rods passed through posts and flat props overhung edges. After the fix, no placed prop is more than 1 cm above or below its surface, and the rest are flagged for review.
 
-A browser check on an isolated copy covered choosing `rest`, free hands, the visible pot, its reference image, the warnings, and the same position after a reload. This shows that the state works, not that the director will choose it.
+A browser check on an isolated copy covered choosing `rest`, free hands, the visible pot, its reference image, the warnings, and the same position after a reload. This showed that the state works, not that the director would choose it.
+
+## 2026-12-26 — Departure direction and the moment a resting prop shows
+
+Two problems from the fifth director run. Fixed from the saved plan, with no AI request. **Unverified: how the director follows the new wording, and whether Flow follows the moment line.**
+
+**A departing walker turned back.** The director's plan was right: walk at the way out, facing the step outside. That exact spot does not support a walker, so staging moved him to the far side, past the step. The direction was then worked out again from the new spot and pointed back inside. The run on `5298b34` has the same fault; its report missed it.
+
+- **Decision.** When staging moves a traveller who walks toward a location part, and the new spot lies past that part, they keep the direction from the planned spot. Position and every other direction stay as they were.
+- Only for `walk`, where facing is a heading. Someone who stands or kneels still looks at the part. Facing a person is unchanged.
+- Rejected: choosing only spots before the part. It put the walker beside the step, facing sideways.
+
+**A shot said the prop was being put down while the frame showed it at rest.** `HANDS_RULE` asked the director to mention putting it down in the action. The frame can only show the result, and the prompt said both "puts the pot down" and "nobody holds or touches it".
+
+- **Decision, prompt.** A shot that shows a resting prop says which moment it is: putting down has just finished, picking up has not started. The line is left out when the plan lists nothing as unshown, because such a shot has neither.
+- **Decision, director.** `HANDS_RULE` now asks for putting down to be worded as already done, and for a picked-up prop to be worded as already in hand. This replaces "mention it in that action". The user approved it.
+- Rejected: reading the action text for words like "puts down". It depends on wording and language.
+- Accepted: the action text of a saved plan is not rewritten, so it can still say "puts down". The line after it settles the moment. The line is conditional, so it also appears in shots of joined palms or bowing beside a resting prop.
+
+Checked on 153 shots of seven plans. 142 keep identical frames, staging and prompts. Six departure shots turn outward: one scene in each of three plans, and two of those plans are the same run merged twice. Five shots with the pot at rest gain only the moment line. All 27 planned walks were listed: every arrival still faces inward and every departure faces outward. In a sweep of 3,438 made-up walks over the saved locations, 4 changed, all of them walkers who had turned back.
+
+**Remaining limits, left open.**
+
+- Untested: whether the director follows the new `HANDS_RULE` wording, and whether Flow follows the moment line. Neither has run since this change.
+- In the fifth run's plan, S6.1 and S8.2 are the same frame, and so are S6.2 and S9.2. Nothing warns about repeated frames.
+- S4.2 shows the old man drinking partly hidden behind the young man, without a warning.
+- The old man moves 0.3 m between Scenes 3 and 4 although he stays, because a root is under his turned legs in Scene 3.

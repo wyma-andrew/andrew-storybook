@@ -44,7 +44,7 @@ and earlier experiments are in `history/`, especially
 
 - The active location version decides how a place and its matched objects look, for the director, object reference prompts and Flow attachments. The script description is context only. Scenes keep their pinned version.
 - A spot beside a landmark that does not fit moves up to 1 m, never to another surface first. A character still away from the planned landmark makes the shot "Needs review". Saved positions are flagged, not moved.
-- A prop at rest (`hold: rest`, accepted provisionally) lies beside its owner on a level surface, occupies no hand and keeps its saved `spot` in later scenes there. Without a valid spot the shot is "Needs review". It is shown only in scenes that include its owner. Whether the director chooses `rest` by itself is unverified.
+- A prop at rest (`hold: rest`) lies beside its owner on a level surface, occupies no hand and keeps its saved `spot` in later scenes there. Without a valid spot the shot is "Needs review". It is shown only in scenes that include its owner. One director run chose it by itself. Its shots show the moment after putting down, never the movement, and the prompt and `HANDS_RULE` say so.
 - A shot that shows a declared gesture while the holder's hands are full is "Needs review", and its prompt says not to generate. Rewording the action leaves it "Needs review" as unchecked; a change of holding or a new director plan clears it. The plan is never repaired.
 - Prompts name one visible landmark beside an actor, with its connected parts, relative to the camera.
 - Checked on 43 saved shots of two projects: frames, positions and attachments unchanged. Browser smoke check passed on an isolated copy. The director rules are not yet run with AI; no worker restart is needed for them.
@@ -205,6 +205,7 @@ and earlier experiments are in `history/`, especially
 ## Change log (recent decisions)
 
 - 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
+- 2026-12-26: A walker moved past what they head for keeps the planned direction; a resting prop is worded as already put down.
 - 2026-12-26: Props can be put down with `rest`; the director may plan it before an action that needs free hands. Accepted provisionally.
 - 2026-12-26: Staging stays beside the planned landmark when the exact spot does not fit; a failed placement is Needs review.
 - 2026-12-26: Spatial continuity work paused and recorded as a known limitation.
