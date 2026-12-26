@@ -51,6 +51,13 @@ and earlier experiments are in `history/`, especially
 - Prompts name one visible landmark beside an actor, with its connected parts, relative to the camera.
 - Checked on 43 saved shots of two projects: frames, positions and attachments unchanged. Browser smoke check passed on an isolated copy. The director rules are not yet run with AI; no worker restart is needed for them.
 
+## Generic semantic color classification (2026-12-26)
+
+- Colors follow meaning and function, from saved metadata only: saved identities first, then nature (tree wood, foliage, stone), walkable surfaces (base ground, path, water or barrier, steps, corridor, platform), structure, and a named color for unknown types.
+- The legend lists only what the frame shows, in the color measured in the frame.
+- Replaces one green for vegetation, design-group colors for natural scenery, and paths in the floor color. Character colors, geometry, cameras and saved data are unchanged.
+- Effect on Flow is untested. Remaining color ambiguities are listed in the history entry of the same name.
+
 ## Automatic by default (2026-12-25)
 
 - Phase 1 `da18186` (object images, handheld source) and phase 2 `2a8f72a` (3D locations) are committed and browser-tested on an isolated copy. One real asset extraction filled the pilot copy's Water Pot correctly. Other handheld forms are untested with AI. See history.
@@ -105,7 +112,7 @@ and earlier experiments are in `history/`, especially
   existing render materials only (`semantic-colors.ts`, `render.js`), with a
   visible-only Flow legend in `prompts.js`. Semantic Color is the default.
 - Colors derive from project-wide character IDs and shared prop-design IDs
-  (including fallback design groups); architecture uses category colors and vegetation is green.
+  (including fallback design groups for built objects); architecture and nature use category colors.
   Colors are identification markers; approved images determine actual appearance.
   Palette is deterministic for the current identity set and currently not
   persisted across changes to that set.
@@ -206,6 +213,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-26: Generic semantic color classification in production. Supersedes one green for vegetation and paths in the floor color.
 - 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
 - 2026-12-26: Five P1 audit corrections: eyeline wording, full character descriptions, required props, blocking warnings and minimum character size. Accepted after closeout.
 - 2026-12-26: A walker moved past what they head for keeps the planned direction; a resting prop is worded as already put down.

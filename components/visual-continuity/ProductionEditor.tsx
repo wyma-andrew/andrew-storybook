@@ -265,7 +265,7 @@ function Preview({ version, scene, shot, characters, props, review = [], onFrame
       const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null, 1280, Boolean(scene && shot), semanticColors);
       if (downloadable) setPreviewPng(result.png);
       setWarnings([...locationWarnings(version.space), ...resolved.warnings, ...result.observation.actors.filter((actor: { inFrame: boolean; missing?: boolean }) => !actor.inFrame && !actor.missing).map((actor: { name: string }) => actor.name + " is outside the frame.")]);
-      if (scene && shot) onFrame?.(result.png, result.observation, shot.id, Boolean(semanticColors), semanticColors ? semanticColorLegend(semanticColors, result.observation) : "");
+      if (scene && shot) onFrame?.(result.png, result.observation, shot.id, Boolean(semanticColors), semanticColors ? semanticColorLegend(semanticColors, result.observation, result.markerColors) : "");
       setError("");
     } catch (error) {
       setPreviewPng("");

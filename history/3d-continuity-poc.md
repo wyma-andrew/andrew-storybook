@@ -326,6 +326,8 @@ Reference rows with descriptions provide a copy icon beside the name for use in 
 
 ## 2026-12-24 — Semantic Color blocking PoC
 
+_Superseded in part by "Generic semantic color classification" (2026-12-26): vegetation is no longer one green, unassociated natural scenery no longer takes a design-group color, and the shared architecture grey is gone. The rest stands._
+
 Scene 2 Shot 1 Flow comparisons with and without Master Location both mistook the visible dais lamp cylinders for wooden posts, despite their correct approved shared-reference association. Add a local, optional Semantic Color preview, defaulting to Original (default superseded on 2026-12-25, see "Semantic Color by default"). Recolor existing rendered mesh materials using a deterministic project-wide palette keyed by character identity and prop-design associations; reuse existing geometry-design groups for unassociated objects. Structural architecture is grey and vegetation green. A visible-only legend is derived from the existing depth-aware observation; approved references supply actual materials and colors. Keep original pose, geometry, lighting, camera, staging, source state, thumbnails and bulk ZIP behavior. Semantic single-frame export has its own filename. Rejected for this PoC: semantic geometry templates and location/asset/shot regeneration.
 
 Validation rendered the existing Scene 2 Shot 1 in a local WebGL test harness. Both modes produced identical visibility observations and attachment roles/order; the Flow prompt differed by the semantic legend, corresponding feet color wording and blocking filename. The saved project remained unchanged. Colors are deterministic for the current project identity set; the PoC does not store a palette across changes to that set. No paid AI calls.
@@ -592,7 +594,7 @@ The rules of the previous entry still apply: display only, seeded by part ID, pr
 
 Checked against `2530b27` on the 21-shot plan: cameras, staging and warnings matched in every shot, and no character, head or held prop lost a visible pixel. Color legends changed in five shots (S1.2, S2.1, S2.3, S3.2, S7.1) because thinner plants and higher crowns hide less. Furniture and architecture were checked on test scenes and the palace draft. No AI request or Flow generation, so the effect on Flow is untested.
 
-Not covered: stairs stay single slabs, following "Architectural boundary shading". Paths are flush slabs in the floor color and are nearly invisible in Semantic Color. Statues, vehicles, animals, textiles, cushions, water, arcades and multi-part props have no form of their own. Column bases and capitals appear only when the analysis records them.
+Not covered: stairs stay single slabs, following "Architectural boundary shading". Paths are flush slabs in the floor color and are nearly invisible in Semantic Color (_superseded on 2026-12-26: paths have their own color, see "Generic semantic color classification"; their geometry is unchanged_). Statues, vehicles, animals, textiles, cushions, water, arcades and multi-part props have no form of their own. Column bases and capitals appear only when the analysis records them.
 
 ### Medium Semantic Geometry V1 completed
 
@@ -838,3 +840,37 @@ Checked on the 153 saved shots: all frames, cameras, positions, warnings and, ex
 In the browser, ORIG S4.1, S5.1 and S7.2 showed the review status and the prompt warning. S8.2 showed the new eyeline and the full description. S10.1 had no Buddha in the prompt or the attachments. All 25 shots of D5 showed "3D ready". Saved projects were unchanged afterwards. The ZIP download was not run in the browser.
 
 **Unverified:** whether Flow follows the eyeline wording.
+
+## 2026-12-26 — Generic semantic color classification
+
+Status: approved by the user after a PoC, and in production. It supersedes two decisions: one green for vegetation with design-group colors for all unassociated objects ("Semantic Color blocking PoC"), and paths left in the floor color ("Medium geometry standard"). The audit, frames and prompts are in `ai-storybook-artifacts/2026-12-26-semantic-color-poc/`.
+
+**Why.** The colors merged things an image model must tell apart and split things that belong together. The forest trail had the ground color. Trunk, roots and leaves were one green. Each grass patch, hill or forest mass recorded as a prop took a color from the character palette, so the forest ran past the 12 named colors into "marker 13".
+
+**Rules, in order.** They read kind, `usable`, parent, position, size and category words. No location or story names.
+
+- **Saved identity first.** Characters, held props and associated objects keep their own color, even when the object is a rock.
+- **Nature by meaning, not by recorded kind.** Tree wood, foliage, and natural stone and terrain. Trunk, branches and roots share one color on purpose, so a root still reads as part of its tree. A tree drawn as one part gets both wood and leaves.
+- **Walkable surfaces by function.** The widest ground slab is the base. Ground nobody can stand on is water or a barrier. A path word, or any smaller ground slab lying on the base, is a path or separate ground area; the geometry half works for names in any language. Steps, corridors and other platforms keep their rules.
+- **An unknown type is named, not guessed.** It has a reserved color and the legend prints its name. The old fallback called it "Structural architecture" in a grey close to the walls.
+- **The legend describes the frame.** It lists visible markers with the members in view, and prints the color measured in the frame. The material color it used to print is lighter than what scene light and tone mapping produce, so a blue character's pixels were closer to the charcoal of the pillars. A level surface uses its top, because its sides are darkened.
+
+**Rejected**
+
+- Sage for paths, to share the corridor color: a winding grey-green strip looks like a stream. Tan was the option whose rendered pixels stayed closest to their own legend color.
+- A redder wood color: too close to a red character. A darker one: too close to beams.
+- Coloring leafy hills as stone: they are drawn as foliage, and the stone color blended with the palace railings.
+- Merging roof, ceiling and beams, or adding a color per platform level: the first loses a useful distinction, the second adds clutter.
+
+**Checks.** On 24 frames (21 saved shots and 3 views of the archived palace draft), cameras, placements, visibility, display geometry, character colors, attachments, Original mode and all prompt text outside the legend equal `a92a39f`. Path against ground went from ΔE 0.3 or less to about 21, and pixels whose nearest legend color is the right one from 68.5% to 97.9%. The three palace frames are byte-identical. The production frames differ from the approved PoC frames in at most 18 pixels, by at most 8 of 255 levels. No AI request and no Flow run.
+
+**Known limitations, left open**
+
+- Whether Flow follows the colors better is unverified.
+- Two levels with the same color merge when seen from far away at eye height, for example dais and terrace, or two stair treads.
+- Trees seen behind beams are closer in color than before (ΔE 9 to 14, was 25 to 31). So are yellow stones on a tan path (12, was 30).
+- Scene light tints the markers. The monastery's "muted khaki" ceiling renders brown, so name and measured color can disagree. Night scenes were not checked.
+- A smaller ground slab that is not a path, such as a rug recorded as ground, shares the path color.
+- A rock or platform whose name is not in English keeps its general category.
+- Visible pieces under the size limit are not in the legend.
+- Beyond 12 objects, colors are readable but not guaranteed to be far apart. They still depend on the project's current set of characters and objects.
