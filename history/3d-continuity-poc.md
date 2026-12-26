@@ -743,7 +743,7 @@ A fourth director run, on `5298b34`, planned the old man "in front of" the banya
 
 **Cause.** An empty `facingId` falls back to the landmark's own direction. The body's footprint turns with it, and one corner then met a 24 cm root, so the planned spot was rejected. Without a person to face, the next step tried walking surfaces in order of their centres' distance and never the ground beside the landmark. Any facing can hit this; an empty one only made it likely.
 
-**Decision.** When a spot beside, in front of or behind a landmark does not fit, staging first tries 0.3, 0.6 and 1 m around it and keeps the facing. Not applied to "on" placements, broad surfaces, or two people sharing one landmark, which have their own rules.
+**Decision.** When a spot beside, in front of or behind a landmark does not fit, staging first tries 0.3, 0.6 and 1 m around it and keeps the facing. Not applied to "on" placements, broad surfaces, or two people sharing one landmark, which have their own rules. (Superseded for "on" on 2026-12-26: see "Search the intended surface for an `on` placement".)
 
 - Rejected: turning the person until the exact spot fits. It would change a planned facing, and does not help when no direction fits.
 - Rejected: requiring `facingId` from the director. Empty means default and is valid.
@@ -883,3 +883,33 @@ Status: requested by the user. UI only; saved data, matching and prompts are unc
 - **A waiting Location Object has no Copy prompt**, because its card has nowhere to upload the result yet. Copy object prompt and the upload appear once a 3D location contains a match. Choosing a handheld form moves the card to Handheld Props.
 - **The copy icon beside a card title copies the file name form** (`Sumana-s-Old-Mother`), not the title. Location image files also end with their direction. The icon in the Storyboard reference list still copies the plain name.
 - **Handheld settings are collapsed by default** to a one-line summary. They stay open while values are edited, so the component must not be keyed by the handheld values again.
+
+## 2026-12-26 — Search the intended surface for an `on` placement
+
+Status: reviewed as a PoC in a temporary copy, then approved. It supersedes "not applied to `on` placements" in "Stay at the landmark when the exact spot does not fit".
+
+**Cause.** The village scene planned the old mother cross-legged on a 3.4 × 0.75 m doorstep. The metadata was right and there was room beside the water pots, but staging tried only the middle of the surface. A pot stood there, and the folded legs passed the front edge by 3.5 cm. The next step looked around the person she faces, so she sat on the ground 2 m away. Any surface with something in its middle had this problem.
+
+**Decision.** When the planned spot does not fit, staging takes the nearest clear spot on the same surface (`spotOnSurface`), before looking anywhere else.
+
+- A planned spot the old check accepts is never moved. Pose and facing target stay as planned. Saved `mark`s and the other placements are untouched.
+- A searched spot must hold the whole body: every footprint point level on the surface, no solid part inside the body, and no contact with another character. Sloped parts are measured at each point, because a roof reaches lower than its recorded height.
+- The search walks a 5 cm grid, nearest first, with a fixed order for equal distances. A 2.5 cm grid runs only when nothing fits. Surfaces longer than 6 m get a proportionally wider grid.
+- Seats use the same search when the middle is taken or two people share it. Someone with legs hanging down only slides along the seat. A seat too small for folded legs still falls back to `sit-seat` with a warning.
+- An arrival or departure `on` a landmark tries its surface before the ground beside it.
+- **An `on` placement that ends off its surface is always "Needs review"**, also when it is close. The older limit of 1.9 m let a person stand beside a step they were planned on. Arrivals, departures, saved positions and someone who stepped away to offer a prop keep the older limit.
+- Rejected: changing the surface's `usable` value or removing the pots. The first loses the pose, the second still fails on the front edge.
+- Rejected: applying the full body check to planned spots. It would move people in accepted frames.
+
+**Checked offline, without AI.** 24 small surfaces in four saved locations, five poses, with a partner: 77 of 120 planned spots were valid and stay identical, 10 are now on their surface, and 33 have no room and are all flagged (30 before). In the live project only the two shots of Scene 1 changed out of 38. The 21 pilot shots are identical. 571 valid saved positions and 780 cases with other placements are identical.
+
+**The camera moved in Scene 1 because the people did.** `cameras.js` is unchanged. An automatic camera is chosen from the focus character's position and facing and the side of the dialogue. The mother now sits on the doorstep and faces outward (16° instead of -140°), so the camera crossed to the other side of the pair. Its angle to her face is the same as before: 65° in the wide shot and 30° in the medium shot. Operator values are used exactly. A manual yaw keeps its world direction and a manual field of view keeps its value. With only height, distance or field of view set, the direction is still automatic and follows the character.
+
+**Known limits, left as they are.**
+
+- Surfaces of 6 m or more on both sides keep the older rules: a few spots around the person faced or the planned point, all on the surface, not the nearest one.
+- Two of the 77 unchanged spots already touch something the old check misses, because it tests only the middle of the body. Both are on the right hut porch, where a person kneeling or sitting on the floor has a limb in a post. They are not flagged.
+- A surface with no room costs up to about 0.3 s per scene, against 0.1 ms normally, because both grids are walked. All 23 live scenes together take 40 ms instead of 30 ms.
+- The two director plans kept in `ai-storybook-artifacts` were not replayed. Their location and character IDs do not match the saved projects used here.
+- Standing `on` a part marked `blocked` is not searched and keeps the older limit.
+- No test covers this yet. The cases above were run by a script outside the repository, with results in `ai-storybook-artifacts/2026-12-26-on-placement-poc/`.
