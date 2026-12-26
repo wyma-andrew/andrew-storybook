@@ -10,6 +10,7 @@ and earlier experiments are in `history/`, especially
 - Production baseline: `c6630f1`. Accepted by the user. No further geometry work, validation runs or Flow test packages are planned. Continue with the normal website workflow.
 - Maintenance fix (2026-12-25): objects are classified by meaning, not by the analyzer's primitive or exact name (`part-names.js`). No new forms. V1 stays completed.
 - All supported categories are drawn with recognizable, lightweight, deterministic shapes by default. `natural-geometry.js` covers nature and `built-geometry.js` covers furniture and built details. Display only: cameras and staging keep the primitives in `buildPart`.
+- One approved bug fix after closing (2026-12-26): buttresses join their trunk instead of standing apart by up to 11 cm. Geometry work is otherwise still closed. Legs passing through surface roots is a separate known limit.
 - Effect on Google Flow is untested. Known gaps, and why stairs stay single slabs, are in `history/3d-continuity-poc.md` under "Medium geometry standard".
 
 ## Visual Continuity production integration (2026-12-25)
@@ -196,6 +197,7 @@ and earlier experiments are in `history/`, especially
 ## Change log (recent decisions)
 
 - 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
+- 2026-12-26: Buttress geometry fix approved as a scoped exception to the closed geometry phase.
 - 2026-12-26: Location version outranks script wording, hand conflicts block their shot, and nearby landmarks are described.
 - 2026-12-25: Order-independent reference mapping accepted as production-ready.
 - 2026-12-25: Flow references are order-independent. Exported filenames lost their attachment numbers.

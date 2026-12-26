@@ -608,6 +608,18 @@ V1 stays completed. In a new project the analyzer recorded tree roots as boxes a
 
 Checked on saved data with no AI request: all 21 validation frames and the four test scenes are byte-identical to `df72444`. In the new project only its five box roots and two rocks changed form. Known limits: round tables and stools stay plain cylinders because no round form exists, and names in other languages still rely on kind and structure alone.
 
+### Maintenance fix: buttresses join their trunk (2026-12-26)
+
+V1 stays completed. The user approved this one exception after geometry work had closed because it is a defect in the display mesh, not a new form of detail: the saved buttress overlaps its trunk at every height, but the drawn one stood apart from it. In S3.1 it looked like a second, slanted tree beside the old man, which may add to the spatial drift seen in Flow.
+
+- **Cause.** A buttress was drawn as a limb, which is thinnest at its far end, here the ground. The trunk and its flare are also drawn inside their saved width. Together they left a gap of up to 11 cm on the left buttress, from the ground to 0.69 m, and 5.6 cm on the right one. An earlier reading of 16 cm was a measuring error.
+- **Rule.** A stem that is a child of an upright root trunk, stands at its base, leans inward and stays close to it gets the role `buttress`. Only structure decides, never names. A stem farther out stays a limb.
+- **Shape.** One fin from inside the trunk to the saved outer edge, widest at the ground and merging at the top. It is kept slim across, because a first version at the full saved width left the kneeling young man only 2.4 cm of clearance.
+
+Checked against `a140436` on the 43 saved shots of two projects, with no AI request: cameras, staging, attachments and prompts are identical, 36 frames are byte-identical, and 7 forest frames changed (S1.1, S2.1, S2.2, S3.1 to S3.3, S4.1). No character or held prop lost a visible pixel. The gap is 0 at every measured height. The nearest character is 7.6 cm from a buttress (8.4 cm before). The effect on Flow is untested.
+
+Known limits, left open: in S3 the characters' legs still pass through the surface roots, about 10 to 12 cm deep, because staging does not treat ground roots as obstacles. A buttress saved as a child of the flare, or on a leaning trunk, is still drawn as a limb.
+
 ## 2026-12-25 — Stop analysis, and scene generation in Storyboard
 
 - **Stop.** While any analysis runs, the 3D Locations toolbar shows Stop. It aborts the request, which also ends the CLI process on the worker, and cancels the rest of Analyze All. Locations that already finished stay saved. The stopped one saves nothing: the route checks the aborted signal before writing, because a late write would raise the revision and block the editor's next action. Only `analyze` has this check, so leaving the page never drops a normal save. Usage already spent on the stopped request is not recovered.
