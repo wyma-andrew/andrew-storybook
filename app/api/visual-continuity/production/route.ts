@@ -7,7 +7,7 @@ import type { BlockingProject } from "@/lib/3d-blocking-project";
 import { productionFrom, mergeScenes, planContext, HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, SHOT_TYPES, UNSHOWN_RULE, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location, type Version } from "@/lib/production-3d/model";
 import { compileSpace, isEmptySpace, locationLighting } from "@/lib/production-3d/space.js";
 import { HOLDS, normalizeHandheld } from "@/lib/production-3d/pose-contacts.js";
-import { needsHeldHand } from "@/lib/production-3d/continuity.js";
+import { needsHeldHand, settleProps } from "@/lib/production-3d/continuity.js";
 import { activateVersion, activeVersion, approvedLocationReference, associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
 
 export const maxDuration = 300;
@@ -45,6 +45,10 @@ export async function POST(request: Request) {
       if (error) throw error;
       uploaded.push(path);
       return { path, direction: String(body.direction ?? "").slice(0, 100) };
+    };
+    const settleScene = () => {
+      const version = production.locations.find((item) => item.id === scene!.locationId)?.versions.find((item) => item.id === scene!.versionId);
+      if (version) scene!.actors = settleProps(version.space, scene!, production.characters, production.props, production.scenes.slice(0, production.scenes.indexOf(scene!)));
     };
     switch (body.action) {
       case "workspace": {
@@ -193,7 +197,7 @@ export async function POST(request: Request) {
       case "scenes": {
         if (production.extractedScript !== production.script) throw Error("Extract assets from the saved narrative first.");
         if (!production.locations.length || production.locations.some((item) => !item.versions.length)) throw Error("Every location needs an active 3D version first.");
-        const output = await job("scenes", "Plan the entire narrative in chronological order, splitting each distinct action or time/location change into a scene. Give every scene one or more cinematic shots. Honor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). When the narrative places someone beside or under a named thing, anchor them to that part with a relative placement, not to the broad ground. Set movement to stay when the actor remains where the previous scene in the same location left them, and to move when the narrative has them arrive, enter, approach, leave or relocate, or cross the space to reach someone. For an arrival or entry, use walk and anchor them to the doorway, step or path they come through, facing where they are heading; anchor them beside the person or object they approach only once they reach it. For a departure, use walk at the way out, facing where they go. Use sit-cross-legged with placement on for folded legs on a floor or a wide level seat, and sit-seat for legs hanging down. When the narrative has an actor holding a prop that has handheld data, set held.propId to its exact ID and hold to carry or offer (extended toward the facing character); otherwise use an empty propId with carry. Keep held on that actor in each scene until the narrative puts down or hands over the prop, with one holder per prop in a scene. " + HANDS_RULE + " For each shot choose type, action, focusId and shoulderId (empty if absent). focusId is a character ID, a part ID, or the ID of a prop held in that scene. " + LOCATION_RULE + " " + UNSHOWN_RULE + " " + LANGUAGE_RULE + " Every scene needs a lighting description: start from the location's lighting, repeat it while the time and weather stay the same, and set lightingChanges to true only when the narrative changes them. Leave dialogue empty when absent. Characters may be absent in establishing shots. Return all scenes and all shots.\nContext: " + JSON.stringify(planContext(production)) + "\nNarrative: " + production.script);
+        const output = await job("scenes", "Plan the entire narrative in chronological order, splitting each distinct action or time/location change into a scene. Give every scene one or more cinematic shots. Honor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). When the narrative places someone beside or under a named thing, anchor them to that part with a relative placement, not to the broad ground. Set movement to stay when the actor remains where the previous scene in the same location left them, and to move when the narrative has them arrive, enter, approach, leave or relocate, or cross the space to reach someone. For an arrival or entry, use walk and anchor them to the doorway, step or path they come through, facing where they are heading; anchor them beside the person or object they approach only once they reach it. For a departure, use walk at the way out, facing where they go. Use sit-cross-legged with placement on for folded legs on a floor or a wide level seat, and sit-seat for legs hanging down. When the narrative has an actor holding a prop that has handheld data, set held.propId to its exact ID and hold to carry, offer (extended toward the facing character) or rest (put down beside the actor); otherwise use an empty propId with carry. Keep held on that actor in each scene until the narrative hands over the prop, with one holder per prop in a scene. " + HANDS_RULE + " For each shot choose type, action, focusId and shoulderId (empty if absent). focusId is a character ID, a part ID, or the ID of a prop held or at rest in that scene. " + LOCATION_RULE + " " + UNSHOWN_RULE + " " + LANGUAGE_RULE + " Every scene needs a lighting description: start from the location's lighting, repeat it while the time and weather stay the same, and set lightingChanges to true only when the narrative changes them. Leave dialogue empty when absent. Characters may be absent in establishing shots. Return all scenes and all shots.\nContext: " + JSON.stringify(planContext(production)) + "\nNarrative: " + production.script);
         production.scenes = mergeScenes(output, production);
         production.workspace = { step: "Storyboard", shotId: production.scenes[0]?.shots[0]?.id, previewTab: "blocking" };
         break;
@@ -205,7 +209,11 @@ export async function POST(request: Request) {
         // Light copied from the old version's analysis follows the version; written light stays.
         if (from && to && scene.lighting && scene.lighting === locationLighting(from.space)) scene.lighting = locationLighting(to.space);
         scene.versionId = to?.id ?? scene.versionId;
-        for (const actor of scene.actors) delete actor.mark;
+        for (const actor of scene.actors) {
+          delete actor.mark;
+          delete actor.held?.spot;
+        }
+        settleScene();
         break;
       }
       case "edit-shot":
@@ -236,6 +244,7 @@ export async function POST(request: Request) {
           if (scene!.actors.some(other => other !== actor && other.held?.propId === propId)) throw Error("Another actor already holds this prop.");
           actor.held = { propId, hold: body.held.hold };
         }
+        settleScene();
         // An edit that leaves the hands in conflict must not clear the declarations that flag it.
         if ((typeof body.pose === "string" || body.held !== undefined) && !scene!.actors.some((item) => needsHeldHand(item, production.props))) for (const item of scene!.shots) delete item.unshown;
         break;

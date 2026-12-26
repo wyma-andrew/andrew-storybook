@@ -565,7 +565,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       if (entries.length) downloadZip(entries, `${fileName(project.name)}-shots.zip`);
       if (missing.length) toast.error(`Not in the ZIP: ${missing.join(", ")}`);
       if (unresolved.length) toast.error(`Needs review, a required character is hidden: ${unresolved.join(", ")}`);
-      if (misplaced.length) toast.error(`Needs review, a character is not at the planned place: ${misplaced.join(", ")}`);
+      if (misplaced.length) toast.error(`Needs review, a character or prop is not at a valid place: ${misplaced.join(", ")}`);
       if (conflicting.length) toast.error(`Needs review, the action conflicts with the held prop or is not checked against it: ${conflicting.join(", ")}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the ZIP.");

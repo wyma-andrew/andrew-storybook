@@ -15,7 +15,8 @@ export type DesignGroup = { name: string; description: string; rootIds: string[]
 export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef; keyObjects?: Record<string, KeyObjectReference>; designGroups?: DesignGroup[]; propAssociations?: Record<string, string[]>; associationWarnings?: string[] };
 export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; activeVersionId?: string; candidate?: Version };
 export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: number; grip: "two-hands" | "one-hand"; color: string };
-export type HeldProp = { propId: string; hold: string };
+/** `spot` is where a resting prop lies: x, z and yaw in radians. */
+export type HeldProp = { propId: string; hold: string; spot?: [number, number, number] };
 export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] } };
 export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
@@ -42,7 +43,7 @@ export const POSES = ["stand", "sit-seat", "sit-floor", "kneel", "walk", "lie", 
 export const textSchema = { type: "string" };
 const englishSchema = { type: "string", description: "Written in English, whatever language the narrative uses." };
 export const LANGUAGE_RULE = "Write scene actions, shot actions, unshown and lighting in English. Write dialogue in the original language and script of the narrative; never translate it.";
-export const UNSHOWN_RULE = "The blocking frame shows only each character's pose, position and facing, and a prop held in carry or offer. For each shot, list in unshown every physical part of its action that this cannot show, such as a gesture, bowing, drinking, contact between people, receiving or putting down an object, or an object tilting or changing. Name the character and describe one part per entry. Ignore facial expression, speech and mood. Use an empty list only when the frame shows the whole action. Keep the action itself as the narrative needs it.";
+export const UNSHOWN_RULE = "The blocking frame shows only each character's pose, position and facing, and a prop that is carried, offered or at rest. For each shot, list in unshown every physical part of its action that this cannot show, such as a gesture, bowing, drinking, contact between people, receiving or putting down an object, or an object tilting or changing. Name the character and describe one part per entry. Ignore facial expression, speech and mood. Use an empty list only when the frame shows the whole action. Keep the action itself as the narrative needs it.";
 const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const array = (items: object) => ({ type: "array", items });
 
@@ -60,7 +61,7 @@ export const sceneSchema = object({ scenes: array(object({
 })) });
 
 export const LOCATION_RULE = "For each location, appearance, objects, lighting and parts come from its approved 3D version and decide how the place and its objects look. scriptDescription is earlier wording from the script: use it only for purpose and story context. Where the two differ in structure, openness, materials or object design, follow the approved version, and do not repeat the script's version of it in any action.";
-export const HANDS_RULE = "Plan each action together with the prop the actor holds. While the prop is held, perform the narrative's action in a way its grip allows, unless the narrative itself names a gesture that needs those hands. When the narrative puts the prop down, hands it over or leaves it behind, end held from that moment, starting a new scene when it changes within one. Otherwise keep it; never drop, duplicate, move or pass on a prop to make an action fit. Set freeHands to the number of empty hands the actor's actions in this scene need (none, one or both), even when that still conflicts with the held prop, and list that gesture in unshown for every shot that shows it.";
+export const HANDS_RULE = "Plan each action together with the prop the actor holds. While the prop is held, perform the narrative's action in a way its grip allows, unless the narrative itself names a gesture that needs those hands. When the narrative puts the prop down or leaves it behind, set hold to rest from that moment. Do the same just before an action that needs more free hands than the grip leaves, when the narrative does not say the prop stays in hand and setting it down beside the actor is natural there; mention it in that action. A prop at rest occupies no hand, stays visible where it was put down and does not follow the actor. Keep held with rest on that actor in every later scene there until someone picks it up, then return to carry or offer. When the narrative hands the prop over, end held for the giver from that moment. Start a new scene when hold changes within one. Otherwise keep it; never drop, duplicate or pass on a prop to make an action fit. Set freeHands to the number of empty hands the actor's actions in this scene need (none, one or both), even when that still conflicts with the held prop, and list that gesture in unshown for every shot that shows it.";
 
 export function planContext(production: Production) {
   const inUse = new Set(production.locations.flatMap((location) => Object.keys(activeVersion(location)?.propAssociations ?? {})));
@@ -87,7 +88,8 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
   const established = new Map<string, string>();
   let placed: Parameters<typeof continueStaging>[3] = new Map();
   let previousLocation = "";
-  return scenes.map((scene) => {
+  const done: Scene[] = [];
+  for (const scene of scenes) {
     const location = production.locations.find((item) => item.id === scene.locationId);
     const version = activeVersion(location);
     if (!location || !version || !Array.isArray(scene.actors) || !Array.isArray(scene.shots) || !scene.shots.length) throw Error("Invalid scene or location without a 3D version.");
@@ -104,9 +106,10 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
         ...(freeHands === "one" || freeHands === "both" ? { freeHands } : {}) })),
       shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false })) };
     const movement = Object.fromEntries(planned.map((actor) => [actor.characterId, actor.movement]));
-    merged.actors = continueStaging(version.space, merged, movement, placed, production.characters, production.props);
-    return merged;
-  });
+    merged.actors = continueStaging(version.space, merged, movement, placed, production.characters, production.props, done);
+    done.push(merged);
+  }
+  return done;
 }
 
 export type FlowAttachment = {

@@ -13,6 +13,12 @@ and earlier experiments are in `history/`, especially
 - One approved bug fix after closing (2026-12-26): buttresses join their trunk instead of standing apart by up to 11 cm. Geometry work is otherwise still closed. Legs passing through surface roots is a separate known limit.
 - Effect on Google Flow is untested. Known gaps, and why stairs stay single slabs, are in `history/3d-continuity-poc.md` under "Medium geometry standard".
 
+## Spatial continuity — paused (2026-12-26)
+
+- Current state stays: P1 to P4 corrections `a140436` and buttress fix `5298b34`.
+- Known limitation: Flow can still move a character relative to the scenery between shots.
+- Wide Scene Context Frame and scene anchor are not in production. Depth and contact cues are on hold. See history, "Spatial continuity work paused".
+
 ## Visual Continuity production integration (2026-12-25)
 
 - Accepted PoC checkpoint `46f92ff` preserves lamp geometry and architectural shading. Production integration approved. Stop exploratory generation.
@@ -27,7 +33,7 @@ and earlier experiments are in `history/`, especially
 
 ## Pilot P2 PoC (2026-12-25)
 
-- Adds the `sit-cross-legged` pose for large level surfaces and optional handheld props. Prop Assets store form, size, grip and color. Actors store a prop ID and carry or offer. No character or prop names in code.
+- Adds the `sit-cross-legged` pose for large level surfaces and optional handheld props. Prop Assets store form, size, grip and color. Actors store a prop ID and carry, offer or rest. No character or prop names in code.
 - Asset extraction and director schemas include these fields. Not yet run with AI. Restart the Terminal CLI worker to load them.
 - Approved and committed as `1106c9f`. Prop-level reference upload, approval and manual handheld controls passed a browser smoke test and are committed as `5896494`. One AI director validation picked the right poses, holder and carry/offer actions, but showed gaps in prop focus, ground placement, prompt language and lighting (see history).
 - Corrections for those gaps are committed as `aa565a0`, an intermediate checkpoint and not final production approval: staging continuity through `Actor.mark`, held-prop camera focus, hand/prop conflict warnings, English prompt text and per-location lighting. Checked against saved output and in the browser on an isolated copy. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Not yet compared on the same model as the first run.
@@ -38,6 +44,7 @@ and earlier experiments are in `history/`, especially
 
 - The active location version decides how a place and its matched objects look, for the director, object reference prompts and Flow attachments. The script description is context only. Scenes keep their pinned version.
 - A spot beside a landmark that does not fit moves up to 1 m, never to another surface first. A character still away from the planned landmark makes the shot "Needs review". Saved positions are flagged, not moved.
+- A prop at rest (`hold: rest`, accepted provisionally) lies beside its owner on a level surface, occupies no hand and keeps its saved `spot` in later scenes there. Without a valid spot the shot is "Needs review". It is shown only in scenes that include its owner. Whether the director chooses `rest` by itself is unverified.
 - A shot that shows a declared gesture while the holder's hands are full is "Needs review", and its prompt says not to generate. Rewording the action leaves it "Needs review" as unchecked; a change of holding or a new director plan clears it. The plan is never repaired.
 - Prompts name one visible landmark beside an actor, with its connected parts, relative to the camera.
 - Checked on 43 saved shots of two projects: frames, positions and attachments unchanged. Browser smoke check passed on an isolated copy. The director rules are not yet run with AI; no worker restart is needed for them.
@@ -198,7 +205,9 @@ and earlier experiments are in `history/`, especially
 ## Change log (recent decisions)
 
 - 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
+- 2026-12-26: Props can be put down with `rest`; the director may plan it before an action that needs free hands. Accepted provisionally.
 - 2026-12-26: Staging stays beside the planned landmark when the exact spot does not fit; a failed placement is Needs review.
+- 2026-12-26: Spatial continuity work paused and recorded as a known limitation.
 - 2026-12-26: Buttress geometry fix approved as a scoped exception to the closed geometry phase.
 - 2026-12-26: Location version outranks script wording, hand conflicts block their shot, and nearby landmarks are described.
 - 2026-12-25: Order-independent reference mapping accepted as production-ready.

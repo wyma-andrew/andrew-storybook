@@ -722,6 +722,19 @@ Requested by the user after the location prompt audit and manual Flow results. A
 - Tilted parts, foliage masses and guessed parts are skipped, because their footprint does not show where the surface is.
 - "In front of" and "behind" are used only for seats and doors with a recorded front. Everything else is "beside".
 
+## 2026-12-26 — Spatial continuity work paused
+
+The user keeps the current state and moves to more important work. `a140436` (P1 to P4 corrections) and `5298b34` (buttress fix) stay as they are.
+
+**Known limitation:** Flow can still move a character relative to the scenery between shots. In S3.1 the old man does not reliably stay beside the tree base and its roots, even with the spatial relationship lines and the Master Location attached. Camera composition and character identity are reasonably stable.
+
+Tried outside the repository, with no production code:
+
+- **Longer spatial prompts, a wide Scene Context Frame, and a realistic scene anchor.** The user tested them in Flow and reported that none reliably fixed the drift. The context frame and the anchor are not in production.
+- **Depth and contact cues** (sharper cast shadows, ambient occlusion, light distance haze). Rendered for S3.1 only and on hold, not tested in Flow. In that framing the camera crops the old man's seat and the root under him, so no shading can show that contact.
+
+The test packages are kept outside git in `ai-storybook-artifacts/`. Do not restart this work without the user's request.
+
 ## 2026-12-26 — Stay at the landmark when the exact spot does not fit
 
 A fourth director run, on `5298b34`, planned the old man "in front of" the banyan with an empty `facingId`. The frames put him on the track, 3.9 m from the trunk, while the prompt said "under the tree". The result is kept in `ai-storybook-artifacts/2026-12-26-director-validation-5298b34/`. The user accepted that report and asked for this fix.
@@ -741,4 +754,33 @@ A fourth director run, on `5298b34`, planned the old man "in front of" the banya
 
 Checked with no AI request on 128 shots: five saved plans, and the fourth run's plan merged again. 119 frames are identical. Only scenes 2 and 3 of the fourth run changed. A browser check on an isolated copy showed "Needs review" in the shot list and the Flow panel and REVIEW REQUIRED in the prompt.
 
-**Open: putting a prop down.** A scene can only drop `held`. That frees the hands and clears the conflict, but the prop disappears from the frame and the prompt until it is held again. Nothing records where it rests. No prop change was made.
+**Open: putting a prop down.** A scene can only drop `held`. That frees the hands and clears the conflict, but the prop disappears from the frame and the prompt until it is held again. Nothing records where it rests. No prop change was made. Answered by the next entry.
+
+## 2026-12-26 — A prop can be put down (`rest`)
+
+Status: accepted provisionally. **Unverified: whether the director chooses `rest` by itself.** No director run has used it.
+
+**Decision.** `hold` gets a third value, `rest`, beside `carry` and `offer`. The prop keeps its ID, owner, size, colour and approved image, and occupies no hand, so the hand conflict clears.
+
+- **Staging picks the place, not the director.** The prop is laid 0.75 to 1.2 m from its owner, beside them first. The whole base, plus 8 cm, must sit on one level ground, platform or seat surface, within 0.65 m of the owner's height, clear of scenery, plants, other resting props and every body, with no wall between. A rod lies flat.
+- **The place is saved** as `held.spot` (x, z, yaw), like `mark` for a character. Later scenes in the same location version reuse it while the prop stays at rest, even when the owner turns, changes pose or walks away. Carrying or offering clears it. Restaging to another location version finds a new one.
+- **No valid place means "Needs review".** The prop is then not drawn, and the prompt starts with REVIEW REQUIRED. A saved place that lost its support, or that a character now stands on, is flagged the same way and never moved.
+- **The director may plan `rest`** when the narrative puts the prop down, or just before an action that needs free hands if the narrative does not say the prop stays in hand. This replaces "end held when put down" and "never move a prop to make an action fit" in `HANDS_RULE`. The user approved it. Dropping, duplicating or passing on a prop to fit an action stays forbidden, and code still never changes a plan.
+- The prompt names the surface and says nobody holds the prop.
+- **An automatic camera may turn when a prop is put down.** A wide shot includes the prop in its framing, and any shot avoids an angle that hides it. In the test plan S5.1 turned 15° and S5.2 and S8.1 30°, because the stone seat hid the pot. Other shots may still crop it, with a warning except in close-ups.
+- **A camera the user set ignores the resting prop**, unless the shot is about that prop. Its view equals that of an actor holding nothing. Changing carry to rest can still shift it slightly, because the framing no longer includes the carried prop, exactly as removing the prop always did. With a manual angle that was at most 0.12 m. With only height or distance set, the angle stays automatic, and in one shot (S4.1) the old search picked another angle once the carried prop was gone.
+
+Rejected: a scene-level list of loose props. It would give a prop two sources of identity and ownership, and needs a new director schema and editor.
+
+**Accepted limits.**
+
+- The prop belongs to an actor entry, so a scene without its owner cannot show it. This is a warning, not "Needs review". Showing it would need the scene-level list.
+- Editing one scene does not change later scenes, as with `mark`.
+- Tables, rocks and other props are not used as supports. Rocks are drawn rounded, so a prop near the edge would float.
+- Putting down and picking up are not shown as movements.
+
+Checked with no AI request. In the saved 21-shot plan, only `hold` was changed by hand in Scenes 5 and 8: S5.1, S5.2 and S8.1 go from a hand conflict to none, and the pot stands beside the kneeling man in all three. With `rest` kept through Scenes 5 to 8, its position is the same in all four, and Scene 9 carries it again. All 128 saved shots keep identical frames and prompts.
+
+Contact was measured by casting rays from the prop's base to the drawn scenery, for eight sizes of the four forms beside every actor in six saved plans. The first version checked too few points and read lying roots as upright, so long rods passed through posts and flat props overhung edges. After the fix, no placed prop is more than 1 cm above or below its surface, and the rest are flagged for review.
+
+A browser check on an isolated copy covered choosing `rest`, free hands, the visible pot, its reference image, the warnings, and the same position after a reload. This shows that the state works, not that the director will choose it.

@@ -139,6 +139,15 @@ it("restages copied light with the version and keeps a hand conflict flagged unt
   expect((await reword("Waves again")).conflicts).toHaveLength(1);
   expect(await edit({ held: null })).toBeUndefined();
   expect((await reword("Rests")).conflicts).toEqual([]);
+  await edit({ held: { propId: "tray", hold: "carry" } });
+  await run("edit-shot", { sceneId: "copied", shotId: "copied-shot", actionText: "Rests" });
+  const holding = (details: Record<string, unknown>) => run("edit-actor", { sceneId: "copied", characterId: "a", ...details }).then(([{ actors }]) => actors[0].held);
+  const put = await holding({ held: { propId: "tray", hold: "rest", spot: [99, 99, 0] } });
+  expect(put).toEqual({ propId: "tray", hold: "rest", spot: [expect.any(Number), expect.any(Number), expect.any(Number)] });
+  expect(Math.hypot(put!.spot![0], put!.spot![1])).toBeLessThan(1.3);
+  expect(await holding({ pose: "kneel" })).toEqual(put);
+  expect(await holding({ placement: "left" })).toEqual(put);
+  expect(await holding({ held: { propId: "tray", hold: "carry" } })).toEqual({ propId: "tray", hold: "carry" });
 });
 
 it("configures an existing prop as handheld and carries its approved reference across locations", async () => {
