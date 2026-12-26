@@ -1,3 +1,8 @@
+/** Location analyses the worker runs at the same time. Every other job runs alone. */
+export const PARALLEL_LOCATION_JOBS = 2;
+export const JOB_TIMEOUT_MS = 240_000;
+export const LOCATION_JOB_TIMEOUT_MS = 600_000;
+
 export type CliWorkerStatus = "unavailable" | "ready" | "sign-in" | "connecting" | "offline";
 
 export const efforts = {

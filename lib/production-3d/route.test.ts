@@ -425,3 +425,35 @@ it("saves nothing when an analysis is stopped", async () => {
   expect(response.status).toBe(499);
   expect(mock.row.revision).toBe(0);
 });
+
+it("keeps every location when analyses finish side by side, in any order", async () => {
+  const state = structuredClone(EMPTY_BLOCKING_STATE);
+  const production = productionFrom(state);
+  const ids = ["yard", "hall", "road", "gate"];
+  production.locations = ids.map((id) => ({ id, name: id, description: "", references: [{ path: `${id}.jpg`, direction: "Front" }], versions: [] }));
+  for (const id of ids) mock.files.set(`${id}.jpg`, new Uint8Array([255, 216]));
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...state, production } };
+  const space = { setting: "exterior", bounds: [12, 5, 12], architectureReview: [], designGroups: [],
+    parts: [{ id: "ground", kind: "ground", name: "Ground", shape: "box", position: [0, 0, 0], yawDeg: 0, dimensions: [12, 0.1, 12] }] };
+  const finish: (() => void)[] = [];
+  mock.job.mockImplementation(() => new Promise((resolve) => { finish.push(() => resolve(structuredClone(space))); }));
+  const analyze = (locationId: string) => POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: 0, action: "analyze", locationId }) }));
+  const saved = () => (mock.row as unknown as BlockingProject).state.production!.locations;
+
+  const running = ids.map(analyze);
+  await vi.waitFor(() => expect(finish).toHaveLength(4));
+  finish[3]();
+  expect((await running[3]).status).toBe(200);
+  finish.slice(0, 3).forEach((done) => done());
+  expect((await Promise.all(running)).map((response) => response.status)).toEqual([200, 200, 200, 200]);
+  expect(mock.row.revision).toBe(4);
+  expect(saved().map((item) => item.versions.length)).toEqual([1, 1, 1, 1]);
+
+  const late = analyze("yard");
+  await vi.waitFor(() => expect(finish).toHaveLength(5));
+  saved()[0].references = [{ path: "new.jpg", direction: "Front" }];
+  finish[4]();
+  expect((await late).status).toBe(400);
+  expect(saved()[0].versions).toHaveLength(1);
+  mock.job.mockReset();
+});

@@ -654,7 +654,7 @@ Local `npm run dev` starts Next.js and the configured loopback Terminal CLI work
 
 An admin with Buddha Stories access can use the shared Terminal CLI worker
 (`scripts/dhamma-codex-worker.mts`) for Buddha Story Studio and 3D blocking
-jobs. The shared CLI panel applies worker-wide provider, model and effort choices, saved in the single-row `terminal_cli_settings` table (service role only) and restored by a restarted worker. The panel shows worker state and plan events for the browser
+jobs. The worker runs up to two `/visual-continuity` location analyses at once and every other job alone; the production route adds each finished analysis to the latest saved project. The shared CLI panel applies worker-wide provider, model and effort choices, saved in the single-row `terminal_cli_settings` table (service role only) and restored by a restarted worker. The panel shows worker state and plan events for the browser
 session and can start native Codex sign-in on the worker.
 
 Accounts are created and deleted by an administrator at `/admin`, which also

@@ -14,6 +14,27 @@ export const maxDuration = 300;
 const bucket = "studio-references";
 const columns = "id,name,revision,state,updated_at";
 
+/** Adds a finished analysis to the project as it is now, because other locations may have been saved while it ran. */
+async function saveAnalysis(db: Awaited<ReturnType<typeof supabaseRoute>>, projectId: string, locationId: string, analyzed: Version, signal: AbortSignal) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { data, error } = await db.from("visual_continuity_projects").select(columns).eq("id", projectId).maybeSingle();
+    if (error || !data) throw Error(error?.message ?? "Project not found.");
+    const latest = data as BlockingProject;
+    const production = productionFrom(latest.state);
+    const location = production.locations.find((item) => item.id === locationId);
+    if (!location || JSON.stringify(location.references) !== JSON.stringify(analyzed.references)) throw Error("The master images changed during the analysis. Analyze this location again.");
+    if (signal.aborted) return null;
+    const version = structuredClone(analyzed);
+    if (version.space.incomplete) location.candidate = version;
+    else activateVersion(production, locationId, version);
+    const { data: saved, error: updateError } = await db.from("visual_continuity_projects").update({ state: { ...latest.state, production: associateProps(production) }, revision: latest.revision + 1, updated_at: new Date().toISOString() })
+      .eq("id", projectId).eq("revision", latest.revision).select(columns).maybeSingle();
+    if (updateError) throw Error(updateError.message);
+    if (saved) return saved;
+  }
+  throw Error("Project changed during the operation.");
+}
+
 export async function POST(request: Request) {
   const { user, unauthorized } = await requireFeature("buddha_story_studio");
   if (unauthorized) return unauthorized;
@@ -23,7 +44,8 @@ export async function POST(request: Request) {
   const { data, error } = await db.from("visual_continuity_projects").select(columns).eq("id", body.projectId).maybeSingle();
   if (error || !data) return NextResponse.json({ error: error?.message ?? "Project not found." }, { status: 404 });
   const project = data as BlockingProject;
-  if (!["image-url", "image-data"].includes(body.action) && project.revision !== body.revision) return NextResponse.json({ error: "Project changed. Reload before continuing." }, { status: 409 });
+  // Analyses run side by side and each one is added to the latest saved project, so an older revision is fine for them.
+  if (!["image-url", "image-data", "analyze"].includes(body.action) && project.revision !== body.revision) return NextResponse.json({ error: "Project changed. Reload before continuing." }, { status: 409 });
   const production = productionFrom(project.state);
   const location = production.locations.find((item) => item.id === body.locationId);
   const scene = production.scenes.find((item) => item.id === body.sceneId);
@@ -124,9 +146,8 @@ export async function POST(request: Request) {
         if (isEmptySpace(space)) throw Error("The analysis returned no usable 3D structure. Nothing was changed.");
         const { groups, warnings } = validatedDesignGroups(space, raw.designGroups);
         const version: Version = { id: crypto.randomUUID(), space, references: [...location.references], designGroups: groups, associationWarnings: warnings };
-        if (space.incomplete) location.candidate = version;
-        else activateVersion(production, location.id, version);
-        break;
+        const saved = await saveAnalysis(db, project.id, location.id, version, request.signal);
+        return saved ? NextResponse.json({ project: saved }) : new NextResponse(null, { status: 499 });
       }
       case "edit-location-part": {
         if (!location) throw Error("Location not found.");
@@ -276,7 +297,6 @@ export async function POST(request: Request) {
       }
       default: throw Error("Unknown production action.");
     }
-    if (body.action === "analyze" && request.signal.aborted) return new NextResponse(null, { status: 499 });
     const state = { ...project.state, production: associateProps(production) };
     const { data: saved, error: updateError } = await db.from("visual_continuity_projects").update({ state, revision: project.revision + 1, updated_at: new Date().toISOString() })
       .eq("id", project.id).eq("revision", project.revision).select(columns).maybeSingle();

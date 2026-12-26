@@ -245,7 +245,7 @@ The user found individual geometry part controls unclear and unnecessary for nor
 
 ## 2026-12-22 — Studio workflow usability
 
-Reuse the Stories header, toolbar, button and section conventions throughout Studio. The user requested persistent server-side workflow tabs, image downloads and an Analyze All action. Store the active workflow step, selected shot and preview tab in the revisioned production state (shot and preview tab superseded by "Shot selection in localStorage", 2026-12-25); successful extraction/planning advances the saved tab, and changing tabs from Script saves edits. The script also autosaves after a short pause, matching Stories. Analyze All processes pending locations with master references one at a time through the existing worker lock and saves each candidate independently; retry resumes pending locations without recreating reviewed versions. Individual uploaded images use owner-scoped signed download URLs and the blocking/location preview PNGs export locally.
+Reuse the Stories header, toolbar, button and section conventions throughout Studio. The user requested persistent server-side workflow tabs, image downloads and an Analyze All action. Store the active workflow step, selected shot and preview tab in the revisioned production state (shot and preview tab superseded by "Shot selection in localStorage", 2026-12-25); successful extraction/planning advances the saved tab, and changing tabs from Script saves edits. The script also autosaves after a short pause, matching Stories. Analyze All processes pending locations with master references one at a time (_superseded by "Parallel location analysis", 2026-12-26_) through the existing worker lock and saves each candidate independently; retry resumes pending locations without recreating reviewed versions. Individual uploaded images use owner-scoped signed download URLs and the blocking/location preview PNGs export locally.
 
 ## 2026-12-22 — Tab-only navigation
 
@@ -883,6 +883,25 @@ Status: requested by the user. UI only; saved data, matching and prompts are unc
 - **A waiting Location Object has no Copy prompt**, because its card has nowhere to upload the result yet. Copy object prompt and the upload appear once a 3D location contains a match. Choosing a handheld form moves the card to Handheld Props.
 - **The copy icon beside a card title copies the file name form** (`Sumana-s-Old-Mother`), not the title. Location image files also end with their direction. The icon in the Storyboard reference list still copies the plain name.
 - **Handheld settings are collapsed by default** to a one-line summary. They stay open while values are edited, so the component must not be keyed by the handheld values again.
+
+## 2026-12-26 — Parallel location analysis
+
+Status: requested by the user to save time. It supersedes "one at a time" for Analyze All and Re-analyze All. The number of AI requests is the same.
+
+- **Two locations at once** (`PARALLEL_LOCATION_JOBS`, used by the worker and the editor). Four was the first choice. The user lowered it because the worker runs on an 8 GB Mac that already swaps, and each job is its own CLI process. The memory per job was estimated, not measured. Keep it under six, a browser's usual limit of connections to one host. Only location analysis runs in parallel. Every other worker job still runs alone, because asset extraction and scene planning read and replace the whole project.
+- **A finished analysis is added to the project as it is then**, not as it was when the request started. The route reads the latest revision, changes only that location, and tries again when another save came first. So `analyze` no longer refuses an older revision; all other actions still do. It does refuse when that location's master images changed while it ran.
+- **A failure stops the waiting locations, not the running ones.** The cause is often shared, such as sign-in or a usage limit. Finished locations stay saved, and Analyze All continues with the rest.
+- **Stop** ends all running analyses. As before, one that is already being written when Stop is pressed can still be saved, and the page then asks for a reload.
+- Rejected: one request for all locations, because a single failure would lose every result and the worker's time limit covers the whole request. A queue in the worker was not needed, because the editor already holds the rest back.
+- `scripts/dhamma-codex-worker.test.ts` starts the real worker with a stand-in CLI and no AI request: two locations at once, everything else refused, and the place freed after a failure, a stop and the time limit.
+
+The worker must be restarted for this. An old worker refuses the second location, and the message says to restart it.
+**First real run (Claude Code, two at a time).** One location finished in 3.2 minutes. Two others stopped at exactly 4.0 minutes, the old limit, and showed only "returned 502". The third had run alone for most of its time, so running in parallel was probably not the cause.
+
+- **A location analysis may now take 10 minutes** (`LOCATION_JOB_TIMEOUT_MS`). Other jobs keep 4 minutes. The longer limit has not been tried with a real analysis yet.
+- **A job that runs out of time says so**, and suggests a faster model or lower effort, instead of a bare 502.
+- The production route calls the worker with `node:http` instead of `fetch`, because Node's `fetch` gives up when no response starts within five minutes. Do not change it back.
+- The route keeps `maxDuration = 300`. That is not enforced by the local server, where the worker runs. A deployed site would still be cut off at five minutes.
 
 ## 2026-12-26 — Search the intended surface for an `on` placement
 

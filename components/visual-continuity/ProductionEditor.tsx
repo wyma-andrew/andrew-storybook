@@ -4,7 +4,8 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 import Image from "next/image";
 import { ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
 import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
-import { useWrite } from "@/lib/spoosh";
+import { useQueue, useWrite } from "@/lib/spoosh";
+import { PARALLEL_LOCATION_JOBS } from "@/lib/terminal-cli";
 import { Button, MiniButton, LinkButton } from "@/components/ui/Button";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
@@ -368,7 +369,6 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const projectRef = useRef(initial);
   const { trigger: rename } = useWrite((api) => api("visual-continuity/projects/:id").PATCH());
   const busyRef = useRef(false);
-  const stopAnalysisRef = useRef(false);
   const [script, setScript] = useState(productionFrom(initial.state).script);
   const production = useMemo(() => productionFrom(project.state), [project.state]);
   const [step, setStep] = useState<ProductionStep>(workspaceFrom(production).step);
@@ -384,6 +384,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
   const [runningAction, setRunningAction] = useState<{ action: string; locationId?: string } | null>(null);
   const { trigger, loading, abort } = useWrite((api) => api("visual-continuity/production").POST());
+  const analyses = useQueue((api) => api("visual-continuity/production").POST(), { concurrency: PARALLEL_LOCATION_JOBS });
   const { logTerminalEvent } = useDhammaPlan();
   const { trigger: readImage } = useWrite((api) => api("visual-continuity/production").POST());
   const [zipProgress, setZipProgress] = useState<{ current: number; total: number } | null>(null);
@@ -392,6 +393,11 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   function showShot(view: ShotView) {
     setShotView(view);
     try { window.localStorage.setItem(shotViewKey(initial.id), JSON.stringify(view)); } catch {}
+  }
+  function logAnalysis(saved: Production, locationId: unknown) {
+    const analyzed = saved.locations.find((item) => item.id === locationId);
+    const result = analyzed?.candidate ?? activeVersion(analyzed);
+    logTerminalEvent(`3D location compiled (${analyzed?.name ?? "location"}): ${result?.space.parts.length ?? 0} parts, ${result ? locationWarnings(result.space).length : 0} warnings. ${analyzed?.candidate ? "Needs review before use." : `Version ${analyzed?.versions.length} is active.`}`);
   }
   const run: Run = async (action, details = {}) => {
     if (busyRef.current) return false;
@@ -419,11 +425,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         logTerminalEvent(`Assets extracted: ${saved.characters.length} characters, ${saved.locations.length} locations, ${saved.props.length} props.`);
         setStep("Assets");
       }
-      if (action === "analyze") {
-        const analyzed = saved.locations.find((item) => item.id === details.locationId);
-        const result = analyzed?.candidate ?? activeVersion(analyzed);
-        logTerminalEvent(`3D location compiled: ${result?.space.parts.length ?? 0} parts, ${result ? locationWarnings(result.space).length : 0} warnings. ${analyzed?.candidate ? "Needs review before use." : `Version ${analyzed?.versions.length} is active.`}`);
-      }
+      if (action === "analyze") logAnalysis(saved, details.locationId);
       if (action === "scenes") {
         logTerminalEvent(`Storyboard saved: ${saved.scenes.length} scenes, ${saved.scenes.reduce((count, scene) => count + scene.shots.length, 0)} shots.`);
         setStep("Storyboard");
@@ -485,6 +487,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const analyzableLocations = production.locations.filter((item) => item.references.length);
   const locationsReady = production.locations.length > 0 && production.locations.every((item) => item.versions.length && !pendingLocations.includes(item));
   const analyzing = batchProgress !== null || runningAction?.action === "analyze";
+  const analyzingIds = new Set<unknown>(batchProgress ? analyses.tasks.filter((task) => task.status === "running").map((task) => (task.input?.body as { locationId?: string } | undefined)?.locationId) : runningAction?.action === "analyze" ? [runningAction.locationId] : []);
   const generatingScenes = runningAction?.action === "scenes";
   const reanalyzing = !pendingLocations.length && analyzableLocations.length > 0;
   async function changeStep(next: ProductionStep) {
@@ -501,28 +504,50 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   }
   async function analyzeAll() {
     const targets = reanalyzing ? analyzableLocations : pendingLocations;
-    if (busy || !targets.length) return;
+    if (busyRef.current || busy || !targets.length) return;
     const label = reanalyzing ? "Re-analyze All" : "Analyze All";
-    const ids = targets.map((item) => item.id);
-    stopAnalysisRef.current = false;
-    setBatchProgress({ current: 0, total: ids.length });
-    logTerminalEvent(`${label}: ${ids.length} locations, one at a time.`);
-    try {
-      for (const [index, locationId] of ids.entries()) {
-        setBatchProgress({ current: index + 1, total: ids.length });
-        if (stopAnalysisRef.current || !await run("analyze", { locationId })) {
-          logTerminalEvent(`${label} stopped after ${index} of ${ids.length} locations. ${reanalyzing ? "Re-analyze the remaining locations individually." : "Retry to continue."}`);
+    const waiting = [...targets];
+    const failures: string[] = [];
+    let done = 0, stopped = false;
+    const analyzeNext = async () => {
+      for (let item = waiting.shift(); item && !stopped; item = waiting.shift()) {
+        const { id: projectId, revision } = projectRef.current;
+        const { data, error, aborted } = await analyses.trigger({ body: { projectId, revision, action: "analyze", locationId: item.id } });
+        if (!data?.project) {
+          // A failure often has a shared cause, such as sign-in or a usage limit. Running ones may finish, waiting ones do not start.
+          stopped = true;
+          if (aborted) return;
+          failures.push(`${item.name}: ${error?.error ?? "Operation failed."}`);
+          logTerminalEvent(`Failed: ${failures.at(-1)}`);
           return;
         }
+        // Responses can arrive out of order. The newest revision holds every location saved so far.
+        if (data.project.revision > projectRef.current.revision) {
+          projectRef.current = data.project;
+          setProject(data.project);
+        }
+        logAnalysis(productionFrom(data.project.state), item.id);
+        setBatchProgress({ current: ++done, total: targets.length });
       }
-      logTerminalEvent(`${label} complete: ${ids.length} locations analyzed.`);
+    };
+    busyRef.current = true;
+    setError("");
+    setBatchProgress({ current: 0, total: targets.length });
+    logTerminalEvent(`${label}: ${targets.length} locations, up to ${PARALLEL_LOCATION_JOBS} at a time.`);
+    analyses.removeSettled();
+    try {
+      await Promise.all(Array.from({ length: PARALLEL_LOCATION_JOBS }, analyzeNext));
+      if (failures.length) setError(failures.join(" "));
+      logTerminalEvent(done === targets.length ? `${label} complete: ${done} locations analyzed.`
+        : `${label} stopped after ${done} of ${targets.length} locations. ${reanalyzing ? "Re-analyze the remaining locations individually." : "Retry to continue."}`);
     } finally {
+      busyRef.current = false;
       setBatchProgress(null);
     }
   }
   function stopAnalysis() {
-    stopAnalysisRef.current = true;
     abort();
+    analyses.abort();
   }
   function generateScenes() {
     if (!production.scenes.length) return void run("scenes");
@@ -651,7 +676,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         <Button variant="primary" size="sm" disabled={busy || !script.trim()} onClick={() => void analyzeScript()}>{production.extractedScript ? <RefreshCw size={13} /> : <Sparkles size={13} />} {production.extractedScript ? "Re-extract assets" : "Extract assets"}</Button>
       </>}
       {step === "Locations" && <>
-        <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `Analyzing ${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze All (${analyzableLocations.length})` : `Analyze All (${pendingLocations.length})`}</Button>
+        <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `Analyzed ${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze All (${analyzableLocations.length})` : `Analyze All (${pendingLocations.length})`}</Button>
         {analyzing && <Button variant="danger" size="sm" onClick={stopAnalysis}><Square size={13} /> Stop</Button>}
       </>}
       {step === "Storyboard" && <>
@@ -734,7 +759,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div><h2 className="font-semibold">{item.name}</h2><p className="mt-1 text-xs text-fg-2">{item.references.length} master images · {item.versions.length} {item.versions.length === 1 ? "version" : "versions"}</p></div>
             <Button variant="secondary" size="sm" disabled={busy || !item.references.length} onClick={() => void run("analyze", { locationId: item.id })}>
-              {runningAction?.action === "analyze" && runningAction.locationId === item.id ? <><Loader2 size={14} className="animate-spin" /> Analyzing…</> : <><Sparkles size={14} /> {candidate ? "Re-analyze" : "Analyze master images"}</>}
+              {analyzingIds.has(item.id) ? <><Loader2 size={14} className="animate-spin" /> Analyzing…</> : <><Sparkles size={14} /> {candidate ? "Re-analyze" : "Analyze master images"}</>}
             </Button>
           </div>
           <div className="grid items-start gap-3 md:grid-cols-2">

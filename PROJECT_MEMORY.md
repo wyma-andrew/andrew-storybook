@@ -190,7 +190,7 @@ and earlier experiments are in `history/`, especially
 - Approved 3-pane Storyboard: scene/shot rail, 3D/final preview and controls,
   ordered Flow references/prompt/upload inspector. The workflow tab is saved
   in the project. The selected shot and preview tab are kept in localStorage.
-- Analyze All processes pending locations sequentially; when none are pending,
+- Analyze All processes two pending locations at a time; when none are pending,
   confirmed Re-analyze All replaces drafts while keeping earlier versions, which
   can be made active again.
 - Dedicated full-width image drop/upload row; reference copy icons copy names
@@ -217,6 +217,7 @@ and earlier experiments are in `history/`, especially
   characters, substituted poses and people off their planned surface are "Needs review". Project access
   isolation passed against a local test database only, not the live one.
 - 2026-12-26: Staging searches the intended surface for an `on` placement before moving anyone off it. Supersedes the earlier limit to other placements.
+- 2026-12-26: Analyze All runs two locations in parallel instead of one at a time, and a location analysis may take 10 minutes instead of 4. The worker needs a restart.
 - 2026-12-26: Generic semantic color classification in production. Supersedes one green for vegetation and paths in the floor color.
 - 2026-12-25: Selected shot and preview tab moved from the project to localStorage.
 - 2026-12-26: Five P1 audit corrections: eyeline wording, full character descriptions, required props, blocking warnings and minimum character size. Accepted after closeout.

@@ -32,7 +32,7 @@ with an external generator and the result added through Choose image.
 Generate image sends the scene prompt and selected style to the signed-in
 worker. Codex's built-in tool returns a PNG, which the browser prepares for the
 video timeline. The worker reads artifacts from its own Codex job directory
-and handles one job at a time. Direct Image API calls were removed because
+and handles one job at a time (_since 2026-12-26 location analyses may run together, see "Parallel location analysis" in `3d-continuity-poc.md`_). Direct Image API calls were removed because
 image generation uses the worker's ChatGPT login. Admins with the Movie Recap
 grant can generate images, and manual image replacement works without a worker.
 

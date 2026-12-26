@@ -1,4 +1,6 @@
-import { parseSavedCli, type CliStatus, type CliUpdate, type SavedCli } from "./terminal-cli";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { JOB_TIMEOUT_MS, LOCATION_JOB_TIMEOUT_MS, parseSavedCli, type CliStatus, type CliUpdate, type SavedCli } from "./terminal-cli";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
@@ -40,10 +42,15 @@ async function readSavedCli() {
   return parseSavedCli(data);
 }
 
-function requestWorker(config: WorkerConfig, path: string, init: RequestInit, connection?: string) {
+function workerHeaders(config: WorkerConfig, connection?: string) {
   const headers = new Headers({ Authorization: `Bearer ${config.token}`, "Content-Type": "application/json" });
   if (connection) headers.set("X-Dhamma-Connection", connection);
   if (config.saved) headers.set("X-Terminal-Cli-Saved", JSON.stringify(config.saved));
+  return headers;
+}
+
+function requestWorker(config: WorkerConfig, path: string, init: RequestInit, connection?: string) {
+  const headers = workerHeaders(config, connection);
   return fetch(`${config.url}/${path}`, {
     ...init,
     headers,
@@ -135,11 +142,26 @@ export async function analyzeLocationWithCodex(config: WorkerConfig, imageBase64
   return response.json();
 }
 
-export async function runProductionJob(config: WorkerConfig, action: "assets" | "location" | "scenes", prompt: string, signal: AbortSignal, images?: string[]) {
-  const response = await requestWorker(config, "production-3d", {
-    method: "POST", body: JSON.stringify({ action, prompt, images }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(260_000)]),
+/** Node's fetch gives up when no response starts within five minutes, and a location analysis can take longer. */
+function requestLongJob(config: WorkerConfig, path: string, body: string, signal: AbortSignal) {
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const url = `${config.url}/${path}`;
+    const request = (url.startsWith("https:") ? httpsRequest : httpRequest)(url, { method: "POST", headers: Object.fromEntries(workerHeaders(config)), signal }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on("data", (chunk: Buffer) => chunks.push(chunk));
+      response.on("error", reject);
+      response.on("end", () => resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString() }));
+    });
+    request.on("error", reject);
+    request.end(body);
   });
-  if (!response.ok) throw Error(response.status === 404 ? "Restart the Terminal CLI worker to enable generic 3D." : `Terminal CLI worker returned ${response.status}.`);
-  return response.json();
+}
+
+export async function runProductionJob(config: WorkerConfig, action: "assets" | "location" | "scenes", prompt: string, signal: AbortSignal, images?: string[]) {
+  const limit = action === "location" ? LOCATION_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS;
+  const { status, body } = await requestLongJob(config, "production-3d", JSON.stringify({ action, prompt, images }), AbortSignal.any([signal, AbortSignal.timeout(limit + 20_000)]));
+  if (status === 200) return JSON.parse(body);
+  if (status === 409) throw Error("Terminal CLI worker is busy with another job. Try again when it finishes. If locations always fail together, restart the worker.");
+  if (status === 504) throw Error(`${JSON.parse(body).error} Try again, or choose a faster model or a lower effort in Terminal CLI.`);
+  throw Error(status === 404 ? "Restart the Terminal CLI worker to enable generic 3D." : `Terminal CLI worker returned ${status}.`);
 }

@@ -1,4 +1,4 @@
-import { cliOptions, parseSavedCli, validCliUpdate, type CliUpdate, type CliWorkerStatus } from "../lib/terminal-cli.ts";
+import { JOB_TIMEOUT_MS, LOCATION_JOB_TIMEOUT_MS, PARALLEL_LOCATION_JOBS, cliOptions, parseSavedCli, validCliUpdate, type CliUpdate, type CliWorkerStatus } from "../lib/terminal-cli.ts";
 import { execFile } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -42,12 +42,14 @@ const codexJobArgs = () => [
   "--disable", "plugins", "--disable", "hooks", "--disable", "multi_agent", "--disable", "multi_agent_v2",
   "-c", 'web_search="disabled"',
 ];
-let running = false;
+let exclusiveJob = false;
+let locationJobs = 0;
+const running = () => exclusiveJob || locationJobs > 0;
 // The website sends the saved choice with every request. Only a fresh worker takes it, so a late request cannot undo a newer choice.
 let restored = false;
 
 function restoreSaved(header: string | string[] | undefined) {
-  if (restored || running || typeof header !== "string") return;
+  if (restored || running() || typeof header !== "string") return;
   let saved = null;
   try { saved = parseSavedCli(JSON.parse(header)); } catch {}
   if (!saved) return;
@@ -63,7 +65,7 @@ function send(response: ServerResponse, status: number, body: object) {
   response.end(JSON.stringify(body));
 }
 
-function runCli(command: "codex" | "claude", args: string[], signal: AbortSignal, cwd?: string, prompt?: string, timeout = prompt ? 240_000 : 4_000) {
+function runCli(command: "codex" | "claude", args: string[], signal: AbortSignal, cwd?: string, prompt?: string, timeout = prompt ? JOB_TIMEOUT_MS : 4_000) {
   return new Promise<string>((resolve, reject) => {
     const child = execFile(command, args, {
       cwd,
@@ -117,7 +119,7 @@ async function connect(response: ServerResponse, connection: string, signal: Abo
   send(response, 200, { status: "connecting" });
 }
 
-async function buildClaudePlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[]) {
+async function buildClaudePlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[], timeout?: number) {
   const language = schemaDefinition === sceneSchema ? `${LANGUAGE_RULE} Ignore any other language preference.` : "Write every text value in English, whatever other instructions say.";
   const cwd = await mkdtemp(join(tmpdir(), "terminal-cli-claude-"));
   try {
@@ -132,7 +134,7 @@ async function buildClaudePlan(schemaDefinition: object, prompt: string, signal:
       "--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands",
       "--append-system-prompt", `Return only the requested structured output. ${language}`,
       ...cliOptions("claude", settings.claude),
-    ], signal, cwd, JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n");
+    ], signal, cwd, JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n", timeout);
     const result = output.split("\n").flatMap((line) => {
       try { const event = JSON.parse(line); return event?.type === "result" ? [event] : []; } catch { return []; }
     }).at(-1);
@@ -143,8 +145,8 @@ async function buildClaudePlan(schemaDefinition: object, prompt: string, signal:
   }
 }
 
-async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[]) {
-  if (provider === "claude") return buildClaudePlan(schemaDefinition, prompt, signal, image);
+async function buildStructuredPlan(schemaDefinition: object, prompt: string, signal: AbortSignal, image?: Buffer | Buffer[], timeout?: number) {
+  if (provider === "claude") return buildClaudePlan(schemaDefinition, prompt, signal, image, timeout);
   const cwd = await mkdtemp(join(tmpdir(), "dhamma-codex-"));
   try {
     const schema = join(cwd, "schema.json");
@@ -157,7 +159,7 @@ async function buildStructuredPlan(schemaDefinition: object, prompt: string, sig
     }));
     await runCodex([
       ...codexJobArgs(), "--disable", "image_generation", ...imagePaths.flatMap((path) => ["--image", path]), "--output-schema", schema, "--output-last-message", output, "-",
-    ], signal, cwd, prompt);
+    ], signal, cwd, prompt, timeout);
     return JSON.parse(await readFile(output, "utf8"));
   } finally {
     await rm(cwd, { recursive: true, force: true });
@@ -200,7 +202,7 @@ createServer(async (request, response) => {
     try { update = JSON.parse(body); } catch {}
     if (!validCliUpdate(update)) {
       send(response, 400, { error: "Invalid Terminal CLI settings" });
-    } else if (running || loginConnection) {
+    } else if (running() || loginConnection) {
       send(response, 409, { error: "Wait for the current job or sign-in to finish" });
     } else {
       restored = true;
@@ -220,12 +222,8 @@ createServer(async (request, response) => {
     send(response, 404, { error: "Not found" });
     return;
   }
-  if (running) {
-    send(response, 409, { error: "Codex worker is already running a job" });
-    return;
-  }
 
-  running = true;
+  let release = () => {}, limit = JOB_TIMEOUT_MS;
   try {
     let size = 0;
     const chunks: Buffer[] = [];
@@ -249,6 +247,14 @@ createServer(async (request, response) => {
       send(response, 400, { error: blockingJob || characterJob ? "Invalid blocking input" : "Invalid job input" });
       return;
     }
+    const parallel = productionJob && input.action === "location";
+    if (parallel ? exclusiveJob || locationJobs >= PARALLEL_LOCATION_JOBS : running()) {
+      send(response, 409, { error: "Codex worker is already running a job" });
+      return;
+    }
+    if (parallel) { locationJobs++; limit = LOCATION_JOB_TIMEOUT_MS; }
+    else exclusiveJob = true;
+    release = () => { if (parallel) locationJobs--; else exclusiveJob = false; };
     if (await loginStatus(controller.signal) !== "ready") {
       send(response, 503, { error: `Sign in to ${providerName()} on the worker` });
       return;
@@ -268,7 +274,7 @@ createServer(async (request, response) => {
     const jobName = productionJob ? `Production ${input.action}` : assetJob ? "Script asset extraction" : locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : blockingJob ? "3D blocking plan" : "Character extraction";
     console.log(`Running ${jobName}`);
     const result = productionJob
-      ? await buildStructuredPlan(input.action === "assets" ? assetSchema(CHARACTER_SCHEMA.properties.characters) : input.action === "location" ? spaceAnalyzerSchema : sceneSchema, input.action === "location" ? spaceAnalyzerPrompt + "\n" + input.prompt : input.prompt, controller.signal, input.action === "location" ? productionImages : undefined)
+      ? await buildStructuredPlan(input.action === "assets" ? assetSchema(CHARACTER_SCHEMA.properties.characters) : input.action === "location" ? spaceAnalyzerSchema : sceneSchema, input.action === "location" ? spaceAnalyzerPrompt + "\n" + input.prompt : input.prompt, controller.signal, input.action === "location" ? productionImages : undefined, limit)
       : locationJob
       ? await buildStructuredPlan(bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt, controller.signal, locationImage)
       : blockingJob
@@ -280,10 +286,16 @@ createServer(async (request, response) => {
           : await buildStructuredPlan(CHARACTER_SCHEMA, characterExtractionInstructions(input.script, input.characters), controller.signal);
     send(response, 200, result);
     console.log(`${jobName} completed`);
-  } catch {
+  } catch (error) {
+    if (!controller.signal.aborted && (error as { killed?: boolean }).killed) {
+      const message = `${providerName()} did not finish within ${limit / 60_000} minutes, so the job was stopped.`;
+      console.error(message);
+      send(response, 504, { error: message });
+      return;
+    }
     console.error(blockingJob ? "3D blocking plan failed" : characterJob ? "Character extraction failed" : locationJob ? "Location analysis failed" : "Production job failed");
     if (!response.destroyed) send(response, 502, { error: "Codex plan failed" });
   } finally {
-    running = false;
+    release();
   }
 }).listen(port, "127.0.0.1", () => console.log(`Terminal CLI worker (${providerName()}) listening on 127.0.0.1:${port}`));
