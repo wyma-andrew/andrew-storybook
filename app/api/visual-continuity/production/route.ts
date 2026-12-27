@@ -5,6 +5,7 @@ import { dhammaCodexConfig, runProductionJob } from "@/lib/dhamma-codex";
 import { characterExtractionInstructions, mergeExtractedCharacters } from "@/lib/3d-blocking-planner";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
 import { productionFrom, mergeScenes, planContext, HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, SHOT_TYPES, UNSHOWN_RULE, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location, type Version } from "@/lib/production-3d/model";
+import { CAMERA_RULES } from "@/lib/production-3d/camera-rules.js";
 import { compileSpace, isEmptySpace, locationLighting } from "@/lib/production-3d/space.js";
 import { HOLDS, normalizeHandheld } from "@/lib/production-3d/pose-contacts.js";
 import { needsHeldHand, settleProps } from "@/lib/production-3d/continuity.js";
@@ -246,6 +247,8 @@ export async function POST(request: Request) {
           shot[key] = Math.max(min, Math.min(max, body[key]));
           delete shot.view;
         }
+        // Reset asks for the automatic camera. With a Flow image, the frame it was made from stays.
+        if (!shot.result && body.yaw === 0 && body.height === 0 && body.distance === 1 && body.fov === 0) shot.cameraRules = CAMERA_RULES;
         if (typeof body.master === "boolean") shot.master = body.master;
         if (SHOT_TYPES.includes(body.type)) shot.type = body.type;
         if (typeof body.actionText === "string" && body.actionText.slice(0, 4000) !== shot.action) {

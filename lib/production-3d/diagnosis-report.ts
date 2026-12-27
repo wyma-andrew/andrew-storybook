@@ -20,7 +20,7 @@ export function bugReport(production: Production, sceneId: string, diagnosis: Di
   const shots = scene.shots.filter((shot) => shotIds.includes(shot.id));
   const data = reproduction
     ? { actor: reproduction.actor, parts: reproduction.parts, drawn: reproduction.drawn }
-    : { bounds: space?.bounds, parts: space?.parts, actors: scene.actors, shots: shots.map(({ id, type, focusId, shoulderId, yaw, height, distance, fov, view }) => ({ id, type, focusId, shoulderId, yaw, height, distance, fov, ...(view ? { view } : {}) })) };
+    : { bounds: space?.bounds, parts: space?.parts, actors: scene.actors, shots: shots.map(({ id, type, focusId, shoulderId, yaw, height, distance, fov, view, cameraRules }) => ({ id, type, focusId, shoulderId, yaw, height, distance, fov, ...(view ? { view } : {}), ...(cameraRules ? { cameraRules } : {}) })) };
   return [
     `# 3D pipeline: ${reproduction ? `broken rule "${reproduction.rule}"` : "the automatic camera missed a working view"}`, "",
     `- Certainty: ${certainty}`,

@@ -1,0 +1,41 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`what a camera change must keep > draws a camera set by a person as set 1`] = `
+[
+  11.385,
+  3.486,
+  13.582,
+]
+`;
+
+exports[`what a camera change must keep > keeps a camera side chosen by an approved repair 1`] = `
+[
+  10.862,
+  5.375,
+  -7.591,
+]
+`;
+
+exports[`what a camera change must keep > keeps the frame of a over-shoulder shot saved before the new rules 1`] = `
+[
+  -8.299,
+  1.73,
+  -0.15,
+]
+`;
+
+exports[`what a camera change must keep > keeps the frame of a wide shot saved before the new rules 1`] = `
+[
+  12.798,
+  2.826,
+  -4.644,
+]
+`;
+
+exports[`what a camera change must keep > keeps the frame of people who stand together 1`] = `
+[
+  1.812,
+  1.515,
+  -3.886,
+]
+`;

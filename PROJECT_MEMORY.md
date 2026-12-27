@@ -9,7 +9,7 @@ and earlier experiments are in `history/`, especially
 
 - Production baseline: `c6630f1`. Accepted by the user. No further geometry work, validation runs or Flow test packages are planned. Continue with the normal website workflow.
 - Maintenance fix (2026-12-25): objects are classified by meaning, not by the analyzer's primitive or exact name (`part-names.js`). No new forms. V1 stays completed.
-- All supported categories are drawn with recognizable, lightweight, deterministic shapes by default. `natural-geometry.js` covers nature and `built-geometry.js` covers furniture and built details. Display only: cameras and staging keep the primitives in `buildPart`.
+- All supported categories are drawn with recognizable, lightweight, deterministic shapes by default. `natural-geometry.js` covers nature and `built-geometry.js` covers furniture and built details. Staging and the usual camera choice keep the primitives in `buildPart`; the wider camera search of new shots uses the drawn shapes.
 - One approved bug fix after closing (2026-12-26): buttresses join their trunk instead of standing apart by up to 11 cm. Geometry work is otherwise still closed. Legs passing through surface roots is a separate known limit.
 - Effect on Google Flow is untested. Known gaps, and why stairs stay single slabs, are in `history/3d-continuity-poc.md` under "Medium geometry standard".
 
@@ -38,7 +38,8 @@ and earlier experiments are in `history/`, especially
 - Approved and committed as `1106c9f`. Prop-level reference upload, approval and manual handheld controls passed a browser smoke test and are committed as `5896494`. One AI director validation picked the right poses, holder and carry/offer actions, but showed gaps in prop focus, ground placement, prompt language and lighting (see history).
 - Corrections for those gaps are committed as `aa565a0`, an intermediate checkpoint and not final production approval: staging continuity through `Actor.mark`, held-prop camera focus, hand/prop conflict warnings, English prompt text and per-location lighting. Checked against saved output and in the browser on an isolated copy. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Not yet compared on the same model as the first run.
 - Corrections after that run are committed as `ba34fd5`, an intermediate checkpoint and not final production approval: director-declared `unshown` action parts, `Actor.travel` for arrivals and departures, hidden-actor checks in wide shots, and dialogue in the narrative language. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Accepted by the user.
-- Required characters must be visible: the camera compiler looks for another view only when one is fully hidden, and otherwise marks the shot "Needs review" and keeps the reference attached (see history). A camera with any operator value is only flagged. Committed as `e400005`; browser smoke check passed.
+- Required characters must be visible: the camera compiler looks for another view when one is fully hidden. For new shots it also does so when someone is under 10% of the frame height or a required prop is not visible, and it steps back from an oversized over-shoulder head. Saved shots keep their old camera: `Shot.cameraRules` is set for new plans, or by Reset on a shot without a final image. Without a valid view it marks the shot "Needs review" and keeps the reference attached (see history). A camera with any operator value is only flagged. The first version is `e400005`.
+- Known camera limitations: a very small required prop in a long hall, and an over-shoulder person against a back wall, are not solved. A Flow image that was not uploaded is unknown to the app, so Reset can change its shot's camera.
 
 ## Location authority and hand conflicts (2026-12-26)
 
@@ -217,6 +218,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-27: New shots search for a camera that shows everyone and every required prop, judged by the drawn shapes. Supersedes "only when fully hidden" and "cameras keep the primitives". Saved shots keep their camera.
 - 2026-12-27: Placements keep the storey of their landmark; another storey is Needs review.
 - 2026-12-27: The side of a landmark is measured where its front faces, not along its own width and depth.
 - 2026-12-27: Diagnosis and AI repair added to the Storyboard as an experiment that a person starts.

@@ -307,7 +307,7 @@ function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { 
   useEffect(() => {
     const element = container.current;
     if (!element || !version) return;
-    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
+    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, shot.cameraRules, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
     if (renderedKey.current === key) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;

@@ -514,7 +514,7 @@ One Claude Code run (`claude-opus-5-6`, effort medium), same setup as the second
 The user accepted `ba34fd5` and asked for one last correction, with no AI request: a character the shot needs must not be hidden without anyone noticing.
 
 - **Who is required** comes from the shot's structure, not its text. A wide shot needs every character in the scene, an over-shoulder shot needs its focus and foreground characters, and a medium or close-up needs its focus character. A close-up of a prop, an object shot and everyone else in a medium or close-up require nobody, so characters left out on purpose stay out. A character named only in the action text is not detected, in line with the rejection of keyword checks.
-- **Trigger.** The compiler keeps its usual camera choice. Only when a required character is fully hidden or out of frame does it try more views: other angles, heights and distances, or other positions behind the shoulder. It accepts only views that show every required character and are not inside geometry. In this search an obstruction costs more than crossing the dialogue axis, because the preferred side is often the blocked one. The crossing is still reported.
+- **Trigger.** (Superseded for new shots on 2026-12-27: see "New shots search for a camera that shows everything required".) The compiler keeps its usual camera choice. Only when a required character is fully hidden or out of frame does it try more views: other angles, heights and distances, or other positions behind the shoulder. It accepts only views that show every required character and are not inside geometry. In this search an obstruction costs more than crossing the dialogue axis, because the preferred side is often the blocked one. The crossing is still reported.
 - **Unchanged on purpose.** Partial occlusion does not start the search. A camera with any operator value (yaw, height, distance or FOV) is never replaced, only flagged; the first version protected yaw alone and moved 9 of 168 manual settings. Characters, poses, geometry and vegetation are never moved.
 - **No clear view.** The shot shows "Needs review" instead of "3D ready" or "Final ready", and the warning names the character. The Flow prompt starts with "REVIEW REQUIRED, do not generate yet", lists the character as required but not visible, and keeps their reference attached. The ZIP download names such shots.
 - **Missing reference images.** The Flow panel names any described character without an uploaded image. Before, the reference was left out silently.
@@ -572,7 +572,7 @@ Details are in `experiments/visual-continuity/validation/2026-12-25-flow-package
 
 The user approved fixing the misread scenery recorded above. `lib/production-3d/natural-geometry.js` replaces the ambiguous primitives with procedural shapes that a viewer recognizes. High-poly or textured modeling stays out of scope.
 
-- **Display only, like the lamps.** `renderShot` draws the new shapes for color, shadows, depth and visibility. Cameras and staging keep the primitives in `buildPart`, so the improvement cannot move a camera or character in saved projects. The planner can therefore be slightly conservative around a rock or root.
+- **Display only, like the lamps.** (Superseded for the camera search of new shots on 2026-12-27: see "New shots search for a camera that shows everything required". Staging still uses the primitives.) `renderShot` draws the new shapes for color, shadows, depth and visibility. Cameras and staging keep the primitives in `buildPart`, so the improvement cannot move a camera or character in saved projects. The planner can therefore be slightly conservative around a rock or root.
 - **Classified by structure first.** Kind, shape, parent and orientation identify trunks, flares, limbs and roots. Names are used for rocks and roots without a tree parent, and to exclude worked stone, logs and hanging roots. An unrecognized part keeps its primitive.
 - **Seeded by part ID in world space**, so an object is the same mesh from every camera. No saved data changes.
 - **Roots** leave the trunk, taper, bend, fork and end below ground. A loose root has both ends buried. **Rocks** are convex and keep their exact bounding size. A sittable rock keeps a level top at the recorded height. **Trunks** taper inside their recorded width, and limbs start inside their parent. Crowns are unchanged.
@@ -1050,3 +1050,34 @@ Status: V1, approved by the user as an experimental feature. The diagnosis rules
 - The worker has a new job, `repair`. An older running worker answers 400, and the app then asks to restart it.
 - **What was validated with stand-ins:** the browser check ran a copy of the app with a file in place of the database, no sign-in, and a fixed AI answer. Route tests mock the database and the worker. So saving through Supabase and its access rules was not exercised for the new actions.
 - **What is not verified:** how the real AI answers a repair request sent from the app, how often its answers pass the checks, and how long they take. Live projects were not checked. The user validates these next through the normal website.
+
+## 2026-12-27 — New shots search for a camera that shows everything required
+
+Status: approved by the user. Evidence is in `../ai-storybook-artifacts/2026-12-27-root-cause-corrections/`. No AI request.
+
+**Causes.** A wide camera only aimed at the middle of the group, so people who stand far apart became tiny. It searched further only when someone was fully hidden, although a required prop that cannot be seen already blocked the shot. An over-shoulder camera zoomed in on a distant subject without a limit, so the foreground head filled up to 38% of the frame. The view checks used the plain shapes of `buildPart`, where a tree crown reaches the ground, and rejected views that the drawn frame shows as clear.
+
+**Decision.** This replaces two earlier rules, for new shots only: "search further only when a required character is fully hidden", and "cameras keep the primitives".
+
+- **Wide.** When the usual frame leaves someone under 10% of its height, without a visible head, or without a required prop, the camera also tries views from near each person. A view must show everyone and every required prop, and it is judged by the drawn shapes (`display-part.js`). If none passes, the usual frame and its messages stay.
+- **Over-shoulder.** When the foreground head covers more than 15% of the frame, the camera steps back.
+- Partial obstruction still does not start the search. The usual camera choice and staging still use the plain shapes, so frames that already pass do not move.
+- A manual camera and a view chosen by an approved repair are never searched.
+
+**Saved shots keep their camera.** Cameras are computed on every load, so the new rules would silently change frames that Flow images were made from. `Shot.cameraRules` records the rules a shot was planned with. New scene plans save 2. A shot without the value keeps its old frame. The existing Reset button moves a shot to the new rules, unless it has an uploaded final image.
+
+- Rejected: writing today's camera into each saved shot. It would mark every camera as manual and need a rewrite of live projects.
+- Rejected: protecting only shots with a final image. A Flow image can exist without having been uploaded, and the app cannot know.
+- Accepted: saved shots with a poor frame do not improve until a person presses Reset, and one with a final image cannot move to the new rules.
+
+Measured on 196 saved shots with the new rules switched on: 18 wide shots missed something required, now 1. Three over-shoulder shots had an oversized head, now 1. The other 177 were identical. The two left are listed below. A shot that searches takes 0.1 to 1.3 s. The 10% and 15% limits were chosen on this data and not tested on a new story.
+
+Browser check on an isolated copy with a stand-in database: saved shots opened with their old frame, Reset moved a wide and an over-shoulder shot to the new rules, a shot with a final image kept its frame after Reset, a manual camera did not move, and the choice survived a reload. Live projects were not opened.
+
+**Known limitations, left open:**
+
+- A wide shot of people far apart in a long hall with a very small required lamp: no view shows everyone and the lamp at a readable size. The usual frame and its messages stay.
+- An over-shoulder shot with a person against the back wall: the camera cannot step back far enough, so the foreground head stays over 15% of the frame.
+- A Flow image made outside the app and not uploaded is unknown to the app. Its shot keeps the old camera on load, but Reset moves it to the new rules, and the frame may then differ from that image. Upload the final image first to protect the frame from Reset.
+
+The experimental repair loop is not integrated. Its patch is kept with the evidence.

@@ -1,5 +1,6 @@
 import type { BlockingProjectState } from "../3d-blocking-project.ts";
 import type { CharacterAsset } from "../3d-blocking-planner.ts";
+import { CAMERA_RULES } from "./camera-rules.js";
 import { compileSpace, locationLighting } from "./space.js";
 import { activeVersion, associateProps } from "./prop-associations.ts";
 import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
@@ -18,7 +19,7 @@ export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: numbe
 /** `spot` is where a resting prop lies: x, z, yaw in radians, and the height when another storey is above it. */
 export type HeldProp = { propId: string; hold: string; spot?: [number, number, number, number?] };
 export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] }; edited?: string[] };
-export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[] };
+export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[]; cameraRules?: number };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
 export type ProductionStep = typeof PRODUCTION_STEPS[number];
@@ -104,7 +105,7 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
       actors: planned.map(({ characterId, partId, pose, facingId, placement, held, freeHands }) => ({ characterId, partId, pose, facingId, placement,
         ...(held && production.props.some((prop) => prop.id === held.propId && prop.handheld) ? { held: { propId: held.propId, hold: String(held.hold) } } : {}),
         ...(freeHands === "one" || freeHands === "both" ? { freeHands } : {}) })),
-      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false })) };
+      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, yaw: 0, height: 0, distance: 1, fov: 0, master: false, cameraRules: CAMERA_RULES })) };
     const movement = Object.fromEntries(planned.map((actor) => [actor.characterId, actor.movement]));
     merged.actors = continueStaging(version.space, merged, movement, placed, production.characters, production.props, done);
     done.push(merged);

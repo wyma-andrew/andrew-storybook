@@ -500,3 +500,22 @@ it("marks staging a person chose, so a repair leaves it alone", async () => {
   expect((await run("edit-shot", { shotId: "1", type: "wide" })).shots[0].view).toBe("left");
   expect((await run("edit-shot", { shotId: "1", yaw: 0 })).shots[0].view).toBeUndefined();
 });
+
+it("keeps the camera of saved shots until a person resets one without a final image", async () => {
+  const { production } = CASES[0], scene = structuredClone(production.scenes[0]), [first] = scene.shots;
+  const image = { path: "owner/project/final.jpg", direction: "" };
+  scene.shots = [{ ...first, id: "open" }, { ...first, id: "rendered", result: image }];
+  mock.row = { id: "project", name: "Cameras", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production: { ...production, scenes: [scene] } } };
+  const edit = async (shotId: string, details: object) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action: "edit-shot", sceneId: scene.id, shotId, ...details }) }));
+    expect(response.status).toBe(200);
+    return productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].shots.map((shot) => shot.cameraRules);
+  };
+  const reset = { yaw: 0, height: 0, distance: 1, fov: 0 };
+  expect(await edit("open", { yaw: 20 })).toEqual([undefined, undefined]);
+  expect(await edit("open", { type: "wide" })).toEqual([undefined, undefined]);
+  expect(await edit("rendered", reset)).toEqual([undefined, undefined]);
+  expect(await edit("open", reset)).toEqual([2, undefined]);
+  const planned = mergeScenes({ scenes: [{ ...scene, lighting: "", shots: [{ type: "wide", action: "Waits.", focusId: "", shoulderId: "", unshown: [] }] }] }, production);
+  expect(planned[0].shots[0].cameraRules).toBe(2);
+});
