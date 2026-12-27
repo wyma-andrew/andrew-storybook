@@ -12,6 +12,7 @@ import { SCRIPT_ASSET_SCHEMA, STUDIO_KEY_OBJECT_LIMIT, STUDIO_LOCATION_LIMIT, sc
 import { CHARACTER_SCHEMA, BLOCKING_SCRIPT_LIMIT, blockingBeatSchema, blockingPlanInstructions, characterExtractionInstructions, validCharacters } from "../lib/3d-blocking-planner.ts";
 
 import { assetSchema, LANGUAGE_RULE, sceneSchema } from "../lib/production-3d/model.ts";
+import { repairSchema } from "../lib/production-3d/repair-contract.ts";
 import { spaceAnalyzerSchema, spaceAnalyzerPrompt } from "../lib/production-3d/space-analyzer.mjs";
 
 const token = process.env.DHAMMA_CODEX_WORKER_TOKEN?.trim();
@@ -240,7 +241,7 @@ createServer(async (request, response) => {
     const locationImage = locationJob && typeof input?.imageBase64 === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(input.imageBase64)
       ? Buffer.from(input.imageBase64, "base64") : undefined;
     const productionImages = productionJob && Array.isArray(input?.images) ? input.images.map((image: unknown) => typeof image === "string" ? Buffer.from(image, "base64") : Buffer.alloc(0)) : [];
-    const valid = productionJob ? (["assets", "location", "scenes"].includes(input?.action) && typeof input.prompt === "string" && input.prompt.length <= 250000 && (input.action !== "location" || productionImages.length >= 1 && productionImages.length <= 4 && productionImages.every((image: Buffer) => image.length <= maxImageBytes && image[0] === 255 && image[1] === 216))) : locationJob
+    const valid = productionJob ? (["assets", "location", "scenes", "repair"].includes(input?.action) && typeof input.prompt === "string" && input.prompt.length <= 250000 && (input.action !== "location" || productionImages.length >= 1 && productionImages.length <= 4 && productionImages.every((image: Buffer) => image.length <= maxImageBytes && image[0] === 255 && image[1] === 216))) : locationJob
       ? locationImage && locationImage.length <= maxImageBytes && locationImage[0] === 0xff && locationImage[1] === 0xd8
       : typeof input?.script === "string" && input.script.trim() && input.script.length <= BLOCKING_SCRIPT_LIMIT && validCharacters(input.characters) && (characterJob || input.characters.length > 0);
     if (!valid) {
@@ -274,7 +275,7 @@ createServer(async (request, response) => {
     const jobName = productionJob ? `Production ${input.action}` : assetJob ? "Script asset extraction" : locationJob ? "Audience chamber location analysis" : palaceJob ? "Palace director plan" : blockingJob ? "3D blocking plan" : "Character extraction";
     console.log(`Running ${jobName}`);
     const result = productionJob
-      ? await buildStructuredPlan(input.action === "assets" ? assetSchema(CHARACTER_SCHEMA.properties.characters) : input.action === "location" ? spaceAnalyzerSchema : sceneSchema, input.action === "location" ? spaceAnalyzerPrompt + "\n" + input.prompt : input.prompt, controller.signal, input.action === "location" ? productionImages : undefined, limit)
+      ? await buildStructuredPlan(input.action === "assets" ? assetSchema(CHARACTER_SCHEMA.properties.characters) : input.action === "location" ? spaceAnalyzerSchema : input.action === "repair" ? repairSchema : sceneSchema, input.action === "location" ? spaceAnalyzerPrompt + "\n" + input.prompt : input.prompt, controller.signal, input.action === "location" ? productionImages : undefined, limit)
       : locationJob
       ? await buildStructuredPlan(bimbisaraAnalyzerSchema, audienceChamberAnalyzerPrompt, controller.signal, locationImage)
       : blockingJob

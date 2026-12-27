@@ -1,5 +1,5 @@
 export type Issue = { title: string; expected?: string; actual: string; fix?: string };
-type Rule = [RegExp, (...parts: string[]) => [title: string, expected: string, actual: string, fix: string]];
+type Rule = [RegExp, (...parts: string[]) => [title: string, expected: string, actual: string, fix: string], code?: string];
 
 const CAMERA = "Change the camera.";
 const VIEW = "Change the camera if this matters in the shot.";
@@ -14,24 +14,24 @@ const aboutProp = (prop: string, actual: string): ReturnType<Rule[1]> => [prop, 
 
 // The wording is written in the staging, camera, continuity and location code, which the Flow prompt also uses.
 const RULES: Rule[] = [
-  [/^(.+): required in this shot but not visible\./, (name) => [name, "Visible in this shot", "Not visible in the 3D frame", "Change the camera before using this prompt."]],
-  [/^(.+): the (.+) must be visible in this shot, but the 3D blocking frame does not show it\./, (name, prop) => [`${name} · ${prop}`, `${prop} is visible in this shot`, "Not visible in the 3D frame", "Change the camera or the staging."]],
-  [/^(.+): too small or too hidden to recognize in this shot\./, (name) => [name, "Large and clear enough to recognize", "Too small or too hidden in the 3D frame", CAMERA]],
-  [/^(.+): planned more than once in this scene\./, (name) => [name, "Listed once in this scene", "Listed more than once", "Change this character under Staging to keep the first copy, or generate the scenes again."]],
-  [/^(.+): the planned location part does not exist\./, (name) => [name, "Placed at a part of this location", "The planned part does not exist here", "Choose an anchor under Staging."]],
-  [/^(.+): no clear supported position at (.+)\. Choose another/, (name, part) => [name, `Placed at ${part}`, "No clear, supported position there", PLACE]],
-  [/^(.+): planned at (.+), but the 3D blocking frame places them away from it\./, (name, part) => [name, `Placed at ${part}`, "Placed away from it in the 3D frame", PLACE]],
-  [/^(.+): planned at (.+), but the 3D blocking frame puts them on another level\./, (name, part) => [name, `On the same level as ${part}`, "On another level in the 3D frame", PLACE]],
-  [/^(.+): no level support is left where it was put down\./, (prop) => [prop, "Resting where it was put down", "No level surface is left there", HOLDING]],
-  [/^(.+): (.+) is placed on the spot where it was put down\./, (prop, name) => [prop, "Resting where it was put down", `${name} is on that spot`, "Move the character or change the holding."]],
-  [/^(.+): no clear level surface near (.+) to put it down\./, (prop, name) => [prop, `Put down near ${name}`, "No clear, level surface nearby", "Choose another anchor or placement, or change the holding."]],
-  [/^(.+): the planned (.+) is not in the 3D blocking frame\./, (name, prop) => [`${name} · ${prop}`, `${name} has the ${prop}`, "It is not in the 3D frame", "Change the holding or the prop."]],
-  [/^(.+): this shot is about it, but nobody in the scene holds it\./, (prop) => aboutProp(prop, "Nobody holds it")],
+  [/^(.+): required in this shot but not visible\./, (name) => [name, "Visible in this shot", "Not visible in the 3D frame", "Change the camera before using this prompt."], "hidden-character"],
+  [/^(.+): the (.+) must be visible in this shot, but the 3D blocking frame does not show it\./, (name, prop) => [`${name} · ${prop}`, `${prop} is visible in this shot`, "Not visible in the 3D frame", "Change the camera or the staging."], "hidden-prop"],
+  [/^(.+): too small or too hidden to recognize in this shot\./, (name) => [name, "Large and clear enough to recognize", "Too small or too hidden in the 3D frame", CAMERA], "small-subject"],
+  [/^(.+): planned more than once in this scene\./, (name) => [name, "Listed once in this scene", "Listed more than once", "Change this character under Staging to keep the first copy, or generate the scenes again."], "repeated-character"],
+  [/^(.+): the planned location part does not exist\./, (name) => [name, "Placed at a part of this location", "The planned part does not exist here", "Choose an anchor under Staging."], "missing-part"],
+  [/^(.+): no clear supported position at (.+)\. Choose another/, (name, part) => [name, `Placed at ${part}`, "No clear, supported position there", PLACE], "no-position"],
+  [/^(.+): planned at (.+), but the 3D blocking frame places them away from it\./, (name, part) => [name, `Placed at ${part}`, "Placed away from it in the 3D frame", PLACE], "off-anchor"],
+  [/^(.+): planned at (.+), but the 3D blocking frame puts them on another level\./, (name, part) => [name, `On the same level as ${part}`, "On another level in the 3D frame", PLACE], "off-level"],
+  [/^(.+): no level support is left where it was put down\./, (prop) => [prop, "Resting where it was put down", "No level surface is left there", HOLDING], "rest-unsupported"],
+  [/^(.+): (.+) is placed on the spot where it was put down\./, (prop, name) => [prop, "Resting where it was put down", `${name} is on that spot`, "Move the character or change the holding."], "rest-blocked"],
+  [/^(.+): no clear level surface near (.+) to put it down\./, (prop, name) => [prop, `Put down near ${name}`, "No clear, level surface nearby", "Choose another anchor or placement, or change the holding."], "rest-no-surface"],
+  [/^(.+): the planned (.+) is not in the 3D blocking frame\./, (name, prop) => [`${name} · ${prop}`, `${name} has the ${prop}`, "It is not in the 3D frame", "Change the holding or the prop."], "prop-omitted"],
+  [/^(.+): this shot is about it, but nobody in the scene holds it\./, (prop) => aboutProp(prop, "Nobody holds it"), "prop-unheld"],
   [/^Focus prop "(.+)" is not held in this scene; framing (.+) instead\.$/, (prop, name) => aboutProp(prop, `Nobody holds it, so the camera frames ${name}`)],
-  [/^(.+): the action needs (.+) free while holding the (.+)\. Change/, (name, hands, prop) => [`${name} · ${prop}`, freeHands(hands), `Holding the ${prop}`, HANDS]],
-  [/^(.+): this action is not checked against the held (.+), and the scene was planned with (.+) free\./, (name, prop, hands) => [`${name} · ${prop}`, freeHands(hands), `Holding the ${prop}, and the new action was not checked`, "Change the holding, or check by eye that the action works with the prop in hand."]],
+  [/^(.+): the action needs (.+) free while holding the (.+)\. Change/, (name, hands, prop) => [`${name} · ${prop}`, freeHands(hands), `Holding the ${prop}`, HANDS], "hands-busy"],
+  [/^(.+): this action is not checked against the held (.+), and the scene was planned with (.+) free\./, (name, prop, hands) => [`${name} · ${prop}`, freeHands(hands), `Holding the ${prop}, and the new action was not checked`, "Change the holding, or check by eye that the action works with the prop in hand."], "hands-unchecked"],
 
-  [/^(.+): offered prop is out of reach\.$/, (name) => [name, "Close enough to offer the prop", "The other character is out of reach", "Move one of them closer under Staging."]],
+  [/^(.+): offered prop is out of reach\.$/, (name) => [name, "Close enough to offer the prop", "The other character is out of reach", "Move one of them closer under Staging."], "offer-reach"],
   [/^(.+): moved within reach to offer the prop\.$/, (name) => [name, "Stays at the planned spot", "Moved closer to offer the prop", EYE]],
   [/^(.+): shifted slightly from the previous scene to fit this pose\.$/, (name) => [name, "Same position as in the previous scene", "Moved slightly to fit this pose", EYE]],
   [/^(.+): previous position does not fit this pose; repositioned\.$/, (name) => [name, "Same position as in the previous scene", "Moved, because this pose does not fit there", EYE]],
@@ -49,18 +49,18 @@ const RULES: Rule[] = [
   [/^(.+): prop has no handheld description; prop omitted\.$/, (name) => [name, "Holds the planned prop", "The prop has no handheld settings, so it is not drawn", "Add the prop's handheld settings in Assets."]],
   [/^(.+): cannot hold a prop while lying down; prop omitted\.$/, (name) => [name, "Holds the planned prop", "Not drawn, because the character is lying down", "Change the holding or the pose."]],
   [/^(.+): prop is already held by another actor; prop omitted\.$/, (name) => [name, "Holds the planned prop", "Another character already holds it", HOLDING]],
-  [/^(.+): pose "(.+)" not supported yet; using stand\.$/, (name, pose) => [name, `Pose: ${pose}`, "Drawn standing, because this pose is not supported", "Choose another pose under Staging."]],
+  [/^(.+): pose "(.+)" not supported yet; using stand\.$/, (name, pose) => [name, `Pose: ${pose}`, "Drawn standing, because this pose is not supported", "Choose another pose under Staging."], "pose-unknown"],
   [/^(.+): missing anchor; searching walking surfaces\.$/, (name) => [name, "Placed at a part of this location", "The planned part is missing, so another surface was used", "Choose an anchor under Staging."]],
-  [/^(.+): sit-seat without a usable level seat; using sit-floor\.$/, (name) => [name, "Sits on a seat", "Drawn sitting on the floor, because there is no usable seat", "Choose a seat or another pose under Staging."]],
-  [/^(.+): seat cannot support folded legs; using sit-seat\.$/, (name) => [name, "Sits with folded legs", "Drawn with the legs down, because the seat is too small", "Choose a larger seat or another pose under Staging."]],
+  [/^(.+): sit-seat without a usable level seat; using sit-floor\.$/, (name) => [name, "Sits on a seat", "Drawn sitting on the floor, because there is no usable seat", "Choose a seat or another pose under Staging."], "no-seat"],
+  [/^(.+): seat cannot support folded legs; using sit-seat\.$/, (name) => [name, "Sits with folded legs", "Drawn with the legs down, because the seat is too small", "Choose a larger seat or another pose under Staging."], "seat-small"],
   [/^(.+): faces the surface underfoot; using the anchor direction\.$/, (name) => [name, "Faces the planned target", "The target is the surface underfoot, so another direction was used", EYE]],
   [/^(.+): seat orientation limits the intended facing direction\.$/, (name) => [name, "Faces the planned target", "Faces the way the seat faces", EYE]],
   [/^(.+): turned to keep the folded legs on the seat\.$/, (name) => [name, "Faces the planned target", "Turned so the folded legs stay on the seat", EYE]],
   [/^(.+): seat is too small for full hip contact\.$/, (name) => [name, "Sits fully on the seat", "The seat is too small", EYE]],
   [/^(.+): folded legs are not fully supported by a level surface\.$/, (name) => [name, "Folded legs rest on a level surface", "Part of the legs has no support", EYE]],
   [/^(.+): ground contact unresolved\.$/, (name) => [name, "Feet or body touch the ground", "The contact could not be confirmed", EYE]],
-  [/^(.+): intersects (.+)\.$/, (name, part) => [name, `Clear of ${part}`, `Goes into ${part}`, PLACE]],
-  [/^(.+) overlap\.$/, (names) => [names, "Clear space between them", "They overlap", "Move one of them under Staging."]],
+  [/^(.+): intersects (.+)\.$/, (name, part) => [name, `Clear of ${part}`, `Goes into ${part}`, PLACE], "intersects"],
+  [/^(.+) overlap\.$/, (names) => [names, "Clear space between them", "They overlap", "Move one of them under Staging."], "overlap"],
 
   [/^(.+): body obstructed\.$/, (name) => [name, "Body is in clear view", "More than a third of it is hidden", VIEW]],
   [/^(.+): hands obstructed\.$/, (name) => [name, "Hands are in clear view", "The hands are hidden", VIEW]],
@@ -77,7 +77,7 @@ const RULES: Rule[] = [
   [/^Over-shoulder shot requires a second character; using medium framing\.$/, () => ["Camera", "Over-shoulder shot", "Medium shot, because there is no second character", "Choose another shot type, or generate the scenes again."]],
   [/^Expected shot region is cropped\.$/, () => ["Camera", "The whole subject fits the frame", "Part of it is cropped", VIEW]],
   [/^Expected subject is too (small|large) for this shot size\.$/, (size) => ["Camera", "The subject fills the frame as this shot size needs", `The subject is too ${size}`, VIEW]],
-  [/^Camera intersects scene geometry\.$/, () => ["Camera", "Clear of objects and people", "Inside an object or a person", CAMERA]],
+  [/^Camera intersects scene geometry\.$/, () => ["Camera", "Clear of objects and people", "Inside an object or a person", CAMERA], "camera-inside"],
   [/^Camera crosses the dialogue axis\.$/, () => ["Camera", "Stays on one side of the two speakers", "On the other side, so they may seem to swap places", VIEW]],
   [/^Camera adjusted to the actual location bounds; framing revalidated\.$/, () => ["Camera", "At the planned distance", "Moved to stay inside the location", VIEW]],
 
@@ -119,11 +119,26 @@ export function explain(message: string): Issue {
 
 const FRAME_FAILED: Issue = { title: "3D frame", expected: "Drawn and checked", actual: "Could not be drawn, so nothing in this shot was checked", fix: "Reload the page. If it fails again, check that the browser can show 3D." };
 
-/** Everything that keeps the shot from being ready. Staging can join two reasons in one message. */
-export function mustFix({ failed, missing, reasons }: { failed: boolean; missing: string[]; reasons: string[] }): Issue[] {
+/** The code of a message that can block a shot, and the names in it. */
+export function issueCode(message: string): { code: string; names: string[] } | null {
+  for (const [pattern, , code] of RULES) {
+    const match = code && pattern.exec(message);
+    if (match) return { code, names: match.slice(1) };
+  }
+  return null;
+}
+
+type Blocking = { failed: boolean; missing: string[]; reasons: string[] };
+
+/** One message per reason the shot is not ready. Staging can join two reasons in one message. */
+export function blockingMessages({ missing, reasons }: Omit<Blocking, "failed">): string[] {
+  return [...missing.map((name) => `${name}: required in this shot but not visible.`), ...reasons.flatMap((text) => text.split(/(?<=(?:an anchor|or placement)\.) /))];
+}
+
+/** Everything that keeps the shot from being ready. */
+export function mustFix({ failed, missing, reasons }: Blocking): Issue[] {
   if (failed) return [FRAME_FAILED, ...reasons.map(explain)];
-  return [...missing.map((name) => explain(`${name}: required in this shot but not visible.`)),
-    ...reasons.flatMap((text) => text.split(/(?<=(?:an anchor|or placement)\.) /)).map(explain)];
+  return blockingMessages({ missing, reasons }).map(explain);
 }
 
 const key = (issue: Issue) => `${issue.title}\n${issue.expected ?? issue.actual}`;

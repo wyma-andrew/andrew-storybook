@@ -456,7 +456,7 @@ The user asked for minimal, generic fixes to the five problems above, checked ag
 - A marked actor who no longer fits may shift up to 1 m, with a warning. Newcomers place themselves around marked actors.
 - An offer between two characters further than 1.45 m apart moves the giver within reach, never the recipient. It warns when no clear spot exists. This also applies to unmarked actors.
 - **A held prop can be the focus.** A close-up frames the prop's world-space bounds; a medium shot frames the holder with the whole prop. The holder's head may leave a prop close-up. If nobody holds the focused prop, the old fallback stays and a warning says so.
-- **Hand conflicts are reported, never repaired.** The director states `freeHands` for each action and the prop's grip decides the conflict. Holder changes without a preceding offer, and props that stop being held, are also reported. Rejected: detecting actions by keywords, which would be story- and language-specific.
+- **Hand conflicts are reported, never repaired.** ("Never repaired" is superseded on 2026-12-26 by Controlled AI Repair; hand conflicts themselves wait for its Phase 2.) The director states `freeHands` for each action and the prop's grip decides the conflict. Holder changes without a preceding offer, and props that stop being held, are also reported. Rejected: detecting actions by keywords, which would be story- and language-specific.
 - **English** is required by the director instruction and schema descriptions for actions and lighting. Narrative and dialogue stay in the original language. Text in another script is reported and still enters the prompt unchanged; it is not translated or rejected, because rejecting it would waste a paid run. The check is by script, so another Latin-script language is not caught.
 - **Lighting** repeats the last established text for that location unless `lightingChanges` is true. If none exists, the prompt uses the lighting sentences from the approved location summary. An empty scene field is therefore valid.
 
@@ -710,7 +710,7 @@ Requested by the user after the location prompt audit and manual Flow results. A
 
 **A matched object is described by its version.** `objectDesign` reads the version's design group, then part notes, for the object reference prompt and the Flow attachment. The prop keeps its name and script description in Assets. An image shared by all locations is still described by its prop.
 
-**Hand conflicts block the shot that shows them.** This closes the open item about joined palms while both hands hold the pot. `handConflicts` marks a shot "Needs review" and starts its prompt with REVIEW REQUIRED. The plan is still never repaired.
+**Hand conflicts block the shot that shows them.** This closes the open item about joined palms while both hands hold the pot. `handConflicts` marks a shot "Needs review" and starts its prompt with REVIEW REQUIRED. The plan is still never repaired. (Superseded on 2026-12-26 by Controlled AI Repair.)
 
 - `freeHands` covers a whole scene, so a declared shot counts only when it has an `unshown` part and is framed on the holder. Any declared part counts, not only a hand gesture: telling them apart would need the keyword detection rejected earlier. A false review is accepted over a missed conflict.
 - The scene-level warning is unchanged and still appears for the other shots of the scene.
@@ -972,6 +972,34 @@ Status: requested by the user. Display only: which messages block a shot, the Fl
 - A frame that cannot be drawn now has its own Must fix card. Before, the shot said "Needs review" without a reason in the Flow panel.
 - In the 3D Locations step every note is "Check", also for an incomplete analysis, because "Use anyway" is allowed there. Its "Needs review" label stays.
 
+## 2026-12-26 — Controlled AI Repair
+
+Status: policy approved by the user. It supersedes "the plan is never repaired". Only a proof of concept exists, as a patch in `../ai-storybook-artifacts/2026-12-26-shot-repair-poc/`. Nothing is in the app yet.
+
+- **AI chooses names, code computes positions.** A repair may change only `shot.view`, and an actor's `partId`, `placement` and `pose`. `view` is a word such as "left" or "high" that the camera compiler resolves, so AI never writes camera numbers. Manual cameras and edited fields are not touched.
+- **Scope:** character placement, pose compatibility, and visibility of required characters and props. Holding and hand conflicts wait for Phase 2, and are still only reported.
+- At most two requests per scene. A view is tried before staging. Staging is judged on every shot of the scene and against the neighbouring scenes.
+- **A clean result is not enough.** Removing a person, a prop, a free hand or a declared gesture, or changing the shot type, also clears a warning. Every field outside the allowlist must therefore be unchanged.
+- **A repair may not make the picture worse.** The first accepted view showed the prop but left the people tiny, and another hid a character behind a wall. Neither is a blocking message, so candidates that newly add such a note are refused. Accepted consequence: some scenes stay unresolved although every blocking check would pass.
+- A character may not be moved away from the landmark the plan names, nor may a wrong position be fixed by renaming the landmark.
+- A failed repair leaves the plan as it was. A candidate needs the user's approval and the same project revision. Approval is always needed, because saved plans do not record which fields a person edited.
+- Rejected: letting AI edit camera coordinates, and repairing later scenes automatically. A change that breaks a neighbouring scene is refused.
+
+- **A repair may not make a required person small in a wide shot.** The visual review found a candidate that showed both people by moving back until the shot's subject fell from 32% to 12% of the frame height. The compiler's existing 14% note now refuses it. Someone who was already that small, such as a distant seated figure, does not. Accepted consequence: a deep wide shot that newly makes a person small is refused even when it would suit the story.
+
+After the review, 4 of 5 synthetic scenes and 1 of 3 saved scenes have an accepted candidate, from 10 requests in total. The user accepted the proof of concept provisionally; production integration is not approved.
+
+## 2026-12-26 — Diagnose before repairing
+
+Status: direction set by the user. Investigation only; nothing is in the app. Report: `../ai-storybook-artifacts/2026-12-26-repair-diagnosis/`.
+
+- **The goal is to find the cause of a Must fix, not only to clear it.** Only an AI planning error may be repaired by AI. A code bug gets a reproduction, a root cause and a test, and the plan stays as it is. Missing data, unsupported actions and unknown causes are reported as such.
+- **Corrects the repair test above.** Of its eight scenes, two were planning errors, and none of the three saved ones. Three of the five accepted repairs changed a plan that was reasonable: one had lost its travel record in an older format, and two asked for sitting on a platform edge, which staging does not support.
+- A message does not name its cause. "Planned at X but placed away from it" came from old data in one scene and from an occupied step in another. A camera message hid a staging bug.
+- **Bug, fixed on 2026-12-27** (see "Elevation of a placement"): staging took the highest standing surface above a point, so someone planned beside a ground-floor pillar under a mezzanine was put on the mezzanine, with no message.
+- **Open limit:** the camera search looks further only when a character is hidden, not a required prop. Usable cameras exist for the arrival shot, so the hidden pot is not a physical limit. Retrying for props alone finds a camera that makes people too small.
+- **Failed repair is not evidence of a code bug.** A code bug needs a plan that meets its preconditions and a drawn result that contradicts it. Without proof of one cause the answer is unknown.
+
 ## 2026-12-27 — Elevation of a placement
 
 Status: approved by the user. Corrects staging, which took the highest standing surface above a point: someone planned beside a ground-floor pillar under a mezzanine was put on the mezzanine, with no message.
@@ -984,6 +1012,18 @@ Status: approved by the user. Corrects staging, which took the highest standing 
 - Plans, saved positions and geometry are unchanged. All 15 saved validation scenes and every tested placement in the 12 single-storey location files gave identical staging. Live projects were not checked.
 - Browser check: people beside ground pillars stand under the mezzanine, a placement on it is unchanged, and seven frames of three saved scenes are pixel-identical. Two people 20 m apart in one wide shot are now "Needs review" because one is too small, which the wrong floor had hidden behind another message.
 
+## 2026-12-27 — Diagnosis-first proof of concept
+
+Status: approved as an experiment; see "Diagnosis and repair in the Storyboard" below. Patch, cases and results: `../ai-storybook-artifacts/2026-12-27-diagnosis-poc/`.
+
+- **A cause needs proof by experiment, not by message.** The check changes one thing on a copy and looks whether the finding goes away. A planning error needs both a plan that contradicts saved facts and an allowed change that puts it right. Otherwise the answer is unknown.
+- **The defect rules do not use the staging's own surface lookup.** Sharing it would hide a defect there. They also run when nothing was reported, because the wrong-floor bug had no message.
+- A better camera that the automatic search missed is only a suspected defect. A defect is confirmed when the drawn result contradicts a plan that nothing prevents, and it is reported with the fewest parts that reproduce it.
+- Repair waits while the scene has a confirmed defect or a missing record, because the same pipeline judges the repair. It may change only the fields the diagnosis names.
+- Hand conflicts stay unknown: the director may keep a conflict on purpose, so the plan alone does not prove an error.
+- It found one bug in the app, the side of a landmark measured along the wrong axis. Fixed in the next section.
+- Known gaps: a wrong storey beside a hanging landmark is not detected, and a defect in a tight place is reported as unknown.
+
 ## 2026-12-27 — The side of a landmark follows its front
 
 Status: approved by the user. `stageScene` measured the edge along the part's own width and depth, then turned by `frontDeg`. Where the two directions differ, a person in front of a 22 m parapet stood 10.9 m away and the shot needed review.
@@ -994,3 +1034,19 @@ Status: approved by the user. `stageScene` measured the edge along the part's ow
 - The diagnosis rules stayed frozen. The false reports are gone, and a real planning error at the same parapet still goes to repair.
 - The test cases the diagnosis misses are listed apart in `../ai-storybook-artifacts/2026-12-27-landmark-side-fix/`: seven silent ones at hanging landmarks, and eleven reported as unknown.
 - Browser check: a guard planned in front of the parapet now stands beside it, and five frames of two saved scenes are pixel-identical. The 18 warnings at the two distant courtyard buildings were there before: the buildings lie 10 m outside the ground, so nobody can stand by them.
+
+## 2026-12-27 — Diagnosis and repair in the Storyboard (experimental)
+
+Status: V1, approved by the user as an experimental feature. The diagnosis rules, limits and test cases are those of the proof of concept.
+
+- **Permanent requirement from the user: every solution is generic, reusable, metadata-driven and story-independent.** A rule reads plan fields, part data and geometry, never a story, place, character or project name.
+
+- **A person starts every step.** "Find the cause" runs in the browser without AI. "Create AI repair" is offered only for a proven planning error, with at most two requests per press. "Approve and save" is the only step that changes the plan. Diagnosis and repair are separate buttons, so nobody spends an AI request to learn that the cause is something else.
+- **Only planning errors reach AI.** A code defect gets a bug report to copy, with evidence and the data to reproduce it, and no script, action or dialogue. Older data, unsupported actions and unknown causes get an explanation. A missing travel record is only explained, not filled in, as the user asked.
+- **The server checks an approval again.** It cannot draw frames, so it trusts the browser for what a frame shows. It repeats everything else: allowed fields, story intent, continuity, new staging problems, and the project revision. It takes the list of changes, never a finished scene.
+- A person's changes of part, placement or pose are now recorded in `edited`, and a repair leaves those fields alone. Older edits are not marked, so the panel says so. A manual camera value, or Reset, removes a view chosen by a repair.
+- A result belongs to one scene and one revision. Any saved edit discards it and stops a running request.
+- The panel appears only in scenes with a known problem, so a defect without any message is not looked for in scenes that look ready.
+- The worker has a new job, `repair`. An older running worker answers 400, and the app then asks to restart it.
+- **What was validated with stand-ins:** the browser check ran a copy of the app with a file in place of the database, no sign-in, and a fixed AI answer. Route tests mock the database and the worker. So saving through Supabase and its access rules was not exercised for the new actions.
+- **What is not verified:** how the real AI answers a repair request sent from the app, how often its answers pass the checks, and how long they take. Live projects were not checked. The user validates these next through the normal website.

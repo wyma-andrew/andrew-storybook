@@ -8,6 +8,8 @@ import { productionFrom, mergeScenes, planContext, HANDS_RULE, LANGUAGE_RULE, LO
 import { compileSpace, isEmptySpace, locationLighting } from "@/lib/production-3d/space.js";
 import { HOLDS, normalizeHandheld } from "@/lib/production-3d/pose-contacts.js";
 import { needsHeldHand, settleProps } from "@/lib/production-3d/continuity.js";
+import { applyApprovedRepair } from "@/lib/production-3d/apply-repair";
+import { RULES as REPAIR_RULES } from "@/lib/production-3d/repair";
 import { activateVersion, activeVersion, approvedLocationReference, associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
 
 export const maxDuration = 300;
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
   const storage = db.storage.from(bucket);
   const uploaded: string[] = [];
   try {
-    const job = async (action: "assets" | "location" | "scenes", prompt: string, images?: string[]) => {
+    const job = async (action: "assets" | "location" | "scenes" | "repair", prompt: string, images?: string[]) => {
       const config = await dhammaCodexConfig(user);
       if (!config) throw Error("Terminal CLI is unavailable for this account.");
       return runProductionJob(config, action, prompt, request.signal, images);
@@ -240,7 +242,9 @@ export async function POST(request: Request) {
       case "edit-shot":
         if (!shot) throw Error("Shot not found.");
         for (const [key, min, max] of [["yaw", -180, 180], ["height", -2, 8], ["distance", 0.1, 5], ["fov", 0, 100]] as const) {
-          if (typeof body[key] === "number" && Number.isFinite(body[key])) shot[key] = Math.max(min, Math.min(max, body[key]));
+          if (typeof body[key] !== "number" || !Number.isFinite(body[key])) continue;
+          shot[key] = Math.max(min, Math.min(max, body[key]));
+          delete shot.view;
         }
         if (typeof body.master === "boolean") shot.master = body.master;
         if (SHOT_TYPES.includes(body.type)) shot.type = body.type;
@@ -258,6 +262,8 @@ export async function POST(request: Request) {
         if (!actor) throw Error("Actor not found.");
         scene!.actors = scene!.actors.filter((item) => item === actor || item.characterId !== actor.characterId);
         if (typeof body.partId === "string" || typeof body.placement === "string") delete actor.mark;
+        const chosen = (["partId", "placement", "pose"] as const).filter((key) => typeof body[key] === "string" && body[key] !== actor[key]);
+        if (chosen.length) actor.edited = [...new Set([...actor.edited ?? [], ...chosen])];
         for (const key of ["partId", "pose", "facingId", "placement"] as const) if (typeof body[key] === "string") actor[key] = body[key].slice(0, 100);
         // A walk still arrives at its new anchor. Anyone else now stands where the operator put them.
         if ((typeof body.partId === "string" || typeof body.placement === "string") && actor.pose !== "walk") delete actor.travel;
@@ -273,6 +279,14 @@ export async function POST(request: Request) {
         if ((typeof body.pose === "string" || body.held !== undefined) && !scene!.actors.some((item) => needsHeldHand(item, production.props))) for (const item of scene!.shots) delete item.unshown;
         break;
       }
+      case "repair": {
+        if (!scene || typeof body.prompt !== "string" || !body.prompt.startsWith(REPAIR_RULES)) throw Error("Invalid repair request.");
+        return NextResponse.json({ patch: await job("repair", body.prompt) });
+      }
+      case "apply-repair":
+        if (!scene) throw Error("Scene not found.");
+        production.scenes = applyApprovedRepair(production, scene.id, body.changes, body.approved === true).scenes;
+        break;
       case "upload-result":
         if (!shot) throw Error("Shot not found.");
         shot.result = await upload();

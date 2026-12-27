@@ -45,7 +45,9 @@ and earlier experiments are in `history/`, especially
 - The active location version decides how a place and its matched objects look, for the director, object reference prompts and Flow attachments. The script description is context only. Scenes keep their pinned version.
 - A spot beside a landmark that does not fit moves up to 1 m, never to another surface first. An `on` placement that does not fit moves to the nearest clear spot on the same surface; if none fits, or it ends off the surface, the shot is "Needs review". Surfaces of 6 m or more keep the older rules. A character still away from the planned landmark makes the shot "Needs review". Saved positions are flagged, not moved. Only a walk, or stepping up to offer a prop, may end beside a surface planned `on`.
 - A prop at rest (`hold: rest`) lies beside its owner on a level surface, occupies no hand and keeps its saved `spot` in later scenes there. Without a valid spot the shot is "Needs review". It is shown only in scenes that include its owner. One director run chose it by itself. Its shots show the moment after putting down, never the movement, and the prompt and `HANDS_RULE` say so.
-- A shot that shows a declared gesture while the holder's hands are full is "Needs review", and its prompt says not to generate. Rewording the action leaves it "Needs review" as unchecked; a change of holding or a new director plan clears it. The plan is never repaired.
+- A shot that shows a declared gesture while the holder's hands are full is "Needs review", and its prompt says not to generate. Rewording the action leaves it "Needs review" as unchecked; a change of holding or a new director plan clears it. Hand conflicts are not repaired yet.
+- Every solution must be generic, reusable, metadata-driven and story-independent. No rule may name a story, place, character or project.
+- Diagnosis and AI repair V1 are in the Storyboard as an experiment. Tested only with a stand-in database and AI answer; real AI behavior is not verified. Staging edited by hand before V1 is not marked, so a repair cannot recognize it. A person starts each step: "Find the cause" uses no AI, "Create AI repair" appears only for a proven planning error, and only "Approve and save" changes the plan. AI may change a shot's named view and an actor's part, placement or pose, never camera numbers or anything the story needs. At most two requests per scene, and the user approves every candidate. The cause is diagnosed first: only AI planning errors are repaired by AI. Code bugs, missing data, unsupported actions and unknown causes are reported, and a valid plan is never changed to hide them.
 - The planned landmark decides the storey: someone beside a ground pillar stays under the mezzanine. A character drawn 1.8 m or more from the planned level is "Needs review". Known limitation: a smaller wrong height is not flagged.
 - Review messages are cards with Expected, Actual and Fix, in two levels: "Must fix" blocks the shot, "Check" does not. No High, Medium or Low. A new or reworded message needs a rule in `review-issues.ts`; a test fails without it.
 - "Needs review" also covers a frame that could not be drawn, a character planned twice in a scene, a drawn pose that is not the planned one, a subject too small to recognize, a required prop the frame does not show, and broken staging. Required follows the shot's structure, never words in the action. Framing notes do not block a shot. Four legacy Pilot shots (S2.1, S2.2, S4.1, S4.2) lack the water pot but cannot be flagged, because their plan has no holding.
@@ -215,8 +217,11 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
-- 2026-12-27: The side of a landmark is measured where its front faces, not along its own width and depth.
 - 2026-12-27: Placements keep the storey of their landmark; another storey is Needs review.
+- 2026-12-27: The side of a landmark is measured where its front faces, not along its own width and depth.
+- 2026-12-27: Diagnosis and AI repair added to the Storyboard as an experiment that a person starts.
+- 2026-12-26: Diagnosis comes before repair; only AI planning errors go to AI.
+- 2026-12-26: Controlled AI Repair supersedes "the plan is never repaired". Proof of concept only.
 - 2026-12-26: Must fix and Check cards replace the "Needs review:" line and the "Review warnings" list.
 - 2026-12-26: A shot is ready only when its frame was drawn and checked. Failed frames, repeated
   characters, substituted poses and people off their planned surface are "Needs review". Project access

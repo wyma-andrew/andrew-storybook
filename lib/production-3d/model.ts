@@ -17,8 +17,8 @@ export type Location = { id: string; name: string; description: string; referenc
 export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: number; grip: "two-hands" | "one-hand"; color: string };
 /** `spot` is where a resting prop lies: x, z, yaw in radians, and the height when another storey is above it. */
 export type HeldProp = { propId: string; hold: string; spot?: [number, number, number, number?] };
-export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] } };
-export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
+export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] }; edited?: string[] };
+export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[] };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
 export type ProductionStep = typeof PRODUCTION_STEPS[number];

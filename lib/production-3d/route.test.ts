@@ -31,6 +31,8 @@ vi.mock("@/lib/supabase/route", () => ({ supabaseRoute: async () => ({
 import { POST } from "@/app/api/visual-continuity/production/route";
 import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
 import { handConflicts } from "./continuity.js";
+import { CASES } from "./diagnose.cases";
+import { RULES } from "./repair";
 import { LANGUAGE_RULE, mergeScenes, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
 import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
@@ -456,4 +458,45 @@ it("keeps every location when analyses finish side by side, in any order", async
   expect((await late).status).toBe(400);
   expect(saved()[0].versions).toHaveLength(1);
   mock.job.mockReset();
+});
+
+it("asks for a repair without saving, and saves one only after approval", async () => {
+  const production = structuredClone(CASES.find((item) => item.name === "standing on a platform full of sacks")!.production);
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 3, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const post = async (action: string, details: Record<string, unknown> = {}, revision = mock.row.revision) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision, action, sceneId: "s", ...details }) }));
+    return { status: response.status, payload: await response.json() };
+  };
+  const before = structuredClone(mock.row), calls = mock.job.mock.calls.length;
+  expect((await post("repair", { prompt: "Write a poem." })).payload.error).toBe("Invalid repair request.");
+  expect((await post("repair", { prompt: `${RULES}\nData: {}` }, 2)).status).toBe(409);
+  expect(mock.job.mock.calls.length).toBe(calls);
+  mock.job.mockResolvedValueOnce({ outcome: "cannot_repair", reason: "No.", changes: [] });
+  expect((await post("repair", { prompt: `${RULES}\nData: {}` })).payload.patch.outcome).toBe("cannot_repair");
+  expect(mock.job.mock.calls.at(-1)?.[1]).toBe("repair");
+  const changes = [{ target: "actor", id: "p", field: "placement", value: "in-front" }];
+  expect((await post("apply-repair", { changes })).payload.error).toContain("approve");
+  expect((await post("apply-repair", { changes, approved: true }, 2)).status).toBe(409);
+  expect(mock.row).toEqual(before);
+  expect((await post("apply-repair", { changes, approved: true })).status).toBe(200);
+  expect(mock.row.revision).toBe(4);
+  const actor = () => productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].actors[0];
+  expect(actor()).toMatchObject({ placement: "in-front", partId: production.scenes[0].actors[0].partId });
+  expect(actor().edited).toBeUndefined();
+});
+
+it("marks staging a person chose, so a repair leaves it alone", async () => {
+  const production = structuredClone(CASES.find((item) => item.name === "standing on a platform full of sacks")!.production);
+  production.scenes[0].shots[0].view = "left";
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const run = async (action: string, details: Record<string, unknown>) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, sceneId: "s", ...details }) }));
+    expect(response.status).toBe(200);
+    return productionFrom((mock.row as unknown as BlockingProject).state).scenes[0];
+  };
+  expect((await run("edit-actor", { characterId: "p", placement: "on" })).actors[0].edited).toBeUndefined();
+  await run("edit-actor", { characterId: "p", placement: "left" });
+  expect((await run("edit-actor", { characterId: "p", pose: "kneel" })).actors[0].edited).toEqual(["placement", "pose"]);
+  expect((await run("edit-shot", { shotId: "1", type: "wide" })).shots[0].view).toBe("left");
+  expect((await run("edit-shot", { shotId: "1", yaw: 0 })).shots[0].view).toBeUndefined();
 });

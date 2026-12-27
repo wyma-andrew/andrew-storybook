@@ -157,11 +157,12 @@ function requestLongJob(config: WorkerConfig, path: string, body: string, signal
   });
 }
 
-export async function runProductionJob(config: WorkerConfig, action: "assets" | "location" | "scenes", prompt: string, signal: AbortSignal, images?: string[]) {
+export async function runProductionJob(config: WorkerConfig, action: "assets" | "location" | "scenes" | "repair", prompt: string, signal: AbortSignal, images?: string[]) {
   const limit = action === "location" ? LOCATION_JOB_TIMEOUT_MS : JOB_TIMEOUT_MS;
   const { status, body } = await requestLongJob(config, "production-3d", JSON.stringify({ action, prompt, images }), AbortSignal.any([signal, AbortSignal.timeout(limit + 20_000)]));
   if (status === 200) return JSON.parse(body);
   if (status === 409) throw Error("Terminal CLI worker is busy with another job. Try again when it finishes. If locations always fail together, restart the worker.");
   if (status === 504) throw Error(`${JSON.parse(body).error} Try again, or choose a faster model or a lower effort in Terminal CLI.`);
+  if (status === 400 && action === "repair") throw Error("Restart the Terminal CLI worker to enable AI repair.");
   throw Error(status === 404 ? "Restart the Terminal CLI worker to enable generic 3D." : `Terminal CLI worker returned ${status}.`);
 }

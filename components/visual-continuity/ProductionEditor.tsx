@@ -10,6 +10,7 @@ import { Button, MiniButton, LinkButton } from "@/components/ui/Button";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
+import { ShotDiagnosis } from "@/components/visual-continuity/ShotDiagnosis";
 import { showRenameDialog } from "@/components/RenameDialog";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
@@ -306,7 +307,7 @@ function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { 
   useEffect(() => {
     const element = container.current;
     if (!element || !version) return;
-    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
+    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
     if (renderedKey.current === key) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -490,6 +491,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
   const blocking = mustFix({ failed: Boolean(version) && frameDrawn && !activeFrame.observation, missing, reasons: [...(activeFrame.observation ? reviewReasons(activeFrame.observation) : []), ...conflicts] });
   const status = shotStatus({ located: Boolean(version), review: conflicts.length > 0 || (frameDrawn ? needsReview(activeFrame.observation) : undefined), final: Boolean(current?.shot.result) });
+  const sceneNeedsReview = Boolean(current && version) && (blocking.length > 0 || current.scene.shots.some((shot) => reviews[shot.id] || handConflicts(production, current.scene, shot).length > 0));
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
@@ -945,6 +947,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 {blocking.length > 0 && <ul role="alert" className="space-y-2">{blocking.map((issue, index) => <IssueCard key={index} level="Must fix" issue={issue} />)}</ul>}
                 {unreferenced.length > 0 && <p className="text-xs text-warn">No character reference image: {unreferenced.join(", ")}.</p>}
               </div>}
+              {sceneNeedsReview && <ShotDiagnosis key={`${current.scene.id}-${project.revision}`} project={project} production={production} sceneId={current.scene.id} busy={busy} log={logTerminalEvent}
+                onApprove={async (changes) => {
+                  const saved = await run("apply-repair", { sceneId: current.scene.id, changes, approved: true });
+                  if (saved) toast.success("Repair saved");
+                  return saved;
+                }} />}
               <div className="grid gap-2 border-t border-line pt-3">
                 <Upload area disabled={busy} label={current.shot.result ? "Drop a new final image here to replace it" : "Drop final image here"} onUpload={(image) => run("upload-result", { sceneId: current.scene.id, shotId: current.shot.id, image })} />
                 {current.shot.result && <Button variant="ghost" size="sm" disabled={busy} onClick={() => changePreview("final")}>View final image</Button>}
