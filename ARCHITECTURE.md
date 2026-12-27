@@ -71,7 +71,7 @@ app/
 
 components/
   Frame.tsx                    Standalone page shell for sign-in/sign-up only (no Sidebar)
-  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Buddha Stories, Tools (`/tools`: Voices, Video Cutter via `components/other-tools.ts`), Users (`/admin`).
+  Sidebar.tsx                  Persistent left nav: Movie Recap, Stories, Buddha Stories, Tools (`/tools`: Voices, Video Cutter via `components/other-tools.ts`; admins only), Users (`/admin`).
                                Collapsible rail from md up; off-canvas Drawer below md
   MobileNav.tsx                Mobile drawer open state + the md:hidden hamburger button
                                (rendered by TopBar and ChapterHeader)

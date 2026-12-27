@@ -1,5 +1,20 @@
 Covers: app/(app)/**, app/page.tsx, app/sign-in/page.tsx, app/sign-up/page.form.tsx, app/api/(story)/**, lib/spoosh.ts (Spoosh keys), lib/supabase/middleware.ts (auth redirects), route.pathname redirects, components/Sidebar.tsx, components/other-tools.ts, components/MobileNav.tsx, components/Frame.tsx, components/ui/Layout.tsx (TopBar), components/ChapterHeader.tsx (header layout only)
 
+## 2026-12-28 — Tools is for admins only
+
+**Decision, requested by the user:** the sidebar's Tools entry and the `/tools`
+grid show only to admins (`profiles.is_admin` or `ADMIN_EMAILS`); anyone else
+opening `/tools` goes to `/no-access`. This supersedes "Other shows only if at
+least one is enabled" in the 2026-11-11 entry. An admin still sees only the
+tools whose feature is on for their account.
+
+**Consequence:** the tool pages keep their feature gates, so a non-admin with
+Movie Recap or Voice Lab can still open `/video-cutter` or `/labs/voice` by URL,
+and an account with only Voice Lab still lands on `/labs/voice`.
+
+The gate sits in the `tools/(admin)` route group, not `tools/layout.tsx`, so
+the old `/tools/visual-continuity` redirects keep working for non-admins.
+
 ## 2026-12-19 — Retired tools
 
 The Tools grid and feature landing order exclude the retired Translate, Transcript, and Splitter tools.

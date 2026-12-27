@@ -38,7 +38,7 @@ function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
   const { data: me } = useRead((api) => api("auth/me").GET());
   const items = [
     ...VISIBLE_NAV_ITEMS.filter((item) => me?.features[item.feature]),
-    ...(OTHER_TOOLS.some((tool) => me?.features[tool.feature]) ? [OTHER_ITEM] : []),
+    ...(me?.isAdmin && OTHER_TOOLS.some((tool) => me.features[tool.feature]) ? [OTHER_ITEM] : []),
     ...(me?.isAdmin ? [ADMIN_ITEM] : []),
   ];
 

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { isAdminUser } from "@/lib/api/auth-guard";
 import { getSessionUser } from "@/lib/supabase/route";
 import { readOwnFeatures } from "@/lib/api/features";
 import type { FeatureKey } from "@/lib/constants/features";
@@ -12,4 +13,10 @@ export async function requireFeaturePage(feature: FeatureKey) {
   if (!user) redirect("/sign-in");
   const features = await readOwnFeatures(user.id);
   if (!features[feature]) redirect(`/no-access?feature=${feature}`);
+}
+
+export async function requireAdminPage() {
+  const user = await getSessionUser();
+  if (!user) redirect("/sign-in");
+  if (!(await isAdminUser(user.id, user.email))) redirect("/no-access");
 }
