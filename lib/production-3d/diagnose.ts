@@ -3,7 +3,7 @@ import { plannedSpot, violations, type Drawn, type Violation } from "./invariant
 import { allowedFields, findings, manualCamera, REPAIRABLE, repairScene, sceneOf, spaceOf, stagingOptions, type Finding, type Frame, type Observe, type Result } from "./repair.ts";
 import { resolveShot } from "./shot.js";
 import { isLevelSeat, partTop } from "./space.js";
-import { POSES } from "./staging.js";
+import { POSES, stageScene } from "./staging.js";
 
 export type Cause = "code" | "legacy" | "unsupported" | "planning" | "unknown";
 export type Route = "ai-repair" | "fill-data" | "defect-report" | "report";
@@ -27,7 +27,8 @@ const unknown = (evidence: string, ruledOut: string[] = []): Verdict => ({ cause
 /** What the staging alone reports, without drawing. */
 function staged(production: Production, scene: Scene, resolve: Resolve, shotIds = scene.shots.map((shot) => shot.id)) {
   const space = spaceOf(production, scene)!;
-  const shots = scene.shots.filter((shot) => shotIds.includes(shot.id)).map((shot) => ({ shot, result: resolve(space, scene, shot, production.characters, production.props) }));
+  const staging = stageScene(space, scene, production.characters, production.props);
+  const shots = scene.shots.filter((shot) => shotIds.includes(shot.id)).map((shot) => ({ shot, result: resolve(space, scene, shot, production.characters, production.props, structuredClone(staging)) }));
   const frames: Frame[] = shots.map(({ shot, result }) => ({ shotId: shot.id, failed: false, missing: [], notes: [], reasons: [...result.actors.flatMap((actor: Drawn) => actor.unplaced ?? []), ...result.camera.review] }));
   return { actors: shots[0].result.actors as Drawn[], warnings: shots[0].result.warnings as string[], found: findings(production, scene, frames) };
 }
@@ -51,15 +52,14 @@ function reproduce(production: Production, scene: Scene, index: number, violatio
   return { ...smallest.violation, actor, parts, drawn: smallest.drawn };
 }
 
-type Context = { production: Production; scene: Scene; finding: Finding; resolve: Resolve; observe: Observe };
+type Context = { production: Production; scene: Scene; finding: Finding; resolve: Resolve; observe: Observe; known: () => Set<string> };
 
 /** Whether a changed copy no longer has the finding, and has no other one instead. */
-function clears({ production, scene, finding, resolve }: Context, edit: (scene: Scene, space: Space) => void) {
+function clears({ production, scene, finding, resolve, known }: Context, edit: (scene: Scene, space: Space) => void) {
   const copy = structuredClone(production), next = sceneOf(copy, scene.id);
-  const known = new Set(staged(production, scene, resolve).found.map((item) => item.key));
   edit(next, spaceOf(copy, next)!);
   const after = staged(copy, next, resolve).found;
-  return !after.some((item) => item.key === finding.key || !known.has(item.key));
+  return !after.some((item) => item.key === finding.key || !known().has(item.key));
 }
 
 const actorOf = (scene: Scene, finding: Finding) => finding.characterIds.length === 1 ? scene.actors.find((item) => item.characterId === finding.characterIds[0]) : undefined;
@@ -195,10 +195,12 @@ export async function diagnoseScene({ production, sceneId, observe, resolve = re
     return { cause: "code", certainty: "confirmed", route: "defect-report", code: own[0]?.code ?? null, characterIds: [characterId], shotIds: scene.shots.map((shot) => shot.id), keys: own.map((item) => item.key), fields: [], ruledOut: [],
       evidence: [`${nameOf(production, characterId)}: ${violation.expected}. ${violation.actual}.`], reproduction: reproduce(production, scene, index, violation, resolve) };
   });
+  let keys: Set<string> | undefined;
+  const known = () => keys ??= new Set(staged(production, scene, resolve).found.map((item) => item.key));
   const covered = new Set(out.flatMap((item) => item.keys));
   for (const group of groups.values()) {
     if (group.every((item) => covered.has(item.key))) continue;
-    const verdict = await explainFinding({ production, scene, finding: group[0], resolve, observe });
+    const verdict = await explainFinding({ production, scene, finding: group[0], resolve, observe, known });
     out.push({ code: group[0].code, characterIds: group[0].characterIds, shotIds: group.map((item) => item.shotId), keys: group.map((item) => item.key), fields: [], ruledOut: [], ...verdict });
   }
   // A repair is judged by the same pipeline, so it waits until defects and missing data are dealt with.

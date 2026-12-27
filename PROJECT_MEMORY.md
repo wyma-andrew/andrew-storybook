@@ -218,6 +218,8 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: Diagnosis and repair checks run in a Web Worker, so the page stays usable. Some large scenes still take over a minute.
+- 2026-12-28: Diagnosis checks frames with the object-ID pass only and reuses the place and WebGL context. Results are unchanged; a camera problem takes about 3 s instead of 15.
 - 2026-12-27: The Buddha Stories Script tab is a minimal text editor (bold, italic, heading) without screenplay blocks. The script is still saved as plain text, with Markdown marks.
 - 2026-12-27: New shots search for a camera that shows everyone and every required prop, judged by the drawn shapes. Supersedes "only when fully hidden" and "cameras keep the primitives". Saved shots keep their camera.
 - 2026-12-27: Placements keep the storey of their landmark; another storey is Needs review.

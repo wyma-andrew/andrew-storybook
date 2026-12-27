@@ -1094,3 +1094,24 @@ Requested by the user: the Script tab gets an editor instead of the text box, an
 - Typography is its own (`.narrative-doc`): 17px, line height 1.9, 700px wide, and short blank lines. The Stories values were compared in the browser on a Burmese script: lines were tight and paragraphs about 50px apart. Stories keeps its values.
 - Rejected by the user: the Stories screenplay editor with its Scene, Action and Dialog blocks. Buddha Stories scripts are plain prose.
 - Rejected: storing a Tiptap document as Stories does. It would change the saved state and every reader of `production.script`.
+
+## 2026-12-28 — Diagnosis checks frames without drawing the picture
+
+Requested by the user, because "Find the cause" slowed the page down. A camera problem checks 144 cameras, and each one staged the scene, built the place, opened a WebGL context, drew the lit picture and exported a PNG. The checks read only the object-ID pass.
+
+**Decision.** `createShotChecker` in `render.js` keeps one place and one WebGL context for all frames of a request and draws only the ID pass. The scene is staged once per request. `actorSeen` and `reviewOf` are shared with `renderShot`, so the preview and the checks cannot disagree. The number of cameras, the rules and the messages are unchanged.
+
+- Measured on saved copies in headless Chrome on an M1: a camera problem went from 15.0 to 2.9 s and from 5.7 to 1.9 s. All 31 scenes gave the same diagnosis and the same frames, and 47 preview pictures were identical. Live projects were not opened.
+- Superseded the same day by the next section: the checks no longer run on the main thread.
+- Rejected: fewer cameras, or stopping at the first good one. Both change the evidence shown.
+
+## 2026-12-28 — Diagnosis and repair checks run in a Web Worker
+
+Requested by the user, so that the page stays usable during the checks.
+
+**Decision.** `diagnosis.worker.ts` runs `diagnoseScene` and `repairScene`; `diagnosis-client.ts` starts one worker per job and ends it when the job finishes or is stopped. The AI request is still sent by the page, which holds the session and the progress log. The rules, results and the two-request limit are unchanged.
+
+- Measured on the same saved copies: the longest page freeze went from 1,095 to 5 ms for a staging problem. All 31 diagnoses and both repairs tried, with fixed answers, were identical to the old code. Stop ends a run at once.
+- Checked in the running app in Edge on one live scene, without saving: the worker loads, Stop works and the diagnosis appears. The before and after pictures of a repair are still drawn on the page.
+- **Open: some scenes are still slow.** That live scene (100 parts, three shots) took over a minute. The likely reason, not measured, is that every tried staging change also repeats the camera search for each shot. Skipping it is not a plain speed-up, because "Camera intersects scene geometry." counts as a finding.
+- A browser without `OffscreenCanvas` gets an error message instead of false "cannot be drawn" findings.

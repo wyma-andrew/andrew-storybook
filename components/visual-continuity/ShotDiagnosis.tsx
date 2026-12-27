@@ -6,11 +6,12 @@ import { Copy as CopyIcon, Loader2, SearchCheck, Sparkles } from "lucide-react";
 import { toast } from "@geckoui/geckoui";
 import { Button } from "@/components/ui/Button";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { diagnoseScene, repairScope, type Diagnosis } from "@/lib/production-3d/diagnose";
+import { repairScope, type Diagnosis } from "@/lib/production-3d/diagnose";
+import { diagnoseInWorker, repairInWorker } from "@/lib/production-3d/diagnosis-client";
 import { bugReport, explainCause } from "@/lib/production-3d/diagnosis-report";
 import type { Production } from "@/lib/production-3d/model";
-import { drawShot, observeInBrowser } from "@/lib/production-3d/observe";
-import { repairScene, sceneOf, spaceOf, type Result } from "@/lib/production-3d/repair";
+import { drawShot } from "@/lib/production-3d/observe";
+import { sceneOf, spaceOf, type Result } from "@/lib/production-3d/repair";
 import type { Change } from "@/lib/production-3d/repair-contract";
 import { useWrite } from "@/lib/spoosh";
 
@@ -59,7 +60,7 @@ export function ShotDiagnosis({ project, production, sceneId, busy, log, onAppro
   }
   const diagnose = () => work("diagnosing", async (signal) => {
     setRepair(null);
-    setDiagnoses(await diagnoseScene({ production, sceneId, observe: observeInBrowser(signal) }));
+    setDiagnoses(await diagnoseInWorker({ production, sceneId }, signal));
   });
   const createRepair = () => work("repairing", async (signal) => {
     const scope = diagnoses && repairScope(diagnoses);
@@ -73,7 +74,7 @@ export function ShotDiagnosis({ project, production, sceneId, busy, log, onAppro
       if (!data?.patch) throw Error(error?.error ?? "The repair request failed.");
       return data.patch;
     };
-    const result = await repairScene({ project: { id: project.id, revision: project.revision, production }, sceneId, observe: observeInBrowser(signal), ask, scope });
+    const result = await repairInWorker({ project: { id: project.id, revision: project.revision, production }, sceneId, scope }, ask, signal);
     const { candidate } = result;
     if (candidate) {
       const after = { ...production, scenes: production.scenes.map((scene) => scene.id === sceneId ? candidate.scene : scene) };
@@ -94,7 +95,7 @@ export function ShotDiagnosis({ project, production, sceneId, busy, log, onAppro
       {working ? <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => controller.current?.abort()}><Loader2 size={13} className="animate-spin" /> Stop</Button>
         : <Button size="sm" className="shrink-0 whitespace-nowrap" disabled={busy} onClick={() => void diagnose()}><SearchCheck size={13} /> {diagnoses ? "Check again" : "Find the cause"}</Button>}
     </div>
-    <p role="status" className="text-fg-2">{working === "diagnosing" ? "Checking the scene. A camera problem can take a minute." : working === "repairing" ? "AI is preparing a change, and each one is checked in 3D. At most two requests." : !diagnoses ? "Finds why this scene is not ready. Uses no AI and changes nothing." : !diagnoses.length ? "No problem was found in this scene." : ""}</p>
+    <p role="status" className="text-fg-2">{working === "diagnosing" ? "Checking the scene in the background. Some scenes take over a minute." : working === "repairing" ? "AI is preparing a change, and each one is checked in 3D. At most two requests." : !diagnoses ? "Finds why this scene is not ready. Uses no AI and changes nothing." : !diagnoses.length ? "No problem was found in this scene." : ""}</p>
     {error && <p role="alert" className="text-danger">{error}</p>}
     {diagnoses && diagnoses.length > 0 && <ul className="space-y-2">{diagnoses.map((diagnosis, index) => {
       const { title, next } = explainCause(diagnosis);
