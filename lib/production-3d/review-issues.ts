@@ -21,6 +21,7 @@ const RULES: Rule[] = [
   [/^(.+): the planned location part does not exist\./, (name) => [name, "Placed at a part of this location", "The planned part does not exist here", "Choose an anchor under Staging."]],
   [/^(.+): no clear supported position at (.+)\. Choose another/, (name, part) => [name, `Placed at ${part}`, "No clear, supported position there", PLACE]],
   [/^(.+): planned at (.+), but the 3D blocking frame places them away from it\./, (name, part) => [name, `Placed at ${part}`, "Placed away from it in the 3D frame", PLACE]],
+  [/^(.+): planned at (.+), but the 3D blocking frame puts them on another level\./, (name, part) => [name, `On the same level as ${part}`, "On another level in the 3D frame", PLACE]],
   [/^(.+): no level support is left where it was put down\./, (prop) => [prop, "Resting where it was put down", "No level surface is left there", HOLDING]],
   [/^(.+): (.+) is placed on the spot where it was put down\./, (prop, name) => [prop, "Resting where it was put down", `${name} is on that spot`, "Move the character or change the holding."]],
   [/^(.+): no clear level surface near (.+) to put it down\./, (prop, name) => [prop, `Put down near ${name}`, "No clear, level surface nearby", "Choose another anchor or placement, or change the holding."]],

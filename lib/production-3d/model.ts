@@ -15,8 +15,8 @@ export type DesignGroup = { name: string; description: string; rootIds: string[]
 export type Version = { id: string; space: Space; references: ImageRef[]; material?: ImageRef; keyObjects?: Record<string, KeyObjectReference>; designGroups?: DesignGroup[]; propAssociations?: Record<string, string[]>; associationWarnings?: string[] };
 export type Location = { id: string; name: string; description: string; references: ImageRef[]; versions: Version[]; activeVersionId?: string; candidate?: Version };
 export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: number; grip: "two-hands" | "one-hand"; color: string };
-/** `spot` is where a resting prop lies: x, z and yaw in radians. */
-export type HeldProp = { propId: string; hold: string; spot?: [number, number, number] };
+/** `spot` is where a resting prop lies: x, z, yaw in radians, and the height when another storey is above it. */
+export type HeldProp = { propId: string; hold: string; spot?: [number, number, number, number?] };
 export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] } };
 export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };

@@ -971,3 +971,15 @@ Status: requested by the user. Display only: which messages block a shot, the Fl
 - `review-issues.ts` turns the existing messages into cards by their wording, because the Flow prompt needs the same sentences. Rejected: rebuilding every message as data at its source, which touches all staging and camera code for no change in behavior. A test reads the message texts from the source files and fails when one is new or reworded without a card. Unknown wording is shown as it is.
 - A frame that cannot be drawn now has its own Must fix card. Before, the shot said "Needs review" without a reason in the Flow panel.
 - In the 3D Locations step every note is "Check", also for an incomplete analysis, because "Use anyway" is allowed there. Its "Needs review" label stays.
+
+## 2026-12-27 — Elevation of a placement
+
+Status: approved by the user. Corrects staging, which took the highest standing surface above a point: someone planned beside a ground-floor pillar under a mezzanine was put on the mezzanine, with no message.
+
+- **The planned landmark decides the storey.** Something beside a landmark belongs to the floor the landmark starts on, also when it reaches through upper storeys. A hanging landmark belongs to the floors below its middle. `on` a walkable part means its top. Surfaces a person could walk under are ceilings, not floors.
+- The same rule covers seated feet, props put down, and people above each other, who no longer collide or count as overlapping.
+- **A placement on another storey is Must fix,** whichever step caused it, including stepping up to offer a prop. The search never uses another storey as a fallback.
+- **Known limitation: the 1.8 m threshold.** A storey is a height difference of 1.8 m or more, about a person's height. Someone who ends less than that above or below the planned level, for example on a 1.5 m terrace beside a ground pillar, is neither moved nor flagged. The same number decides whether a surface is a ceiling, so a deck with less room under it still counts as the floor. Rejected: 1 m. It moved 42 valid placements beside a 1.4 m dais in a saved location. Do not lower it without repeating that comparison.
+- A resting prop's `spot` gets a fourth number, its height, only where another storey is above it. Older spots there use their owner's storey, because nothing recorded says which one was meant.
+- Plans, saved positions and geometry are unchanged. All 15 saved validation scenes and every tested placement in the 12 single-storey location files gave identical staging. Live projects were not checked.
+- Browser check: people beside ground pillars stand under the mezzanine, a placement on it is unchanged, and seven frames of three saved scenes are pixel-identical. Two people 20 m apart in one wide shot are now "Needs review" because one is too small, which the wrong floor had hidden behind another message.
