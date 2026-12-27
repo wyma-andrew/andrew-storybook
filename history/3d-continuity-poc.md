@@ -1081,3 +1081,16 @@ Browser check on an isolated copy with a stand-in database: saved shots opened w
 - A Flow image made outside the app and not uploaded is unknown to the app. Its shot keeps the old camera on load, but Reset moves it to the new rules, and the frame may then differ from that image. Upload the final image first to protect the frame from Reset.
 
 The experimental repair loop is not integrated. Its patch is kept with the evidence.
+
+## 2026-12-27 — Script tab is a minimal text editor
+
+Requested by the user: the Script tab gets an editor instead of the text box, and the workflow stays as it is.
+
+**Decision.** `NarrativeEditor.tsx` offers bold, italic, one heading level, undo, redo and copy. The project still stores the script as plain text, so autosave, tab saving, asset extraction, scene planning and the "Narrative changed" check are unchanged. `lib/tiptap/narrative-text.ts` converts between the text and the editor.
+
+- Formatting is stored as Markdown (`**bold**`, `*italic*`, `## heading`), so the AI receives these marks as part of the narrative. Their effect on extraction and planning has not been measured. Changing only the formatting counts as a narrative change.
+- Opening a script changes nothing, so existing projects do not ask for a new extraction.
+- Lists, links and other formatting are off, because the saved text could not restore them. The trailing empty line is off, because it would mark an unedited script as changed.
+- Typography is its own (`.narrative-doc`): 17px, line height 1.9, 700px wide, and short blank lines. The Stories values were compared in the browser on a Burmese script: lines were tight and paragraphs about 50px apart. Stories keeps its values.
+- Rejected by the user: the Stories screenplay editor with its Scene, Action and Dialog blocks. Buddha Stories scripts are plain prose.
+- Rejected: storing a Tiptap document as Stories does. It would change the saved state and every reader of `production.script`.

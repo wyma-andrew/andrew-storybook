@@ -248,6 +248,15 @@ body{
   .tiptap-doc [data-type="transition"]{font-size:12px;margin:16px 0}
 }
 
+/* Buddha Stories narrative: prose, mostly Burmese, whose stacked letters need taller lines.
+   An empty paragraph is a blank line in the saved text, so it is kept short. */
+.narrative-doc p{margin:0 0 6px;font-size:17px;line-height:1.9}
+.narrative-doc p:has(> br.ProseMirror-trailingBreak:only-child){line-height:1}
+.narrative-doc h2{margin:24px 0 8px;font-size:20px;line-height:1.7;font-weight:700;color:var(--color-fg)}
+@media (max-width: 47.99rem) {
+  .narrative-doc p{font-size:16px}
+}
+
 /* The video sources dialog dims the page harder; GeckoUI has no backdrop prop. */
 .GeckoUIDialog__backdrop:has(> .recap-sources-dialog) {
   background-color: color-mix(in srgb, black 72%, transparent);

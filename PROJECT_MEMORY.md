@@ -218,6 +218,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-27: The Buddha Stories Script tab is a minimal text editor (bold, italic, heading) without screenplay blocks. The script is still saved as plain text, with Markdown marks.
 - 2026-12-27: New shots search for a camera that shows everyone and every required prop, judged by the drawn shapes. Supersedes "only when fully hidden" and "cameras keep the primitives". Saved shots keep their camera.
 - 2026-12-27: Placements keep the storey of their landmark; another storey is Needs review.
 - 2026-12-27: The side of a landmark is measured where its front faces, not along its own width and depth.

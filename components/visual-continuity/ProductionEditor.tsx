@@ -11,6 +11,7 @@ import { Toolbar } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
 import { ShotDiagnosis } from "@/components/visual-continuity/ShotDiagnosis";
+import { NarrativeEditor } from "@/components/visual-continuity/NarrativeEditor";
 import { showRenameDialog } from "@/components/RenameDialog";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
@@ -706,13 +707,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         </Menu>}
       </>}
     </Toolbar>}
-    <div className="min-h-0 flex-1 overflow-auto">
+    {step === "Script" ? <NarrativeEditor initialNarrative={script} onChange={(value) => { setScript(value); if (error) setError(""); }} notice={<>
+      {error && <p role="alert" className="mb-4 text-danger">{error}</p>}
+      {production.extractedScript && production.extractedScript !== script && <p className="mb-4 text-sm text-fg-2">Narrative changed. Extract assets again before generating scenes.</p>}
+    </>} /> : <div className="min-h-0 flex-1 overflow-auto">
     <div className={step === "Storyboard" ? "p-3 sm:p-4" : "mx-auto max-w-[1180px] space-y-6 px-4 py-5 md:px-6 md:py-8"}>
     {error && <p role="alert" className="text-danger">{error}</p>}
-    {step === "Script" && <section className={panel}>
-      <Textarea rows={14} value={script} onChange={(event) => { setScript(event.target.value); if (error) setError(""); }} placeholder="Paste the complete narrative…" />
-      {production.extractedScript && production.extractedScript !== script && <p className="text-sm text-fg-2">Narrative changed. Extract assets again before generating scenes.</p>}
-    </section>}
     {step === "Assets" && <div className="space-y-8">
       <section>
         <SectionHead title="Character Prompts" count={`${production.characters.length} detected`} />
@@ -969,6 +969,6 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       </div>
     </div>}
     </div>
-    </div>
+    </div>}
   </div>;
 }
