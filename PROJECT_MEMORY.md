@@ -222,6 +222,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: The director paces scenes and shots by narrative importance (`PACING_RULE`), without counts. Supersedes one scene per distinct action. Checked with one AI run on each of two stories; checkpoint closed. Still open: a medium or close-up cannot require two people.
 - 2026-12-28: The Tools sidebar entry and `/tools` are for admins only. Each tool page keeps its own feature gate.
 - 2026-12-28: Buddha Stories Assets, 3D Locations and Storyboard show their actions in the header with short names, without a toolbar row. Supersedes the shared Stories toolbar there.
 - 2026-12-28: Storyboard thumbnails follow the Original / Semantic choice. They are drawn in a Web Worker that reuses places and one WebGL context, visible ones first; pictures are not saved between visits.

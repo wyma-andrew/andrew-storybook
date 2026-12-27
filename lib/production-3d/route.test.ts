@@ -33,7 +33,7 @@ import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
 import { handConflicts } from "./continuity.js";
 import { CASES } from "./diagnose.cases";
 import { RULES } from "./repair";
-import { LANGUAGE_RULE, mergeScenes, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
+import { HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, mergeScenes, PACING_RULE, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
 import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
 import { resolveShot } from "./shot.js";
@@ -77,7 +77,9 @@ it("saves a full generic story with private masters, version pinning and final i
   const planned = await run("scenes");
   const sceneId = planned.scenes[0].id;
   const instruction = String(mock.job.mock.calls.at(-1)?.[2]);
-  for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE]) expect(instruction).toContain(rule);
+  for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE, HANDS_RULE, LOCATION_RULE]) expect(instruction).toContain(rule);
+  expect(instruction.startsWith(`${PACING_RULE} `)).toBe(true);
+  expect(instruction).not.toMatch(/each distinct action|one or more cinematic shots/);
   expect(planned.scenes[0].shots[0].unshown).toEqual(["Traveler waves"]);
   const shotId = planned.scenes[0].shots[0].id;
   expect(planned.workspace).toEqual({ step: "Storyboard", shotId, previewTab: "blocking" });
@@ -184,6 +186,21 @@ it("replaces an earlier arrival, and a second copy, when the operator places a c
   const { actors, resolved } = await edit("twice", { pose: "stand" });
   expect(actors.map(({ characterId, pose }) => [characterId, pose])).toEqual([["a", "stand"], ["b", "walk"]]);
   expect(resolved.camera.review).toEqual([]);
+});
+
+it("leaves pacing to the director, without counts or a fixed order of shot types", () => {
+  expect(PACING_RULE).toBeTypeOf("string");
+  expect(PACING_RULE).not.toMatch(/\d|\b(two|three|four|five|maximum|minimum|at most)\b/i);
+  expect(PACING_RULE).not.toMatch(/\b(wide|medium|close-up|over-shoulder)\b/i);
+});
+
+it("keeps the scene and shot counts the director chose", () => {
+  const { production } = CASES[0], base = production.scenes[0];
+  const planned = (pose: string, count: number) => ({ ...base, lighting: "", actors: base.actors.map((actor) => ({ ...actor, pose, movement: "stay" })),
+    shots: Array.from({ length: count }, (_, index) => ({ type: "medium", action: `Moment ${index}`, focusId: "", shoulderId: "", unshown: [] })) });
+  const merged = mergeScenes({ scenes: [planned("stand", 5), planned("kneel", 1)] }, production);
+  expect(merged.map((scene) => scene.shots.map((shot) => shot.action))).toEqual([["Moment 0", "Moment 1", "Moment 2", "Moment 3", "Moment 4"], ["Moment 0"]]);
+  expect(merged.map((scene) => scene.actors[0].pose)).toEqual(["stand", "kneel"]);
 });
 
 it("keeps later scenes as they are when an earlier one is edited", async () => {

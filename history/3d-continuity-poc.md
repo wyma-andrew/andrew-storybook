@@ -1197,3 +1197,36 @@ Compared with the old code on 180 pictures from 4 test projects: every pixel and
 | GPU process memory | 71 MB | 113 MB while drawing, 87 MB after |
 
 Saving pictures in the browser between visits was left out on purpose: these two changes were enough, and saved pictures could outlive a change to the drawing code.
+
+## 2026-12-28 — The director paces by importance (`PACING_RULE`)
+
+Status: approved, implemented and checked with one director run on each of two saved stories. Checkpoint closed on 2026-12-28. Evidence is in `ai-storybook-artifacts/2026-12-28-narrative-pacing-investigation/` and `2026-12-28-narrative-pacing-validation/`.
+
+**Cause.** The director was told to split "each distinct action" into a scene and give every scene shots, with nothing about importance or what a shot is for. In five saved plans of two narratives, scenes were cut with nobody's staging changing, and the repeated shots gave identical frames. Shots stayed at 2.0 to 2.5 per scene, so passages got as many as decisive actions.
+
+**Decision.** `PACING_RULE` replaces those two sentences. The director weighs the whole narrative first, starts a scene for a change of place, time or staging, and gives every shot something its neighbors do not have. The goal is fitting coverage, not fewer shots.
+
+- Scenes still split when a position, pose, facing or holding changes, because the plan records these per scene. 15 of the 19 same-place cuts in the 50-shot plan had such a change, so the scene count may fall only a little.
+- Rejected: shot limits and fixed camera sequences (they take away creative freedom), copying the classic storyboard's SHOT ECONOMY (it has a fixed limit and uses fields this plan lacks), a separate outline request, staging per shot in the director schema, and removing repeated frames in code (a return can be deliberate).
+- A `purpose` field per shot is held back unless a director run shows that the rule is not followed.
+- Accepted consequences: one `dialogue` may hold lines of several speakers without names, and `freeHands` and the diagnosis cover larger scenes.
+- The tests check the instruction and that `mergeScenes` keeps the chosen counts. They cannot show what the AI does.
+
+**Checked with AI.** Two requests on isolated copies (`claude-opus-5-6`, effort medium), without retries. No Flow run.
+
+| | Water pot | Oil lamp |
+| --- | --- | --- |
+| Scenes / shots | 9 / 21 to 6 / 19 | 25 / 50 to 20 / 38 |
+| Scene cuts where nobody's staging changes | 3 to 0 | 4 to 0 |
+| Groups of identical frames | 2 to 0 | 2 to 0 |
+| Shots with a Must fix | 2 to 0 | 2 to 4 |
+
+- Lamp shots of passages went from 10 to 5. The share of its decisive parts stayed the same (40% and 39%), so they did not gain weight. Its dialogue stayed verbatim.
+- The water pot's "before" plan is older and was made with older rules, so that column does not show the effect of this rule alone.
+- One run per story does not show how much results vary.
+
+**Known limits, left open.**
+
+- The four lamp Must fixes (S2.1, S2.2, S3.1, S3.2) say the camera is inside an object or a person. Their cause was not studied.
+- The pot story turned reported speech into direct speech.
+- **A medium or close-up cannot say that it needs two people.** Lamp S1.2, S7.2, S8.1 and S11.1 describe two people together but show one, and are "3D ready". The older lamp plan had this too (S8.2, S10.1), so the rule did not introduce it. Required characters follow the shot's structure, never words in the action (see "Required character visibility and reference consistency"). Solving it needs a new decision about that rule or the director schema, so it is recorded as a separate capability.
