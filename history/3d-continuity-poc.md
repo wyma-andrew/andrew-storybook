@@ -245,11 +245,11 @@ The user found individual geometry part controls unclear and unnecessary for nor
 
 ## 2026-12-22 — Studio workflow usability
 
-Reuse the Stories header, toolbar, button and section conventions throughout Studio. The user requested persistent server-side workflow tabs, image downloads and an Analyze All action. Store the active workflow step, selected shot and preview tab in the revisioned production state (shot and preview tab superseded by "Shot selection in localStorage", 2026-12-25); successful extraction/planning advances the saved tab, and changing tabs from Script saves edits. The script also autosaves after a short pause, matching Stories. Analyze All processes pending locations with master references one at a time (_superseded by "Parallel location analysis", 2026-12-26_) through the existing worker lock and saves each candidate independently; retry resumes pending locations without recreating reviewed versions. Individual uploaded images use owner-scoped signed download URLs and the blocking/location preview PNGs export locally.
+Reuse the Stories header, toolbar, button and section conventions throughout Studio (_toolbar superseded by "Tab actions in the header", 2026-12-28_). The user requested persistent server-side workflow tabs, image downloads and an Analyze All action. Store the active workflow step, selected shot and preview tab in the revisioned production state (shot and preview tab superseded by "Shot selection in localStorage", 2026-12-25); successful extraction/planning advances the saved tab, and changing tabs from Script saves edits. The script also autosaves after a short pause, matching Stories. Analyze All processes pending locations with master references one at a time (_superseded by "Parallel location analysis", 2026-12-26_) through the existing worker lock and saves each candidate independently; retry resumes pending locations without recreating reviewed versions. Individual uploaded images use owner-scoped signed download URLs and the blocking/location preview PNGs export locally.
 
 ## 2026-12-22 — Tab-only navigation
 
-The user preferred Stories-style navigation without duplicated next/continue/build buttons. Workflow tabs are the navigation, Script autosaves with a compact saving/saved status icon, and Extract Assets is offered in Assets. Toolbars contain real work actions (extraction, analysis, shot generation, download).
+The user preferred Stories-style navigation without duplicated next/continue/build buttons. Workflow tabs are the navigation, Script autosaves with a compact saving/saved status icon, and Extract Assets is offered in Assets. Toolbars contain real work actions (extraction, analysis, shot generation, download) (_now in the header: "Tab actions in the header", 2026-12-28_).
 
 ## 2026-12-22 — Major architecture and reference lighting
 
@@ -1162,6 +1162,17 @@ Requested by the user. The Original / Semantic pill over the 3D preview now also
 
 - How they are drawn: see "Thumbnails are drawn in a worker" below.
 - Colors do not change the review: statuses were the same in both modes.
+
+## 2026-12-28 — Tab actions in the header
+
+Requested by the user, to save the height of a toolbar row that held one or two buttons. Supersedes the toolbar part of "Studio workflow usability" and "Tab-only navigation" (2026-12-22).
+
+- The work actions of Assets, 3D Locations and Storyboard sit on the right of the header. These tabs have no toolbar row. Each tab still offers only its own actions.
+- Labels are short (Extract, Analyze, Generate, and their "Re-" forms) because they share the row with the title and the tabs. The full name is the button's tooltip.
+- The Script tab keeps its toolbar: it holds text formatting, not work actions.
+- Accepted consequence: Studio and Stories now place these buttons differently. Stories is unchanged.
+- The Storyboard side panels fill the freed height. They are sized from the scroll area (`cqh`), not from the window height minus a fixed number, because that number is wrong as soon as the header changes.
+- The Storyboard ⋮ menu is a download icon that saves the ZIP of all shots at once. A dialog to choose between the ZIP and the current frame was tried and removed by the user: the References list beside it already downloads the current frame.
 
 ## 2026-12-28 — Thumbnails are drawn in a worker
 

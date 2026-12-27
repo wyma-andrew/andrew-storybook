@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Check, ArrowLeft, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
-import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
+import { Check, ArrowLeft, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
+import { ConfirmDialog, Dialog, Input, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
 import { useQueue, useWrite } from "@/lib/spoosh";
 import { PARALLEL_LOCATION_JOBS } from "@/lib/terminal-cli";
 import { Button, MiniButton, LinkButton } from "@/components/ui/Button";
-import { Toolbar } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
 import { ShotDiagnosis } from "@/components/visual-continuity/ShotDiagnosis";
@@ -672,35 +671,27 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
       <nav className="col-span-2 flex min-w-0 justify-self-stretch gap-1 overflow-x-auto rounded-full border border-line bg-panel-3 p-1 md:col-span-1 md:justify-self-center" aria-label="Production workflow">
         {PRODUCTION_STEPS.map((item, index) => <Button key={item} variant="ghost" size="sm" disabled={busy} className={`!h-auto !grow !rounded-full !px-2 !py-1 !text-[11px] !font-medium !whitespace-nowrap md:!grow-0 md:!px-4 md:!py-1.5 md:!text-sm ${item === step ? "!bg-accent !text-on-accent" : "!text-fg-2 hover:!bg-hover hover:!text-fg"}`} aria-current={item === step ? "step" : undefined} onClick={() => void changeStep(item)}>{index + 1}. {item === "Locations" ? "3D Locations" : item}</Button>)}
       </nav>
-      <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3">
+      <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-2 whitespace-nowrap md:col-start-3">
         {legacy && <Button variant="secondary" size="sm" onClick={() => setShowLegacy(true)}>Legacy</Button>}
+        {step === "Assets" && <>
+          <Button variant="primary" size="sm" disabled={busy || !script.trim()} title={production.extractedScript ? "Re-extract assets" : "Extract assets"} onClick={() => void analyzeScript()}>{production.extractedScript ? <RefreshCw size={13} /> : <Sparkles size={13} />} {production.extractedScript ? "Re-extract" : "Extract"}</Button>
+        </>}
+        {step === "Locations" && <>
+          <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} title={reanalyzing ? "Re-analyze all locations" : "Analyze all locations"} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze (${analyzableLocations.length})` : `Analyze (${pendingLocations.length})`}</Button>
+          {analyzing && <Button variant="danger" size="sm" onClick={stopAnalysis}><Square size={13} /> Stop</Button>}
+        </>}
+        {step === "Storyboard" && <>
+          <Button variant="primary" size="sm" disabled={busy || !locationsReady} title={production.scenes.length ? "Regenerate scenes & shots" : "Generate scenes & shots"} onClick={generateScenes}>{generatingScenes ? <Loader2 size={13} className="animate-spin" /> : production.scenes.length ? <RefreshCw size={13} /> : <Sparkles size={13} />} {generatingScenes ? "Generating…" : production.scenes.length ? "Regenerate" : "Generate"}</Button>
+          {shots.length > 0 && <MiniButton ghost className="!h-8 !min-w-8 shrink-0 justify-center !px-2" disabled={busy} onClick={() => void downloadAllShots()} aria-label="Download all shots (ZIP)" title="Download all shots (ZIP)">
+            {zipProgress ? <><Loader2 size={14} className="animate-spin" /> {zipProgress.current}/{zipProgress.total}</> : <DownloadIcon size={14} />}
+          </MiniButton>}
+        </>}
       </div>
     </header>
-    {step !== "Script" && <Toolbar>
-      {step === "Assets" && <>
-        <Button variant="primary" size="sm" disabled={busy || !script.trim()} onClick={() => void analyzeScript()}>{production.extractedScript ? <RefreshCw size={13} /> : <Sparkles size={13} />} {production.extractedScript ? "Re-extract assets" : "Extract assets"}</Button>
-      </>}
-      {step === "Locations" && <>
-        <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `Analyzed ${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze All (${analyzableLocations.length})` : `Analyze All (${pendingLocations.length})`}</Button>
-        {analyzing && <Button variant="danger" size="sm" onClick={stopAnalysis}><Square size={13} /> Stop</Button>}
-      </>}
-      {step === "Storyboard" && <>
-        <Button variant="primary" size="sm" disabled={busy || !locationsReady} onClick={generateScenes}>{generatingScenes ? <Loader2 size={13} className="animate-spin" /> : production.scenes.length ? <RefreshCw size={13} /> : <Sparkles size={13} />} {generatingScenes ? "Generating…" : production.scenes.length ? "Regenerate scenes & shots" : "Generate scenes & shots"}</Button>
-        {shots.length > 0 && <Menu floatingStrategy="fixed" placement="bottom-end" menuClassName="w-[210px] rounded-[10px] border border-line bg-panel-2 shadow-[0_12px_30px_rgba(0,0,0,.5)] py-1">
-          <MenuTrigger>
-            {({ toggleMenu }) => <MiniButton ghost className="!h-8 !min-w-8 shrink-0 justify-center !px-2" disabled={busy} onClick={toggleMenu} aria-label="More actions" title="More actions">
-              {zipProgress ? <><Loader2 size={14} className="animate-spin" /> Preparing {zipProgress.current}/{zipProgress.total}</> : <MoreVertical size={14} />}
-            </MiniButton>}
-          </MenuTrigger>
-          <MenuItem disabled={!activeFrame.png} onClick={() => startDownload(activeFrame.png, frameFileName)}><span className="flex items-center gap-2 text-[13px]"><DownloadIcon size={14} /> Download frame</span></MenuItem>
-          <MenuItem disabled={busy} onClick={() => void downloadAllShots()}><span className="flex items-center gap-2 text-[13px]"><DownloadIcon size={14} /> Download all (ZIP)</span></MenuItem>
-        </Menu>}
-      </>}
-    </Toolbar>}
     {step === "Script" ? <NarrativeEditor initialNarrative={script} onChange={(value) => { setScript(value); if (error) setError(""); }} notice={<>
       {error && <p role="alert" className="mb-4 text-danger">{error}</p>}
       {production.extractedScript && production.extractedScript !== script && <p className="mb-4 text-sm text-fg-2">Narrative changed. Extract assets again before generating scenes.</p>}
-    </>} /> : <div className="min-h-0 flex-1 overflow-auto">
+    </>} /> : <div className={`min-h-0 flex-1 overflow-auto ${step === "Storyboard" ? "[container-type:size]" : ""}`}>
     <div className={step === "Storyboard" ? "p-3 sm:p-4" : "mx-auto max-w-[1180px] space-y-6 px-4 py-5 md:px-6 md:py-8"}>
     {error && <p role="alert" className="text-danger">{error}</p>}
     {step === "Assets" && <div className="space-y-8">
@@ -811,12 +802,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     </div>}
     {step === "Storyboard" && <div className="@container">
       <div className="grid min-w-0 items-start gap-3 @min-[740px]:grid-cols-[210px_minmax(0,1fr)] @min-[1080px]:grid-cols-[minmax(190px,240px)_minmax(0,1fr)_minmax(250px,300px)]">
-        <aside className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel @min-[1080px]:sticky @min-[1080px]:top-3">
+        <aside className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line-2 bg-panel @min-[740px]:max-h-[max(20rem,calc(100cqh-2rem))] @min-[1080px]:sticky @min-[1080px]:top-3 @min-[1080px]:h-[max(20rem,calc(100cqh-2rem))]">
           <div className="border-b border-line px-3 py-3">
             <h2 className="text-sm font-semibold">Scenes & shots</h2>
             <p className="mt-0.5 text-xs text-fg-2">{production.scenes.length} scenes · {shots.length} shots</p>
           </div>
-          <div className="max-h-[min(55vh,420px)] overflow-y-auto @min-[740px]:max-h-[calc(100dvh-240px)]">
+          <div className="max-h-[min(55vh,420px)] min-h-0 flex-1 overflow-y-auto @min-[740px]:max-h-none">
             {production.scenes.length === 0 && <p className="p-3 text-sm text-fg-2">{locationsReady ? "Generate scenes and shots from 3D locations." : "Every location needs an active 3D version first. Check 3D Locations."}</p>}
             {production.scenes.map((scene, sceneIndex) => {
               const sceneLocation = production.locations.find((item) => item.id === scene.locationId);
@@ -915,12 +906,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
               <label className="text-xs text-fg-2">Scene lighting<Input key={current.scene.id + current.scene.lighting} defaultValue={current.scene.lighting} disabled={busy} onBlur={(event) => { if (event.target.value !== current.scene.lighting) void run("edit-lighting", { sceneId: current.scene.id, lighting: event.target.value }); }} /></label>
             </Section>
           </section>
-          <aside className="min-w-0 overflow-hidden rounded-lg border border-line-2 bg-panel @min-[740px]:col-start-2 @min-[1080px]:col-start-auto @min-[1080px]:sticky @min-[1080px]:top-3">
+          <aside className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line-2 bg-panel @min-[740px]:col-start-2 @min-[1080px]:sticky @min-[1080px]:top-3 @min-[1080px]:col-start-auto @min-[1080px]:h-[max(20rem,calc(100cqh-2rem))]">
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <h2 className="text-sm font-semibold">Flow production</h2>
               <span className="rounded border border-line px-2 py-1 text-xs text-fg-2">Shot {current.scene.shots.indexOf(current.shot) + 1}</span>
             </div>
-            <div className="space-y-4 p-4 @min-[1080px]:max-h-[calc(100dvh-300px)] @min-[1080px]:overflow-y-auto">
+            <div className="space-y-4 p-4 @min-[1080px]:min-h-0 @min-[1080px]:flex-1 @min-[1080px]:overflow-y-auto">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">References</h3>
