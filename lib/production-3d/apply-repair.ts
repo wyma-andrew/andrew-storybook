@@ -1,5 +1,5 @@
 import type { Production } from "./model.ts";
-import { allowedFields, applyPatch, continuityProblems, findings, intentProblems, patchProblems, repairable, sceneOf, spaceOf } from "./repair.ts";
+import { affectedShots, allowedFields, applyPatch, applyToShots, continuityProblems, findings, intentProblems, patchProblems, repairable, sceneOf, spaceOf } from "./repair.ts";
 import type { Change } from "./repair-contract.ts";
 import { resolveShot } from "./shot.js";
 
@@ -15,8 +15,9 @@ function stagedFindings(production: Production, sceneId: string) {
 /**
  * Applies the changes a person approved to the saved plan. The browser has already judged the drawn frames;
  * everything that can be checked without drawing is checked again here, because the request is not proof of it.
+ * It is checked as a whole, then applied to the approved shots. The others keep the frame they have.
  */
-export function applyApprovedRepair(production: Production, sceneId: string, changes: unknown, approved: boolean): Production {
+export function applyApprovedRepair(production: Production, sceneId: string, changes: unknown, approved: boolean, shotIds?: unknown): Production {
   if (!approved) throw Error("A person must approve this repair first.");
   const scene = sceneOf(production, sceneId);
   if (!spaceOf(production, scene)) throw Error("The scene has no 3D location version.");
@@ -36,5 +37,8 @@ export function applyApprovedRepair(production: Production, sceneId: string, cha
   const changed = new Set(changes.filter((item) => item.target === "actor").map((item) => item.id));
   const fixed = targets.some((item) => item.characterIds.some((id) => changed.has(id)) && !remaining.some((other) => other.key === item.key));
   if (!fixed) refuse([{ detail: "It does not resolve a problem of this scene." }]);
-  return after;
+  if (shotIds === undefined) return after;
+  const affected = affectedShots(scene, changes);
+  if (!Array.isArray(shotIds) || !shotIds.length || !shotIds.every((id) => affected.includes(id))) throw Error("Choose at least one shot that this repair changes.");
+  return applyToShots(production, sceneId, changes, shotIds);
 }

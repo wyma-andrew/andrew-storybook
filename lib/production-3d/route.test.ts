@@ -519,3 +519,48 @@ it("keeps the camera of saved shots until a person resets one without a final im
   const planned = mergeScenes({ scenes: [{ ...scene, lighting: "", shots: [{ type: "wide", action: "Waits.", focusId: "", shoulderId: "", unshown: [] }] }] }, production);
   expect(planned[0].shots[0].cameraRules).toBe(2);
 });
+
+it("saves a repair for the approved shots, and edits or removes a shot's own position", async () => {
+  const production = structuredClone(CASES.find((item) => item.name === "standing on a platform full of sacks")!.production);
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const run = async (action: string, details: Record<string, unknown>) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, sceneId: "s", ...details }) }));
+    expect(response.status).toBe(200);
+    return productionFrom((mock.row as unknown as BlockingProject).state).scenes[0];
+  };
+  const own = (placement: string) => ({ p: { partId: "loading-platform", placement, pose: "stand" } });
+  const approve = () => run("apply-repair", { changes: [{ target: "actor", id: "p", field: "placement", value: "in-front" }], approved: true, shotIds: ["1"] });
+  let scene = await approve();
+  expect(scene.actors).toEqual(production.scenes[0].actors);
+  expect(scene.shots.map((shot) => shot.staging)).toEqual([own("in-front"), undefined]);
+  scene = await run("edit-actor", { shotId: "1", characterId: "p", placement: "left" });
+  expect(scene.actors).toEqual(production.scenes[0].actors);
+  expect(scene.shots[0].staging).toEqual(own("left"));
+  scene = await run("edit-actor", { characterId: "p", placement: "right" });
+  expect(scene.actors[0].placement).toBe("right");
+  expect(scene.shots[0].staging).toEqual(own("left"));
+  expect((await run("use-scene-staging", { shotId: "1" })).shots[0].staging).toBeUndefined();
+});
+
+it("drops positions of single shots when a scene moves to another location version", async () => {
+  const production = structuredClone(CASES.find((item) => item.name === "standing on a platform full of sacks")!.production);
+  production.scenes[0].shots[0].staging = { p: { partId: "loading-platform", placement: "left", pose: "stand" } };
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: 0, action: "restage", sceneId: "s" }) }));
+  expect(response.status).toBe(200);
+  expect(productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].shots[0].staging).toBeUndefined();
+});
+
+it("saves an acceptance of a shot and takes it back", async () => {
+  const production = structuredClone(CASES.find((item) => item.name === "standing on a platform full of sacks")!.production);
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const issue = "Porter: planned at loading-platform, but the 3D blocking frame places them away from it. Choose another anchor or placement.";
+  const post = (action: string, details = {}, revision = mock.row.revision) => POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision, action, sceneId: "s", shotId: "1", ...details }) }));
+  const shots = () => productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].shots;
+  expect((await post("accept-shot", { issues: [] })).status).toBe(400);
+  expect((await post("accept-shot", { issues: [issue] }, 7)).status).toBe(409);
+  expect((await post("accept-shot", { issues: [issue] })).status).toBe(200);
+  expect(shots().map((shot) => shot.accepted?.issues)).toEqual([[issue], undefined]);
+  expect((await post("undo-accept-shot")).status).toBe(200);
+  expect(shots()).toEqual(production.scenes[0].shots);
+});

@@ -19,7 +19,11 @@ export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: numbe
 /** `spot` is where a resting prop lies: x, z, yaw in radians, and the height when another storey is above it. */
 export type HeldProp = { propId: string; hold: string; spot?: [number, number, number, number?] };
 export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] }; edited?: string[] };
-export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[]; cameraRules?: number };
+/** Problems a person accepted. `basis` tells whether the shot is still the one they looked at. */
+export type AcceptedShot = { basis: string; issues: string[] };
+/** Where a character stands in one shot only, instead of where the scene puts them. */
+export type ShotStaging = Record<string, Pick<Actor, "partId" | "placement" | "pose">>;
+export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[]; cameraRules?: number; staging?: ShotStaging; accepted?: AcceptedShot };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
 export type ProductionStep = typeof PRODUCTION_STEPS[number];

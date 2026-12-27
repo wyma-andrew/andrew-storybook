@@ -24,13 +24,18 @@ const nameOf = (production: Production, id: string) => production.characters.fin
 const bottom = (part: Part) => part.position[1] - part.dimensions[1] / 2;
 const unknown = (evidence: string, ruledOut: string[] = []): Verdict => ({ cause: "unknown", certainty: "none", route: "report", evidence: [evidence], ruledOut });
 
+const scenePlaced = (shot: Shot): Shot => ({ ...shot, staging: undefined });
+const placedByShot = (scene: Scene, finding: Finding) => finding.characterIds.some((id) => scene.shots.find((shot) => shot.id === finding.shotId)?.staging?.[id]);
+
 /** What the staging alone reports, without drawing. */
 function staged(production: Production, scene: Scene, resolve: Resolve, shotIds = scene.shots.map((shot) => shot.id)) {
   const space = spaceOf(production, scene)!;
   const staging = stageScene(space, scene, production.characters, production.props);
   const shots = scene.shots.filter((shot) => shotIds.includes(shot.id)).map((shot) => ({ shot, result: resolve(space, scene, shot, production.characters, production.props, structuredClone(staging)) }));
   const frames: Frame[] = shots.map(({ shot, result }) => ({ shotId: shot.id, failed: false, missing: [], notes: [], reasons: [...result.actors.flatMap((actor: Drawn) => actor.unplaced ?? []), ...result.camera.review] }));
-  return { actors: shots[0].result.actors as Drawn[], warnings: shots[0].result.warnings as string[], found: findings(production, scene, frames) };
+  // Callers compare these with the scene's plan, so a shot's own positions must not stand in for it.
+  const { actors } = shots[0].shot.staging ? resolve(space, scene, scenePlaced(shots[0].shot), production.characters, production.props, staging) : shots[0].result;
+  return { actors: actors as Drawn[], warnings: shots[0].result.warnings as string[], found: findings(production, scene, frames) };
 }
 
 /** The fewest parts that still show the contradiction, so it can become a regression test. */
@@ -38,7 +43,7 @@ function reproduce(production: Production, scene: Scene, index: number, violatio
   const actor = scene.actors[index], space = spaceOf(production, scene)!;
   const show = (parts: Part[], actors: Actor[]) => {
     const trial = { ...scene, actors }, place = { ...space, parts };
-    const { actors: drawn, warnings } = resolve(place, trial, scene.shots[0], production.characters, production.props);
+    const { actors: drawn, warnings } = resolve(place, trial, scenePlaced(scene.shots[0]), production.characters, production.props);
     const match = violations(place, actors, drawn, warnings).find((item) => actors[item.index] === actor && item.violation.rule === violation.rule);
     return match ? { drawn: drawn[match.index] as Drawn, violation: match.violation } : null;
   };
@@ -171,6 +176,7 @@ async function camera({ production, scene, finding, observe }: Context): Promise
 async function explainFinding(context: Context): Promise<Verdict> {
   const { finding } = context;
   if (VISIBILITY.includes(finding.code)) return camera(context);
+  if (placedByShot(context.scene, finding)) return unknown("This shot has its own position for the character, so the scene's plan does not explain the problem. Change the position under Staging, or use the scene's.");
   const verdict = legacy(context) ?? unsupported(context) ?? planning(context);
   return verdict ?? unknown(finding.code === "hands-busy" ? "The gesture and the holding conflict, but the story decides which of them is meant." : "No check explains this finding.", ["Missing legacy data", "A listed unsupported action", "A plan that contradicts the location"]);
 }
@@ -185,7 +191,7 @@ export async function diagnoseScene({ production, sceneId, observe, resolve = re
   const all = findings(production, scene, await observe(production, sceneId, scene.shots.map((shot) => shot.id)));
   const groups = new Map<string, Finding[]>();
   for (const finding of all) {
-    const key = [finding.code, ...finding.characterIds, ...(VISIBILITY.includes(finding.code) || !finding.characterIds.length ? [finding.key] : [])].join("|");
+    const key = [finding.code, ...finding.characterIds, ...(VISIBILITY.includes(finding.code) || !finding.characterIds.length || placedByShot(scene, finding) ? [finding.key] : [])].join("|");
     groups.set(key, [...groups.get(key) ?? [], finding]);
   }
   const { actors, warnings } = staged(production, scene, resolve, [scene.shots[0].id]);

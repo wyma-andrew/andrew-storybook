@@ -41,6 +41,52 @@ describe("saving an approved repair", () => {
   });
 });
 
+describe("approving some shots of a repair", () => {
+  const changes = [change("placement", "in-front")];
+  const positions = (production: ReturnType<typeof plan>) => production.scenes[0].shots.map((shot) => {
+    const [scene] = production.scenes, { space } = production.locations[0].versions[0];
+    return resolveShot(space, scene, shot, production.characters, production.props).actors[0].position;
+  });
+
+  it("changes the approved shot and keeps the other as it was", () => {
+    const given = plan(FULL), repaired = applyApprovedRepair(given, "s", changes, true);
+    const after = applyApprovedRepair(given, "s", changes, true, ["1"]);
+    expect(positions(repaired)[0]).not.toEqual(positions(given)[0]);
+    expect(positions(after)).toEqual([positions(repaired)[0], positions(given)[1]]);
+    expect(after.scenes[0].actors).toEqual(given.scenes[0].actors);
+    expect(after.scenes[0].shots[1]).toEqual(given.scenes[0].shots[1]);
+  });
+
+  it("changes the scene itself when every shot is approved", () => {
+    expect(applyApprovedRepair(plan(FULL), "s", changes, true, ["2", "1"])).toEqual(applyApprovedRepair(plan(FULL), "s", changes, true));
+  });
+
+  it("keeps an approved shot when the rest of the scene is repaired later", () => {
+    const first = applyApprovedRepair(plan(FULL), "s", changes, true, ["1"]);
+    const second = applyApprovedRepair(first, "s", [change("placement", "left")], true);
+    expect(positions(second)[0]).toEqual(positions(first)[0]);
+    expect(positions(second)[1]).not.toEqual(positions(first)[1]);
+  });
+
+  it("refuses an empty or unknown choice", () => {
+    for (const shotIds of [[], ["nowhere"], "1", [1]]) expect(() => applyApprovedRepair(plan(FULL), "s", changes, true, shotIds)).toThrow("Choose");
+  });
+
+  it("still diagnoses the kept shot, and only that one", async () => {
+    for (const approved of ["1", "2"]) {
+      const production = applyApprovedRepair(plan(FULL), "s", changes, true, [approved]);
+      const diagnoses = await diagnoseScene({ production, sceneId: "s", observe });
+      expect(diagnoses).toMatchObject([{ cause: "planning", route: "ai-repair", shotIds: [approved === "1" ? "2" : "1"] }]);
+    }
+  });
+
+  it("does not blame the scene for a problem of a shot's own position", async () => {
+    const production = applyApprovedRepair(plan(FULL), "s", changes, true);
+    production.scenes[0].shots[0].staging = { p: { partId: "loading-platform", placement: "on", pose: "stand" } };
+    expect(await diagnoseScene({ production, sceneId: "s", observe })).toMatchObject([{ cause: "unknown", route: "report", shotIds: ["1"] }]);
+  });
+});
+
 describe("telling a person about the cause", () => {
   const diagnose = (name: string) => diagnoseScene({ production: plan(name), sceneId: "s", observe });
 

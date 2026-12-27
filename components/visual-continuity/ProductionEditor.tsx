@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
+import { Check, ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
 import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
 import { useQueue, useWrite } from "@/lib/spoosh";
 import { PARALLEL_LOCATION_JOBS } from "@/lib/terminal-cli";
@@ -17,15 +17,16 @@ import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, needsReview, reviewReasons, referenceFileName, shotStatus, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
+import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, reviewReasons, referenceFileName, shotStatus, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
 import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
+import { acceptable, observedIssues, shotReview } from "@/lib/production-3d/acceptance";
 import { checks, mustFix, type Issue } from "@/lib/production-3d/review-issues";
 import { createZip, type ZipEntry } from "@/lib/zip";
 import { HELD_SHAPES, HOLDS, GRIPS } from "@/lib/production-3d/pose-contacts.js";
 import { handConflicts, planWarnings } from "@/lib/production-3d/continuity.js";
-import { resolveShot, lightingForScene } from "@/lib/production-3d/shot.js";
+import { resolveShot, sceneForShot, lightingForScene } from "@/lib/production-3d/shot.js";
 
 const panel = "rounded-lg border border-line-2 bg-panel p-4 space-y-3";
 const STATUS_COLOR: Record<string, string> = { "Needs review": "text-warn", "Final ready": "text-ok" };
@@ -256,15 +257,29 @@ function PropReferenceCard({ prop, production, project, busy, run }: { prop: Pro
   </article>;
 }
 
-function IssueCard({ level, issue }: { level: "Must fix" | "Check"; issue: Issue }) {
+function IssueCard({ level, issue }: { level: "Must fix" | "Check" | "Accepted"; issue: Issue }) {
   const blocking = level === "Must fix";
   const rows = [["Expected", issue.expected], ["Actual", issue.actual], ["Fix", issue.fix]].filter(([, text]) => text);
   return <li className={`rounded-md border p-3 text-xs ${blocking ? "border-danger-border bg-danger-bg" : "border-line bg-panel"}`}>
-    <p className="break-words font-semibold"><span className={blocking ? "text-danger" : "text-warn"}>{level}</span> · {issue.title}</p>
+    <p className="break-words font-semibold"><span className={blocking ? "text-danger" : level === "Accepted" ? "text-fg-2" : "text-warn"}>{level}</span> · {issue.title}</p>
     <dl className="mt-2 grid grid-cols-[4rem_minmax(0,1fr)] gap-x-2 gap-y-1">
       {rows.map(([label, text]) => <div key={label} className="contents"><dt className="text-fg-2">{label}</dt><dd className="break-words">{text}</dd></div>)}
     </dl>
   </li>;
+}
+
+function AcceptedIssues({ issues, busy, onUndo }: { issues: Issue[]; busy: boolean; onUndo: () => void }) {
+  const [open, setOpen] = useState(false);
+  return <div className="space-y-2 rounded-md border border-line bg-sunken p-3 text-xs">
+    <div className="flex items-center justify-between gap-2">
+      <p className="flex items-center gap-1.5 font-semibold"><Check size={14} /> Accepted by user</p>
+      <Button variant="ghost" size="sm" disabled={busy} onClick={onUndo}>Undo</Button>
+    </div>
+    <Button variant="ghost" size="sm" aria-expanded={open} className="!h-auto !px-0 !py-0 !text-fg-2 hover:!bg-transparent" onClick={() => setOpen((value) => !value)}>
+      Known problems ({issues.length}) {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+    </Button>
+    {open && <ul className="space-y-2">{issues.map((issue, index) => <IssueCard key={index} level="Accepted" issue={issue} />)}</ul>}
+  </div>;
 }
 
 function CheckList({ issues }: { issues: Issue[] }) {
@@ -302,13 +317,13 @@ function Preview({ version, scene, shot, characters, props, review = [], blockin
   return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}<CheckList issues={checks([...review, ...warnings], blocking)} /></>;
 }
 
-function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"]; onReview: (shotId: string, needsReview: boolean) => void }) {
+function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"]; onReview: (shotId: string, issues: string[] | null) => void }) {
   const container = useRef<HTMLSpanElement>(null);
   const renderedKey = useRef("");
   useEffect(() => {
     const element = container.current;
     if (!element || !version) return;
-    const key = JSON.stringify([version.id, scene.actors, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, shot.cameraRules, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
+    const key = JSON.stringify([version.id, scene.actors, shot.staging, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, shot.cameraRules, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
     if (renderedKey.current === key) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -321,7 +336,7 @@ function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { 
       } catch {
         element.replaceChildren();
       }
-      onReview(shot.id, needsReview(observation));
+      onReview(shot.id, observedIssues(observation));
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -468,8 +483,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const location = production.locations.find((item) => item.id === current?.scene.locationId);
   const version = location?.versions.find((item) => item.id === current?.scene.versionId);
   const frameCallback = useCallback((png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => setFrame({ png, observation, shotId, semantic, legend }), []);
-  const [reviews, setReviews] = useState<Record<string, boolean>>({});
-  const reviewCallback = useCallback((shotId: string, needsReview: boolean) => setReviews((known) => known[shotId] === needsReview ? known : { ...known, [shotId]: needsReview }), []);
+  const [reviews, setReviews] = useState<Record<string, string[] | null>>({});
+  const reviewCallback = useCallback((shotId: string, issues: string[] | null) => setReviews((known) => JSON.stringify(known[shotId]) === JSON.stringify(issues) ? known : { ...known, [shotId]: issues }), []);
   const frameDrawn = frame.shotId === current?.shot.id && frame.semantic === semanticColor;
   const activeFrame = frameDrawn ? frame : { png: "", observation: null, legend: "" };
   const currentIndex = shots.findIndex(({ shot }) => shot.id === current?.shot.id);
@@ -482,17 +497,19 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     observation: activeFrame.observation, blockingFilename: frameFileName,
   }) : [];
   const conflicts = current ? handConflicts(production, current.scene, current.shot) : [];
+  const currentReview = current && shotReview(production, current.scene, current.shot, frameDrawn ? observedIssues(activeFrame.observation) : undefined);
+  const accepted = Boolean(currentReview?.accepted);
   const prompt = current && version && activeFrame.observation ? shotPrompt({
     shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
-    colorLegend: activeFrame.legend, props: production.props, conflicts,
+    colorLegend: activeFrame.legend, props: production.props, conflicts, accepted,
   }) : "";
   const handheldProps = production.props.filter(prop => prop.handheld);
   const locationProps = production.props.filter(prop => !prop.handheld);
   const propWarnings = production.locations.flatMap(location => location.versions.flatMap(version => (version.associationWarnings ?? []).map(warning => `${location.name}: ${warning}`)));
   const missing = activeFrame.observation ? missingCharacters(activeFrame.observation) : [];
   const blocking = mustFix({ failed: Boolean(version) && frameDrawn && !activeFrame.observation, missing, reasons: [...(activeFrame.observation ? reviewReasons(activeFrame.observation) : []), ...conflicts] });
-  const status = shotStatus({ located: Boolean(version), review: conflicts.length > 0 || (frameDrawn ? needsReview(activeFrame.observation) : undefined), final: Boolean(current?.shot.result) });
-  const sceneNeedsReview = Boolean(current && version) && (blocking.length > 0 || current.scene.shots.some((shot) => reviews[shot.id] || handConflicts(production, current.scene, shot).length > 0));
+  const status = shotStatus({ located: Boolean(version), review: currentReview?.review, accepted, final: Boolean(current?.shot.result) });
+  const sceneNeedsReview = Boolean(current && version) && (blocking.length > 0 || current.scene.shots.some((shot) => shotReview(production, current.scene, shot, reviews[shot.id]).review));
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
   const pendingLocations = production.locations.filter((item) => {
     if (!item.references.length) return false;
@@ -599,18 +616,20 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         setZipProgress({ current: index + 1, total: shots.length });
         // Rendering blocks the main thread; yield so the progress label can paint.
         await new Promise((resolve) => window.setTimeout(resolve));
-        if (handConflicts(production, scene, shot).length) conflicting.push(labelFor(scene, shot));
+        let accepted = false;
         try {
           const shotVersion = production.locations.find((item) => item.id === scene.locationId)?.versions.find((item) => item.id === scene.versionId);
           if (!shotVersion) throw Error("Location version not found.");
           const { actors, camera } = resolveShot(shotVersion.space, scene, shot, production.characters, production.props);
           const { png, observation } = renderShot(document.createElement("div"), shotVersion.space, actors, camera, lightingForScene(shotVersion.space, scene), 1280);
-          if (missingCharacters(observation).length) unresolved.push(labelFor(scene, shot));
-          if (reviewReasons(observation).length) misplaced.push(labelFor(scene, shot));
+          accepted = shotReview(production, scene, shot, observedIssues(observation)).accepted;
+          if (!accepted && missingCharacters(observation).length) unresolved.push(labelFor(scene, shot));
+          if (!accepted && reviewReasons(observation).length) misplaced.push(labelFor(scene, shot));
           entries.push({ name: `3D-frames/${frameNameFor(scene, shot)}`, bytes: base64Bytes(png.split(",")[1]) });
         } catch {
           missing.push(`${labelFor(scene, shot)} 3D frame`);
         }
+        if (!accepted && handConflicts(production, scene, shot).length) conflicting.push(labelFor(scene, shot));
         if (shot.result) {
           const { data } = await readImage({ body: { projectId: project.id, revision: project.revision, action: "image-data", path: shot.result.path }, invalidate: false });
           if (data?.imageBase64) entries.push({ name: `Final-images/${finalNameFor(scene, shot)}.jpg`, bytes: base64Bytes(data.imageBase64) });
@@ -842,7 +861,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 <div className="space-y-1">
                   {scene.shots.map((shot, shotIndex) => {
                     const active = current?.shot.id === shot.id;
-                    const status = shotStatus({ located: Boolean(sceneVersion), review: handConflicts(production, scene, shot).length > 0 || reviews[shot.id], final: Boolean(shot.result) });
+                    const status = shotStatus({ located: Boolean(sceneVersion), final: Boolean(shot.result), ...shotReview(production, scene, shot, reviews[shot.id]) });
                     return <Button key={shot.id} variant="ghost" aria-pressed={active} disabled={busy} className={`!h-auto !w-full !min-w-0 !justify-start !gap-2 !rounded-md !border !p-1.5 !text-left !whitespace-normal ${active ? "!border-accent !bg-accent-dim" : "!border-transparent hover:!bg-hover"}`} onClick={() => selectShot(shot.id)}>
                       <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} onReview={reviewCallback} />
                       <span className="min-w-0 flex-1">
@@ -900,16 +919,20 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             </Section>
             <Section title="Staging" notice={activeVersion(location)?.id !== version.id && <Button variant="secondary" disabled={busy} onClick={() => void run("restage", { sceneId: current.scene.id })}>Restage using active location</Button>}>
               {current.scene.actors.length === 0 && <p className="text-sm text-fg-2">No characters in this scene.</p>}
-              {current.scene.actors.map((actor) => <div key={actor.characterId} className="space-y-2 rounded-md border border-line p-3">
+              {current.shot.staging && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-sunken p-3 text-xs text-fg-2">
+                <p>This shot has its own positions. Changing a part, placement or pose here affects this shot only.</p>
+                <Button size="sm" disabled={busy} onClick={() => void run("use-scene-staging", { sceneId: current.scene.id, shotId: current.shot.id })}>Use scene positions</Button>
+              </div>}
+              {sceneForShot(current.scene, current.shot).actors.map((actor) => <div key={actor.characterId} className="space-y-2 rounded-md border border-line p-3">
                 <p className="text-sm font-medium">{production.characters.find((item) => item.id === actor.characterId)?.name}</p>
                 <label className="block text-xs text-fg-2">Location part
-                  <Select value={actor.partId} onChange={(partId) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, partId })} disabled={busy}>
+                  <Select value={actor.partId} onChange={(partId) => void run("edit-actor", { sceneId: current.scene.id, shotId: current.shot.id, characterId: actor.characterId, partId })} disabled={busy}>
                     {version.space.parts.map((part: { id: string; name: string }) => <SelectOption key={part.id} value={part.id} label={part.name} />)}
                   </Select>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 text-xs text-fg-2">Placement<Select value={actor.placement} onChange={(placement) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, placement })} disabled={busy}>{["on", "in-front", "left", "right", "behind"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select></label>
-                  <label className="min-w-0 text-xs text-fg-2">Pose<Select value={actor.pose} onChange={(pose) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, pose })} disabled={busy}>{POSES.map((pose) => <SelectOption key={pose} value={pose} label={pose} />)}</Select></label>
+                  <label className="min-w-0 text-xs text-fg-2">Placement<Select value={actor.placement} onChange={(placement) => void run("edit-actor", { sceneId: current.scene.id, shotId: current.shot.id, characterId: actor.characterId, placement })} disabled={busy}>{["on", "in-front", "left", "right", "behind"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select></label>
+                  <label className="min-w-0 text-xs text-fg-2">Pose<Select value={actor.pose} onChange={(pose) => void run("edit-actor", { sceneId: current.scene.id, shotId: current.shot.id, characterId: actor.characterId, pose })} disabled={busy}>{POSES.map((pose) => <SelectOption key={pose} value={pose} label={pose} />)}</Select></label>
                   {production.props.some((prop) => prop.handheld) && <label className="min-w-0 text-xs text-fg-2">Holding<Select value={actor.held?.propId ?? "none"} onChange={(propId) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, held: propId === "none" ? null : { propId, hold: actor.held?.hold ?? HOLDS[0] } })} disabled={busy}><SelectOption value="none" label="Nothing" />{production.props.flatMap((prop) => prop.id && prop.handheld ? <SelectOption key={prop.id} value={prop.id} label={prop.name} /> : [])}</Select></label>}
                   {actor.held && <label className="min-w-0 text-xs text-fg-2">Hold<Select value={actor.held.hold} onChange={(hold) => void run("edit-actor", { sceneId: current.scene.id, characterId: actor.characterId, held: { propId: actor.held?.propId, hold } })} disabled={busy}>{HOLDS.map((hold) => <SelectOption key={hold} value={hold} label={hold} />)}</Select></label>}
                 </div>
@@ -944,13 +967,18 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 </label>
               </div>
               {blocking.length + unreferenced.length > 0 && <div className="space-y-2 border-t border-line pt-3">
-                {blocking.length > 0 && <ul role="alert" className="space-y-2">{blocking.map((issue, index) => <IssueCard key={index} level="Must fix" issue={issue} />)}</ul>}
+                {accepted ? <AcceptedIssues key={current.shot.id} issues={blocking} busy={busy} onUndo={() => void run("undo-accept-shot", { sceneId: current.scene.id, shotId: current.shot.id })} />
+                  : blocking.length > 0 && <ul role="alert" className="space-y-2">{blocking.map((issue, index) => <IssueCard key={index} level="Must fix" issue={issue} />)}</ul>}
+                {!accepted && acceptable(currentReview?.issues) && <div className="space-y-2">
+                  {current.shot.accepted && <p className="text-xs text-warn">You accepted this shot before, but the shot or its problems changed since then.</p>}
+                  <Button variant="secondary" size="sm" className="w-full" disabled={busy} title="Keeps the shot as it is and removes the review warning from its prompt" onClick={() => void run("accept-shot", { sceneId: current.scene.id, shotId: current.shot.id, issues: currentReview?.issues })}><Check size={13} /> Accept as is</Button>
+                </div>}
                 {unreferenced.length > 0 && <p className="text-xs text-warn">No character reference image: {unreferenced.join(", ")}.</p>}
               </div>}
               {sceneNeedsReview && <ShotDiagnosis key={`${current.scene.id}-${project.revision}`} project={project} production={production} sceneId={current.scene.id} busy={busy} log={logTerminalEvent}
-                onApprove={async (changes) => {
-                  const saved = await run("apply-repair", { sceneId: current.scene.id, changes, approved: true });
-                  if (saved) toast.success("Repair saved");
+                onApprove={async (changes, shotIds) => {
+                  const saved = await run("apply-repair", { sceneId: current.scene.id, changes, shotIds, approved: true });
+                  if (saved) toast.success(shotIds.length === 1 ? "Repair saved for 1 shot" : `Repair saved for ${shotIds.length} shots`);
                   return saved;
                 }} />}
               <div className="grid gap-2 border-t border-line pt-3">

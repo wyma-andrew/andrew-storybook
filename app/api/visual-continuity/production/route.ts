@@ -9,6 +9,7 @@ import { CAMERA_RULES } from "@/lib/production-3d/camera-rules.js";
 import { compileSpace, isEmptySpace, locationLighting } from "@/lib/production-3d/space.js";
 import { HOLDS, normalizeHandheld } from "@/lib/production-3d/pose-contacts.js";
 import { needsHeldHand, settleProps } from "@/lib/production-3d/continuity.js";
+import { acceptShot } from "@/lib/production-3d/acceptance";
 import { applyApprovedRepair } from "@/lib/production-3d/apply-repair";
 import { RULES as REPAIR_RULES } from "@/lib/production-3d/repair";
 import { activateVersion, activeVersion, approvedLocationReference, associateProps, mergePropAssets, validatedDesignGroups } from "@/lib/production-3d/prop-associations";
@@ -237,9 +238,21 @@ export async function POST(request: Request) {
           delete actor.mark;
           delete actor.held?.spot;
         }
+        for (const item of scene.shots) delete item.staging;
         settleScene();
         break;
       }
+      case "accept-shot":
+        acceptShot(production, String(body.sceneId), String(body.shotId), body.issues);
+        break;
+      case "undo-accept-shot":
+        if (!shot) throw Error("Shot not found.");
+        delete shot.accepted;
+        break;
+      case "use-scene-staging":
+        if (!shot) throw Error("Shot not found.");
+        delete shot.staging;
+        break;
       case "edit-shot":
         if (!shot) throw Error("Shot not found.");
         for (const [key, min, max] of [["yaw", -180, 180], ["height", -2, 8], ["distance", 0.1, 5], ["fov", 0, 100]] as const) {
@@ -263,6 +276,11 @@ export async function POST(request: Request) {
       case "edit-actor": {
         const actor = scene?.actors.find((item) => item.characterId === body.characterId);
         if (!actor) throw Error("Actor not found.");
+        const own = shot?.staging?.[actor.characterId];
+        if (own && body.held === undefined && body.facingId === undefined) {
+          for (const key of ["partId", "pose", "placement"] as const) if (typeof body[key] === "string") own[key] = body[key].slice(0, 100);
+          break;
+        }
         scene!.actors = scene!.actors.filter((item) => item === actor || item.characterId !== actor.characterId);
         if (typeof body.partId === "string" || typeof body.placement === "string") delete actor.mark;
         const chosen = (["partId", "placement", "pose"] as const).filter((key) => typeof body[key] === "string" && body[key] !== actor[key]);
@@ -288,7 +306,7 @@ export async function POST(request: Request) {
       }
       case "apply-repair":
         if (!scene) throw Error("Scene not found.");
-        production.scenes = applyApprovedRepair(production, scene.id, body.changes, body.approved === true).scenes;
+        production.scenes = applyApprovedRepair(production, scene.id, body.changes, body.approved === true, body.shotIds).scenes;
         break;
       case "upload-result":
         if (!shot) throw Error("Shot not found.");

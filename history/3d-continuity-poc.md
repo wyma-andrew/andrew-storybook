@@ -1045,7 +1045,7 @@ Status: V1, approved by the user as an experimental feature. The diagnosis rules
 - **Only planning errors reach AI.** A code defect gets a bug report to copy, with evidence and the data to reproduce it, and no script, action or dialogue. Older data, unsupported actions and unknown causes get an explanation. A missing travel record is only explained, not filled in, as the user asked.
 - **The server checks an approval again.** It cannot draw frames, so it trusts the browser for what a frame shows. It repeats everything else: allowed fields, story intent, continuity, new staging problems, and the project revision. It takes the list of changes, never a finished scene.
 - A person's changes of part, placement or pose are now recorded in `edited`, and a repair leaves those fields alone. Older edits are not marked, so the panel says so. A manual camera value, or Reset, removes a view chosen by a repair.
-- A result belongs to one scene and one revision. Any saved edit discards it and stops a running request.
+- A result belongs to one scene and one revision. Any saved edit discards it and stops a running request. (Since 2026-12-28 only an edit that could change the result discards it, see "Diagnosis results are kept in the browser".)
 - The panel appears only in scenes with a known problem, so a defect without any message is not looked for in scenes that look ready.
 - The worker has a new job, `repair`. An older running worker answers 400, and the app then asks to restart it.
 - **What was validated with stand-ins:** the browser check ran a copy of the app with a file in place of the database, no sign-in, and a fixed AI answer. Route tests mock the database and the worker. So saving through Supabase and its access rules was not exercised for the new actions.
@@ -1115,3 +1115,43 @@ Requested by the user, so that the page stays usable during the checks.
 - Checked in the running app in Edge on one live scene, without saving: the worker loads, Stop works and the diagnosis appears. The before and after pictures of a repair are still drawn on the page.
 - **Open: some scenes are still slow.** That live scene (100 parts, three shots) took over a minute. The likely reason, not measured, is that every tried staging change also repeats the camera search for each shot. Skipping it is not a plain speed-up, because "Camera intersects scene geometry." counts as a finding.
 - A browser without `OffscreenCanvas` gets an error message instead of false "cannot be drawn" findings.
+
+## 2026-12-28 — A repair is approved shot by shot
+
+Requested by the user: look at each repaired shot and take it or keep the original. Not a choice per changed field.
+
+**Decision.** "Review shots" opens a dialog with the original and the repaired frame of every affected shot, and "Keep Original" or "Approve Shot" below them. Nothing is saved until every shot has a choice and "Save approved shots" is pressed.
+
+- **Supersedes in part "staging belongs to the whole scene".** A shot may now carry `staging`: `partId`, `placement` and `pose` per character. Props, facing and hands still come from the scene. `sceneForShot` in `shot.js` applies it, and `resolveShot` uses that everywhere.
+- If every affected shot is approved, the scene itself changes, as before. Otherwise the scene stays as it is and only the approved shots get their own positions, so a kept shot cannot change.
+- The whole repair is still judged on every shot, by the browser and again by the server, before the choice is applied.
+- **Accepted consequence:** a character can stand in different places in two shots of one scene. The dialog warns about it. The next scene continues from the scene's position, not from a shot's own one.
+- Under Staging, a shot with its own positions says so. Part, placement and pose then change that shot only, and "Use scene positions" removes them. A view that the repair chose stays; Reset under Camera removes it.
+- "Restage using active location" removes the positions of single shots, because their parts may not exist in the new version.
+- Diagnosis does not explain or repair a staging problem of a shot's own position, since the scene's plan is not its cause.
+- Rejected: choosing single changes (the user does not want it), and asking AI for another repair that fits the kept shots (not needed, since shots can be separated).
+- Checked in Edge on a live scene with a fixed answer in place of AI and saving blocked in the browser: dialog, choices and the request sent. Saving was tested with a mocked database only.
+
+## 2026-12-28 — Diagnosis results are kept in the browser
+
+Requested by the user: a refresh or a look at another scene lost the diagnosis and the AI proposal, which cost over a minute and up to two AI requests to get back.
+
+- `diagnosis-store.ts` keeps the diagnosis and the proposal of each scene in localStorage, per project. The frames are not stored; "Review shots" draws them again.
+- **An edit discards only the results it could change.** Requested by the user, because saving a repair of one scene lost the results of all others. Each result is kept with a hash of what the checks of its scene read: the scene, its location version, character names, props, the scenes it shares positions with (the one before, the one after, and the last one in the same place with the same character), and who held what earlier. A new check that reads something else must add it to `basisOf`.
+- A final image, the Master photo switch, the script and changing tabs do not discard anything. The revision is not compared for that reason.
+- Not chosen: discarding every later scene in the same location. It is simpler, but most scenes of a story share a few places.
+- Accepted consequence: another browser or device does not have the result, and leaving a scene while a check runs still stops it.
+- The server checks an approval as before, so an old stored result cannot save something invalid.
+
+## 2026-12-28 — A person can accept a shot as it is
+
+Requested by the user: a shot marked "Must fix" may still be good enough. Supersedes in part "Must fix blocks the shot".
+
+- **"Accept as is" under the Must fix cards** saves `shot.accepted`: the exact problems, and a hash (`basis`) of what decides the frame. The plan does not change. "Undo" removes it.
+- **The status is "Accepted by user", never "3D ready" or "Final ready",** also with a final image, because the checks did not pass.
+- The Flow prompt loses its REVIEW REQUIRED lines, and "Download all" no longer names the shot as a problem. The rest of the prompt stays, including a required character that is "not visible in the 3D blocking frame".
+- The problems stay readable under "Known problems", and Diagnosis stays available.
+- **The acceptance ends** when a new problem appears, or when the shot's camera, type, action or positions, the location version, or a prop it uses changes. It then says so. Another shot, the final image, the Master photo switch, the lighting and a disappeared problem do not end it.
+- **A frame that could not be drawn cannot be accepted,** nor can a message without a code in `review-issues.ts`. The server cannot draw, so it takes the problems from the browser, but refuses a shot whose staging fails.
+- The hash sorts field names, because the database returns them in another order.
+- Checked in Edge on a live scene with saving replaced in the browser: button, status, prompt, problems and Undo. The real database was not used.

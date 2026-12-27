@@ -133,6 +133,24 @@ export function applyPatch(production: Production, sceneId: string, changes: Cha
   return copy;
 }
 
+/** The shots these changes would alter. One with its own position for everyone moved keeps it. */
+export function affectedShots(scene: Scene, changes: Change[]) {
+  const moved = changes.filter((item) => item.target === "actor").map((item) => item.id);
+  return scene.shots.filter((shot) => changes.some((item) => item.target === "shot" && item.id === shot.id) || moved.some((id) => !shot.staging?.[id])).map((shot) => shot.id);
+}
+
+/** Applies a repair to the chosen shots only. The scene keeps its positions unless every affected shot is chosen. */
+export function applyToShots(production: Production, sceneId: string, changes: Change[], shotIds: string[]): Production {
+  const affected = affectedShots(sceneOf(production, sceneId), changes);
+  if (affected.every((id) => shotIds.includes(id))) return applyPatch(production, sceneId, changes);
+  const { actors } = sceneOf(applyPatch(production, sceneId, changes), sceneId);
+  const copy = applyPatch(production, sceneId, changes.filter((item) => item.target === "shot" && shotIds.includes(item.id)));
+  const moved = actors.filter((actor) => changes.some((item) => item.target === "actor" && item.id === actor.characterId));
+  if (moved.length) for (const shot of sceneOf(copy, sceneId).shots) if (shotIds.includes(shot.id))
+    shot.staging = { ...Object.fromEntries(moved.map(({ characterId, partId, placement, pose }) => [characterId, { partId, placement, pose }])), ...shot.staging };
+  return copy;
+}
+
 const without = (item: object, fields: string[]) => JSON.stringify(Object.fromEntries(Object.entries(item).filter(([key]) => !fields.includes(key)).sort(([a], [b]) => a.localeCompare(b))));
 
 /**
@@ -332,8 +350,7 @@ export async function repairScene({ project, sceneId, observe, ask, scope }: {
       unclear = findings(after, next, drawn).filter((item) => VISIBILITY.includes(item.code) && !all.some((other) => other.key === item.key));
       if (unclear.length && attempts.length < MAX_ATTEMPTS) views = [...views, ...offered(await viewOptions(after, next, allowedFields(next, unclear, "shot"), observe)).map((option) => ({ ...option, withChanges: patch.changes }))];
       if (!attempt.problems.length) {
-        const staging = patch.changes.some((item) => item.target === "actor");
-        const affected = staging ? shotIds : [...new Set(patch.changes.map((item) => item.id))];
+        const affected = affectedShots(scene, patch.changes);
         return finish("candidate", { candidate: { projectId: project.id, revision: project.revision, sceneId, base, scene: next, changes: patch.changes, reason: String(patch.reason), resolved: targets, newNotes: attempt.notes, affectedShotIds: affected,
           unknownProvenance: [...scene.shots, ...scene.actors].some((item) => !item.edited), staleFinalImages: scene.shots.filter((shot) => affected.includes(shot.id) && shot.result).map((shot) => shot.id) } });
       }
