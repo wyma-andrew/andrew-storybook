@@ -11,14 +11,12 @@ import { efforts, validCliUpdate, type CliSettings, type CliStatus, type CliUpda
 
 const modelOptions = {
   codex: ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"],
-  claude: ["claude-sonnet-5-6", "sonnet", "opus", "haiku"],
+  claude: ["claude-opus-5-6", "claude-sonnet-5-6"],
 };
 
 const modelLabels: Record<string, string> = {
+  "claude-opus-5-6": "Opus 5.6",
   "claude-sonnet-5-6": "Sonnet 5.6",
-  sonnet: "Sonnet (alias)",
-  opus: "Opus (alias)",
-  haiku: "Haiku (alias)",
 };
 
 function statusText(data: CliStatus) {
@@ -296,6 +294,9 @@ export function DhammaCliPanel({ children }: { children: ReactNode }) {
                 <Button type="submit" size="sm" className="!h-9" disabled={draft?.provider !== provider || settingsDisabled}>Apply</Button>
                 {settings.model === "claude-sonnet-5-6" && (
                   <p className="basis-full text-xs text-fg-2">Requires Claude Code 2.1.354 or later.</p>
+                )}
+                {settings.model === "claude-opus-5-6" && (
+                  <p className="basis-full text-xs text-fg-2">Tested with Claude Code 2.1.358.</p>
                 )}
                 {customModel && (
                   <Input className="!h-9 !min-h-9 basis-full" aria-label="Custom model ID" placeholder="Model ID (blank uses CLI default)"

@@ -174,6 +174,8 @@ Use fixed positioning for both settings menus. Remove the open drawer's zero tra
 
 Distinguish provider aliases from the fixed Sonnet 5.6 ID in the model picker. Keep existing alias settings because their resolution depends on the worker. Show the minimum Claude Code version for the explicit preset.
 
+2026-12-27: Opus 5.6 (`claude-opus-5-6`) is a preset too, at the user's request. Its minimum Claude Code version is not known, so the panel names the version it was tested with. The user also had the Sonnet, Opus and Haiku aliases removed from the list. A saved alias still works and shows as Custom, where an alias can also be typed.
+
 ## 2026-12-25 — Compact settings row
 
 Remove the visible model and effort headings to save a line. Keep accessible group names for the two dropdowns.
