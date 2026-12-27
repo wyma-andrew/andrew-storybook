@@ -983,3 +983,14 @@ Status: approved by the user. Corrects staging, which took the highest standing 
 - A resting prop's `spot` gets a fourth number, its height, only where another storey is above it. Older spots there use their owner's storey, because nothing recorded says which one was meant.
 - Plans, saved positions and geometry are unchanged. All 15 saved validation scenes and every tested placement in the 12 single-storey location files gave identical staging. Live projects were not checked.
 - Browser check: people beside ground pillars stand under the mezzanine, a placement on it is unchanged, and seven frames of three saved scenes are pixel-identical. Two people 20 m apart in one wide shot are now "Needs review" because one is too small, which the wrong floor had hidden behind another message.
+
+## 2026-12-27 — The side of a landmark follows its front
+
+Status: approved by the user. `stageScene` measured the edge along the part's own width and depth, then turned by `frontDeg`. Where the two directions differ, a person in front of a 22 m parapet stood 10.9 m away and the shot needed review.
+
+- **The edge is measured in the direction the person is placed,** from the real outline of the part, for any front, size or shape. `placementAt` uses the same measure, so the next scene names the same side.
+- Rejected: swapping width and depth at quarter turns, which leaves other angles wrong, and correcting `frontDeg` in saved locations, which are approved geometry.
+- Placements at parts whose front follows their own axis are unchanged, as are saved positions and all 18 saved scenes. Live projects were not checked: an unsaved position there may move, which is the correction.
+- The diagnosis rules stayed frozen. The false reports are gone, and a real planning error at the same parapet still goes to repair.
+- The test cases the diagnosis misses are listed apart in `../ai-storybook-artifacts/2026-12-27-landmark-side-fix/`: seven silent ones at hanging landmarks, and eleven reported as unknown.
+- Browser check: a guard planned in front of the parapet now stands beside it, and five frames of two saved scenes are pixel-identical. The 18 warnings at the two distant courtyard buildings were there before: the buildings lie 10 m outside the ground, so nobody can stand by them.

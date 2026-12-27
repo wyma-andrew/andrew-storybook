@@ -215,6 +215,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-27: The side of a landmark is measured where its front faces, not along its own width and depth.
 - 2026-12-27: Placements keep the storey of their landmark; another storey is Needs review.
 - 2026-12-26: Must fix and Check cards replace the "Needs review:" line and the "Review warnings" list.
 - 2026-12-26: A shot is ready only when its frame was drawn and checked. Failed frames, repeated
