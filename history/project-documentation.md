@@ -26,3 +26,20 @@ belongs in issues or a dedicated roadmap.
 Consequence: feature work may require two short documentation updates for two
 different reasons—`ARCHITECTURE.md` when the current system map changes, and the
 matching `history/` file when a behavioral decision or constraint changes.
+
+## 2026-12-27 — Generic root-cause resolution is a permanent rule
+
+**Decision:** the user made it a permanent requirement for all development:
+fix confirmed system defects and capability gaps before repairing individual
+AI outputs. `AGENTS.md` holds the full rule, because it owns mandatory working
+rules and is loaded in every session. `PROJECT_MEMORY.md` holds a short pointer.
+
+**Why:** in the 2026-12-27 visual review work, most unresolved 3D shots shared
+one cause in the camera code, while their plans were valid. Repairing each
+shot's plan would have hidden that defect and left it for the next story.
+
+It extends the earlier requirement for generic, reusable, metadata-driven and
+story-independent solutions, which stays in force.
+
+Rejected: writing the full rule in both files. Two copies drift apart, which
+the entry above already rules out.

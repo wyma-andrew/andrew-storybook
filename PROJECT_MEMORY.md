@@ -5,6 +5,10 @@ Mandatory working rules are in `AGENTS.md`. Full reasoning, rejected options,
 and earlier experiments are in `history/`, especially
 `history/3d-continuity-poc.md` for Buddha Story Studio.
 
+## Generic root-cause resolution — permanent (2026-12-27)
+
+- Fix confirmed system defects and capability gaps instead of repairing AI outputs one by one. A wrong plan is corrected in the plan; a valid plan with a wrong result means the system logic is fixed. Applies to all development. The full rule is in `AGENTS.md`.
+
 ## Medium Semantic Geometry V1 — completed (2026-12-25)
 
 - Production baseline: `c6630f1`. Accepted by the user. No further geometry work, validation runs or Flow test packages are planned. Continue with the normal website workflow.
@@ -227,6 +231,7 @@ and earlier experiments are in `history/`, especially
 - 2026-12-28: Diagnosis checks frames with the object-ID pass only and reuses the place and WebGL context. Results are unchanged; a camera problem takes about 3 s instead of 15.
 - 2026-12-27: The Buddha Stories Script tab is a minimal text editor (bold, italic, heading) without screenplay blocks. The script is still saved as plain text, with Markdown marks.
 - 2026-12-27: New shots search for a camera that shows everyone and every required prop, judged by the drawn shapes. Supersedes "only when fully hidden" and "cameras keep the primitives". Saved shots keep their camera.
+- 2026-12-27: Generic root-cause resolution is a permanent rule for all development.
 - 2026-12-27: Placements keep the storey of their landmark; another storey is Needs review.
 - 2026-12-27: The side of a landmark is measured where its front faces, not along its own width and depth.
 - 2026-12-27: Diagnosis and AI repair added to the Storyboard as an experiment that a person starts.

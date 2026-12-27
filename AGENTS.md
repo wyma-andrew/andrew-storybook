@@ -48,6 +48,25 @@ cost a day to reach.
 - Approved contradictions replace the old entry; keep the old reasoning as
   superseded so the same ground isn't re-argued.
 
+## Generic root-cause resolution — MANDATORY
+
+Fix confirmed system defects and capability gaps before repairing individual
+AI-generated outputs one by one. This applies to every development task.
+
+- **Diagnose the root cause before implementing a correction.**
+- If the AI plan is wrong, correct the plan. If a valid plan gives a wrong
+  result, find and fix the system logic responsible.
+- When several failures share one root cause, make one generic, reusable
+  correction.
+- **Never hide a confirmed code defect** with a prompt change, a plan change or
+  a manual workaround.
+- **Regression test first:** write a test that fails because of the defect, then
+  fix it.
+- Preserve valid existing behavior and manual overrides.
+- **Never hardcode a specific story, shot, character, location or prop.**
+- Put production-blocking and high-impact issues first. No endless cosmetic
+  improvements or unnecessary code changes.
+
 ## Comments — MANDATORY
 
 **Do not comment unless it is really necessary.** Code that reads clearly needs
