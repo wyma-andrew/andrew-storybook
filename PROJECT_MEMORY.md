@@ -218,6 +218,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: Storyboard thumbnails follow the Original / Semantic choice. They are drawn in a Web Worker that reuses places and one WebGL context, visible ones first; pictures are not saved between visits.
 - 2026-12-28: A person can accept a shot with its Must fix problems ("Accept as is"). A frame that cannot be drawn cannot be accepted.
 - 2026-12-28: Diagnosis results and AI proposals survive a refresh. They are kept in the browser per scene, until that scene or one it depends on is edited.
 - 2026-12-28: An AI repair is approved shot by shot. An approved shot can carry its own character positions (`shot.staging`); kept shots do not change.

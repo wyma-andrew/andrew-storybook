@@ -646,7 +646,7 @@ Checks: all 113 tests in `lib/production-3d`, TypeScript and ESLint passed. On t
 
 ## 2026-12-25 — Semantic Color by default
 
-The Storyboard preview opens in Semantic Color. This replaces the PoC default of Original, which was chosen while the mode was experimental. The user now uses Semantic Color for Flow and kept forgetting to select it. Original stays one click away: an Original / Semantic tab pill sits over the 3D preview. It is not part of the exported frame. The choice is still not saved, so a reload returns to Semantic Color. Thumbnails and the bulk ZIP are unchanged.
+The Storyboard preview opens in Semantic Color. This replaces the PoC default of Original, which was chosen while the mode was experimental. The user now uses Semantic Color for Flow and kept forgetting to select it. Original stays one click away: an Original / Semantic tab pill sits over the 3D preview. It is not part of the exported frame. The choice is still not saved, so a reload returns to Semantic Color. Thumbnails (until 2026-12-28, see "Thumbnails follow the color choice") and the bulk ZIP are unchanged.
 
 ## 2026-12-25 — Order-independent Flow references
 
@@ -1155,3 +1155,34 @@ Requested by the user: a shot marked "Must fix" may still be good enough. Supers
 - **A frame that could not be drawn cannot be accepted,** nor can a message without a code in `review-issues.ts`. The server cannot draw, so it takes the problems from the browser, but refuses a shot whose staging fails.
 - The hash sorts field names, because the database returns them in another order.
 - Checked in Edge on a live scene with saving replaced in the browser: button, status, prompt, problems and Undo. The real database was not used.
+
+## 2026-12-28 — Thumbnails follow the color choice
+
+Requested by the user. The Original / Semantic pill over the 3D preview now also decides the colors of the shot thumbnails. Before, they were always Original. The bulk ZIP is unchanged.
+
+- How they are drawn: see "Thumbnails are drawn in a worker" below.
+- Colors do not change the review: statuses were the same in both modes.
+
+## 2026-12-28 — Thumbnails are drawn in a worker
+
+Scrolling the shot rail stuttered. No request was involved: each thumbnail built the whole place, a WebGL context and its shaders again on the page's own thread.
+
+- `thumbnail.worker.ts` resolves, draws and checks one thumbnail at a time. A browser without `OffscreenCanvas`, or a worker that stops, falls back to the same code on the page.
+- `createShotPainter` keeps one WebGL context and the last 3 built places. A place is keyed by its content and colors, not by an id, so a changed place is never reused.
+- Trap: three.js deletes a shader with its last material. The painter therefore keeps the last frame's materials until the next frame is drawn. Disposing them at once compiles the shaders again for every thumbnail.
+- `thumbnail-queue.ts` takes visible thumbnails first. The others are drawn afterwards, so later scrolling shows finished pictures and every shot gets its status without being scrolled to. An edit cancels the old request, and a picture is shown only for the plan it was drawn from.
+- After 20 seconds without work the worker ends and gives its memory back. Each shot keeps at most two small pictures, Original and Semantic.
+- The big preview, the bulk ZIP and the diagnosis still use their own paths.
+
+Compared with the old code on 180 pictures from 4 test projects: every pixel and every review is the same. Measured in Edge with 50 shots, scrolling the whole rail right after opening:
+
+| | Before | After |
+|---|---|---|
+| Page blocked while scrolling | 7,354 ms | 0 ms |
+| Slowest screen update | 617 ms | 18 ms |
+| Screen updates over 50 ms | 39 of 146 | 0 of 143 |
+| One thumbnail (test projects) | 109 ms | 32 ms |
+| Page process memory | 261 MB | 410 MB while drawing, 268 MB after |
+| GPU process memory | 71 MB | 113 MB while drawing, 87 MB after |
+
+Saving pictures in the browser between visits was left out on purpose: these two changes were enough, and saved pictures could outlive a change to the drawing code.

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Check, ArrowLeft, Box, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
+import { Check, ArrowLeft, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, MoreVertical, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
 import { ConfirmDialog, Dialog, Input, Menu, MenuItem, MenuTrigger, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
 import { useQueue, useWrite } from "@/lib/spoosh";
 import { PARALLEL_LOCATION_JOBS } from "@/lib/terminal-cli";
@@ -11,6 +11,7 @@ import { Toolbar } from "@/components/ui/Toolbar";
 import { SectionHead } from "@/components/ui/SectionHead";
 import { MobileNavButton } from "@/components/MobileNav";
 import { ShotDiagnosis } from "@/components/visual-continuity/ShotDiagnosis";
+import { ShotThumbnail } from "@/components/visual-continuity/ShotThumbnail";
 import { NarrativeEditor } from "@/components/visual-continuity/NarrativeEditor";
 import { showRenameDialog } from "@/components/RenameDialog";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
@@ -315,36 +316,6 @@ function Preview({ version, scene, shot, characters, props, review = [], blockin
     }
   }, [version, scene, shot, characters, props, onFrame, downloadable, semanticProduction]);
   return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}<CheckList issues={checks([...review, ...warnings], blocking)} /></>;
-}
-
-function ShotThumbnail({ version, scene, shot, characters, props, onReview }: { version?: Version; scene: Scene; shot: Shot; characters: Production["characters"]; props: Production["props"]; onReview: (shotId: string, issues: string[] | null) => void }) {
-  const container = useRef<HTMLSpanElement>(null);
-  const renderedKey = useRef("");
-  useEffect(() => {
-    const element = container.current;
-    if (!element || !version) return;
-    const key = JSON.stringify([version.id, scene.actors, shot.staging, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, shot.cameraRules, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]);
-    if (renderedKey.current === key) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      let observation: FrameObservation | null = null;
-      try {
-        const { actors, camera } = resolveShot(version.space, scene, shot, characters, props);
-        ({ observation } = renderShot(element, version.space, actors, camera, lightingForScene(version.space, scene), 224));
-        renderedKey.current = key;
-      } catch {
-        element.replaceChildren();
-      }
-      onReview(shot.id, observedIssues(observation));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [version, scene, shot, characters, props, onReview]);
-  return <span className="relative block aspect-video w-20 shrink-0 overflow-hidden rounded border border-line bg-sunken">
-    <span className="absolute inset-0 grid place-items-center text-fg-3"><Box size={16} /></span>
-    <span ref={container} className="absolute inset-0 [&>img]:h-full [&>img]:w-full [&>img]:object-cover" />
-  </span>;
 }
 
 const cameraFields = [
@@ -863,7 +834,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                     const active = current?.shot.id === shot.id;
                     const status = shotStatus({ located: Boolean(sceneVersion), final: Boolean(shot.result), ...shotReview(production, scene, shot, reviews[shot.id]) });
                     return <Button key={shot.id} variant="ghost" aria-pressed={active} disabled={busy} className={`!h-auto !w-full !min-w-0 !justify-start !gap-2 !rounded-md !border !p-1.5 !text-left !whitespace-normal ${active ? "!border-accent !bg-accent-dim" : "!border-transparent hover:!bg-hover"}`} onClick={() => selectShot(shot.id)}>
-                      <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} onReview={reviewCallback} />
+                      <ShotThumbnail version={sceneVersion} scene={scene} shot={shot} characters={production.characters} props={production.props} semanticProduction={semanticColor ? production : undefined} onReview={reviewCallback} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-medium capitalize">{shotIndex + 1} · {shot.type.replaceAll("-", " ")}</span>
                         <span className={`mt-1 block text-[11px] ${STATUS_COLOR[status] ?? "text-fg-2"}`}>{status}</span>
