@@ -48,7 +48,7 @@ and earlier experiments are in `history/`, especially
 ## Location authority and hand conflicts (2026-12-26)
 
 - The active location version decides how a place and its matched objects look, for the director, object reference prompts and Flow attachments. The script description is context only. Scenes keep their pinned version.
-- A spot beside a landmark that does not fit moves up to 1 m, never to another surface first. An `on` placement that does not fit moves to the nearest clear spot on the same surface; if none fits, or it ends off the surface, the shot is "Needs review". Surfaces of 6 m or more keep the older rules. A character still away from the planned landmark makes the shot "Needs review". Saved positions are flagged, not moved. Only a walk, or stepping up to offer a prop, may end beside a surface planned `on`.
+- A spot beside a landmark that does not fit moves up to 1 m, never to another surface first. An `on` placement that does not fit moves to the nearest clear spot on the same surface; if none fits, or it ends off the surface, the shot is "Needs review". Surfaces of 6 m or more keep the older rules. No such move passes a wall, railing or closed door; a doorway is a way through. A character still away from the planned landmark makes the shot "Needs review". Saved positions are flagged, not moved. Only a walk, or stepping up to offer a prop, may end beside a surface planned `on`.
 - A prop at rest (`hold: rest`) lies beside its owner on a level surface, occupies no hand and keeps its saved `spot` in later scenes there. Without a valid spot the shot is "Needs review". It is shown only in scenes that include its owner. One director run chose it by itself. Its shots show the moment after putting down, never the movement, and the prompt and `HANDS_RULE` say so.
 - A shot that shows a declared gesture while the holder's hands are full is "Needs review", and its prompt says not to generate. Rewording the action leaves it "Needs review" as unchecked; a change of holding or a new director plan clears it. Hand conflicts are not repaired yet.
 - Every solution must be generic, reusable, metadata-driven and story-independent. No rule may name a story, place, character or project.
@@ -222,6 +222,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: An automatic staging move stays on its side of walls. Without room there, the shot is Needs review.
 - 2026-12-28: The director paces scenes and shots by narrative importance (`PACING_RULE`), without counts. Supersedes one scene per distinct action. Checked with one AI run on each of two stories; checkpoint closed. Still open: a medium or close-up cannot require two people.
 - 2026-12-28: The Tools sidebar entry and `/tools` are for admins only. Each tool page keeps its own feature gate.
 - 2026-12-28: Buddha Stories Assets, 3D Locations and Storyboard show their actions in the header with short names, without a toolbar row. Supersedes the shared Stories toolbar there.

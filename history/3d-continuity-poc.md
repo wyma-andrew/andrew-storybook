@@ -1230,3 +1230,30 @@ Status: approved, implemented and checked with one director run on each of two s
 - The four lamp Must fixes (S2.1, S2.2, S3.1, S3.2) say the camera is inside an object or a person. Their cause was not studied.
 - The pot story turned reported speech into direct speech.
 - **A medium or close-up cannot say that it needs two people.** Lamp S1.2, S7.2, S8.1 and S11.1 describe two people together but show one, and are "3D ready". The older lamp plan had this too (S8.2, S10.1), so the rule did not introduce it. Required characters follow the shot's structure, never words in the action (see "Required character visibility and reference consistency"). Solving it needs a new decision about that rule or the director schema, so it is recorded as a separate capability.
+
+## 2026-12-28 — An automatic move stays on its side of a wall
+
+Status: approved and implemented. No AI request, no Flow run and no schema change. Evidence is in `ai-storybook-artifacts/2026-12-28-wall-crossing-fix/`.
+
+**Cause.** When a planned spot does not fit, staging tries spots around it and takes the first one with room. Each spot was judged alone, so nothing noticed a wall on the way. In lamp S1 a man planned outside a hut was moved 1 m, into the hut, and the shot was "3D ready" with only "Moved slightly to fit".
+
+**Decision.** `sameSide` in `staging.js` rejects a spot when the straight line from the planned spot passes a wall, a railing or a closed door. It applies to moves beside a landmark, on a surface, away from plants, near a saved position, for an arrival or departure at a landmark, next to the person faced, and to offer a prop.
+
+- A planned spot that fits is never tested, also when the plan puts the person behind a wall.
+- A gap between wall parts is a way through, and so is a door standing in a doorway. A window with a wall below it is not, nor is a parapet or wall drawn across an opening.
+- When nothing fits on the planned side, the existing reviews apply: no clear position, or placed away from the landmark. No new message was needed.
+- A spot inside a wall has no side, so the landmark's side counts, unless the landmark is itself part of a wall or doorway. On a broad surface, someone who moves to the person they face belongs on that person's side.
+- `wallBetween`, which lays props down, was not reused. It tests five points, so it can step over a thin wall on a longer line, it counts trees and furniture as walls, and it does not know doorways. Both now share the height test `atBodyHeight`. Props behave as before.
+- Rejected: changing the plan, or a new rule version for saved shots. Earlier staging fixes apply to saved shots too, and saved positions (`mark`) stay.
+
+**Checked offline.** 21 of the first 29 tests failed before the fix. 221 saved shots (63 different ones): only lamp S1.1 and S1.2 changed. Both now show the man outside and are "Needs review", because no spot fits beside the doorstep on that side. In a grid of 33,735 made-up placements over six saved locations, silent moves through a wall beside a named landmark went from 733 to 36.
+
+**Known limits.** This stops one kind of wrong move. It does not solve every placement or visibility problem.
+
+- Lamp S1.1 and S1.2 stay unresolved: the man is outside again, but 2.4 m from his mother and away from the planned doorstep. The plan was not changed.
+- The 36 left are still silent. They start from a spot inside a wall or a door leaf, where no side is defined.
+- Ten grid placements that were silent and had no wall on the measured line are now "Needs review". They are at a distant building, or lying down beside a post or eave.
+- Someone leaving onto a broad surface still starts 3 m or more from their last position without this test, because leaving a room means passing its door.
+- The line is straight. A free spot around a corner or through a door further along is not found, and is reported instead.
+- `invariants.ts` has no rule of its own for this, so "Find the cause" would not name such a defect.
+- Lamp S1.2 still shows only the mother. A medium or close-up cannot require two people, which is the separate open capability recorded under `PACING_RULE`.
