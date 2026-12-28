@@ -22,12 +22,16 @@ and earlier experiments are in `history/`, especially
 - Buddha Stories 3D keeps what the director planned and reports what the frame cannot follow: a stay at another place, unknown characters, props, subjects and shot types, and light. `planned` on an actor or a scene holds what was asked for. Only the story settles such a conflict, so no AI repair is offered.
 - Remaining rules that break this are listed in the history entry of the same name: the put-down instruction in 3D, and the older Storyboard and ASMR prompts.
 
-## Director-controlled cinematography (2026-12-28)
+## Director-controlled cinematography V1 — accepted for production pilot (2026-12-28)
 
 - The director may say how a shot looks in `Shot.camera`: side, height, framing of the subject, something in the foreground, and who is meant to be partly hidden. Each is optional; what is left open is chosen automatically. Saved shots without it keep their frame, and no new `cameraRules` version was needed.
 - `camera-intent.js` finds the camera in the 3D place. Required people stay visible, at any size. A wish it cannot meet is a "Must fix" card that a person can accept, and no AI repair is offered. Met wishes go into the Flow prompt.
 - A camera set by a person or an approved repair wins; Reset brings the wishes back. Changing the shot type removes the wished framing.
-- Not tested: a live director answer with this field, and Flow images. The CLI worker must be restarted first.
+- Every scene of a plan needs at least one shot, in the schema and in `mergeScenes`. This is structure, not a shot count. An incomplete plan is refused with a message that names the scenes.
+- With several people, a wished side is measured from the person in `focusId`, and the Flow prompt names the side of each person.
+- Live check (2026-12-28, one plan of one story): the first request came back incomplete, the second used the field in 15 of 20 shots and 14 met every wish. Flow images are not tested. The CLI worker must be restarted to send the new schema.
+- Known gap: a detail of hands shows one person's hands only, so an exchange between two people can lose the other's.
+- Not proof of general cinematic reliability. Not used in a live plan yet: low, high and overhead cameras, `behind`, foreground and concealment.
 
 ## AI Director skills V1 — approved for production pilot, development closed (2026-12-28)
 
@@ -251,6 +255,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: Director-Controlled Cinematography V1 accepted for production-pilot use, with interaction framing of several people as a known limit. A plan needs at least one shot in every scene.
 - 2026-12-28: The director can ask for the camera side, height, framing, foreground and concealment of a shot. Approved by the user; replaces the rejections of camera-angle fields and of a field for wanted occlusion.
 - 2026-12-28: Incremental development workflow is permanent (`AGENTS.md`): phases, targeted tests, one full suite per phase, a small shot benchmark, saved director outputs reused.
 - 2026-12-28: Camera rules 3 for new shots: clearer views compared by measured visibility. Replaces "partial obstruction does not start the search".

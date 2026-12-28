@@ -1431,7 +1431,7 @@ Status: accepted by the user as a bounded occlusion and composition improvement.
 
 ## 2026-12-28 — The director can say how a shot looks (`Shot.camera`)
 
-Status: V1 approved by the user as one phase (camera authority, composition, subject scale). No AI request; a minimal live director check comes next. Evidence is in `../ai-storybook-artifacts/2026-12-28-directed-camera/`.
+Status: V1 accepted by the user for production-pilot use on 2026-12-28, after one successful live plan. This is not a claim that every plan or frame is cinematically reliable; see "V1 accepted for the production pilot" below. Evidence is in `../ai-storybook-artifacts/2026-12-28-directed-camera/`.
 
 **Problem.** All three problems had one cause. The director chose a shot type and a subject, and code decided the rest. An angle, a small figure in a large place or someone cut off on purpose could only be written in the action, which the camera does not read. The type fixed the scale: a wide shot had to fit everyone required, so a far subject stayed tiny.
 
@@ -1489,8 +1489,49 @@ The other seven meet every wish.
 
 **Known limitations.**
 
-- No live director answer with this field, and no Flow image, was tested. How often the director uses it is unknown.
+- One live director plan with this field was tested, and no Flow image (see the live check below).
 - The frame shows where things are, not whether they look good. In S5.1 the low camera meets the wish, but a stone block stands large between the two people.
 - The search tries a limited number of cameras. A shot with wishes takes 0.02 to 2.4 s in Node, against 0.01 to 0.6 s for the same shots without; the slowest are open places with many parts.
 - Tiny props are larger but still have no detail: the coins are drawn as one simple shape.
 - `concealedIds` accepts someone cut off or covered; it cannot say which side or how much.
+
+### First live director check: no result (2026-12-28)
+
+One approved request, no retry: the saved water pot story on an isolated copy, `claude-opus-5-6`, effort medium. The worker accepted the new schema, but the answer was one scene with an empty `shots` list, so there was no camera wish and nothing to draw. `mergeScenes` refused the plan and nothing was saved. The CLI reported a normal finish after 24 s, 2,483 output tokens and $0.18; it was not cut off by a limit or an error.
+
+- The saved answer shows one finished tool call that the model closed after the first scene's actors. It had also put the Buddha's ID on the young man. The prompt asked for "always at least one" shot, so its text was not the gap. Why the model closed the call is not known.
+- System gap (corrected below): `sceneSchema` allowed an empty `shots` list, so the CLI took the unfinished plan as valid ("Structured output provided successfully") and the job ended. The message, "Invalid scene or location without a 3D version.", did not say that shots were missing.
+
+### Corrected defect: the prompt named the wrong people for a wished side (2026-12-28)
+
+Found while rehearsing the live check with hand-written wishes. `side` is measured from the person in `focusId`. In a shot built around several people without a framing, the subject's name is all of their names (`groupSubject` in `camera-intent.js`). With "behind" in a shot of two people facing each other, the camera stood behind the old man as asked, but the Flow prompt said that both are seen from behind, while the young man faces the camera. The camera was right; the text was wrong, and the text of an unmet side had the same fault. Corrected below.
+
+### Complete plans, and the side of each person (2026-12-28)
+
+Approved by the user, with one more live request.
+
+- **At least one shot per scene.** `scenes` and `shots` have `minItems: 1`. This says what a scene is, not how many shots to choose: there is no upper limit, and the prompt did not change. The CLI can now refuse such an answer inside the same job. The app itself still never sends a request again.
+- **Messages.** `requireWholePlan` checks the plan before anything is built, and tells apart no scenes, scenes without shots (by number), no list of characters, an unknown location and a location without a 3D version. It cannot see that a plan with complete scenes ends before the story does.
+- **Orientation.** With several people, a wished side is measured from the person in `focusId` (`lead`), at that person's own place instead of the middle of the group. The Flow prompt names what the frame shows of each of them, such as "Poor Young Man from the front; Old Man from behind". An unmet side names only the lead. Shots without wishes do not use this code.
+
+Checked: the new tests failed before the change. All tests of `lib/production-3d` pass; one unrelated test passed its 5 s limit while types and lint ran beside it, and its file passes alone. Four saved director answers still merge, and the incomplete one gives the new message. The full suite was not run again.
+
+**Second live check.** Same story, model and effort: complete, 7 scenes and 20 shots, 66 s, 9,186 output tokens, $0.32. Evidence is in `../ai-storybook-artifacts/2026-12-28-directed-camera-live-2/`.
+
+- The director used `camera` in 15 of 20 shots and left it open in 5. It chose side, eye level and framing, and never low, high, overhead, foreground or concealment.
+- 14 of the 15 met every wish. S6.5 (face from the front) reports a three-quarter view instead.
+- Clear gains: S1.1 small in the forest, S3.3 and S3.4 faces, S6.4 the pot. In S2.2, S3.1, S6.1, S6.2 and S6.6 the frame is almost the automatic one, because that already fits.
+- Weak: S3.2 asks for the young man's hands and gets them, but the old man's head stands large in front and his receiving hands are not in the picture. `framing: hands` can name only one person's hands, and nothing reports the missing ones.
+- One run on one story: no proof of general quality. No Flow image was made.
+
+### V1 accepted for the production pilot (2026-12-28)
+
+Accepted by the user on the evidence of the shot benchmark and one complete live plan of one story. Not proven: that it works as well for other stories, or that a met wish makes a good picture.
+
+**Interaction between several people is the weakest part.**
+
+- A framing belongs to the subject in `focusId`. For hands, that is one person: the hands that receive can be outside the picture, as in S3.2.
+- Everyone else in `requiredIds` only has to be visible. Someone near the camera can stand large in front of the subject without a message.
+- The blocking frame shows no contact, pouring or receiving, so the Flow prompt has to carry it in words.
+
+**Not tested in a live plan,** because the director did not choose them: low, high and overhead cameras, `behind`, a foreground, concealment, and the framings knees-up, feet and a part of the location. They are covered only by tests and by benchmark wishes written by hand. No Flow image was tested.

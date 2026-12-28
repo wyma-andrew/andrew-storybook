@@ -58,18 +58,19 @@ export const REQUIRED_RULE = "For each shot, list in requiredIds the exact ID of
 export const CAMERA_RULE = "For each shot, camera is yours to say how the picture should look. Every part of it is a free choice: use auto, or an empty value, for whatever you do not mind, and the code then chooses a clear ordinary view. side is where the camera stands in relation to the person in focusId: front, three-quarter, profile or behind. height is low (looking up), eye-level, high (looking down) or overhead. framing is how much of the subject in focusId fills the picture, whatever the shot type: in-place (small in the place), whole, knees-up, waist-up, chest-up, face, hands or feet; it may cut off the rest on purpose. For a prop held or at rest, whole fills the picture with the prop alone, and the other values show its holder with it. For a part of the location, only in-place and whole apply. With a framing, the subject has that size and everyone else in requiredIds only has to be visible, so they can stand smaller or larger behind or in front. foregroundId is a character or part, such as a tree, a doorway or a shoulder, to have in front of the subject at the edge of the picture. concealedIds lists characters you want partly hidden or cut off; nobody tries to clear the view of them. The code finds a camera that does this in the 3D place, and a wish it cannot meet is shown to a person instead of being dropped. Do not repeat camera wishes in action or unshown.";
 const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const array = (items: object) => ({ type: "array", items });
+const filled = (items: object) => ({ ...array(items), minItems: 1 });
 
 export function assetSchema(characters: object) {
   return object({ characters, locations: array(object({ existingId: textSchema, name: textSchema, description: textSchema })), props: array(object({ existingId: textSchema, name: textSchema, description: textSchema,
     handheld: object({ shape: { type: "string", enum: ["none", ...Object.keys(HELD_SHAPES)] }, size: { type: "number" }, grip: { type: "string", enum: GRIPS }, color: textSchema }) })) });
 }
 
-export const sceneSchema = object({ scenes: array(object({
+export const sceneSchema = object({ scenes: filled(object({
   locationId: textSchema, action: englishSchema, dialogue: { type: "string", description: "In the original language and script of the narrative, never translated. Empty when absent." }, lighting: englishSchema, lightingChanges: { type: "boolean" },
   actors: array(object({ characterId: textSchema, partId: textSchema, pose: { type: "string", enum: POSES }, facingId: textSchema, placement: { type: "string", enum: ["on", "in-front", "left", "right", "behind"] },
     movement: { type: "string", enum: ["stay", "move"] }, freeHands: { type: "string", enum: ["none", "one", "both"] },
     held: object({ propId: textSchema, hold: { type: "string", enum: HOLDS } }) })),
-  shots: array(object({ action: englishSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema, requiredIds: array(textSchema), unshown: array(englishSchema),
+  shots: filled(object({ action: englishSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema, requiredIds: array(textSchema), unshown: array(englishSchema),
     camera: object({ side: { type: "string", enum: [AUTO, ...CAMERA_SIDES] }, height: { type: "string", enum: [AUTO, ...CAMERA_HEIGHTS] }, framing: { type: "string", enum: [AUTO, ...FRAMINGS] }, foregroundId: textSchema, concealedIds: array(textSchema) }) })),
 })) });
 
@@ -95,17 +96,32 @@ export function planContext(production: Production) {
 type PlannedActor = Actor & { movement?: string };
 type PlannedScene = Omit<Scene, "actors"> & { lightingChanges?: boolean; actors: PlannedActor[] };
 
+function requireWholePlan(scenes: PlannedScene[] | undefined, production: Production): asserts scenes is PlannedScene[] {
+  if (!Array.isArray(scenes) || !scenes.length) throw Error("The AI plan is incomplete: it has no scenes.");
+  const incomplete = (lacks: (scene: PlannedScene) => boolean, what: string) => {
+    const numbers = scenes.flatMap((scene, index) => lacks(scene) ? [index + 1] : []);
+    if (!numbers.length) return;
+    const list = numbers.length === 1 ? `scene ${numbers[0]}` : `scenes ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)}`;
+    throw Error(`The AI plan is incomplete: ${list} of ${scenes.length} ${numbers.length === 1 ? "has" : "have"} no ${what}.`);
+  };
+  incomplete((scene) => !Array.isArray(scene?.shots) || !scene.shots.length, "shots");
+  incomplete((scene) => !Array.isArray(scene.actors), "list of characters");
+  scenes.forEach((scene, index) => {
+    const location = production.locations.find((item) => item.id === scene.locationId);
+    if (!location) throw Error(`Scene ${index + 1} of the AI plan uses a location that is not in this project.`);
+    if (!activeVersion(location)) throw Error(`Scene ${index + 1} takes place in ${location.name}, which has no 3D version yet.`);
+  });
+}
+
 export function mergeScenes(raw: unknown, production: Production): Scene[] {
   const scenes = (raw as { scenes?: PlannedScene[] })?.scenes;
-  if (!Array.isArray(scenes) || !scenes.length) throw Error("No scenes returned.");
+  requireWholePlan(scenes, production);
   const established = new Map<string, string>();
   let placed: Parameters<typeof continueStaging>[3] = new Map();
   let previousLocation = "";
   const done: Scene[] = [];
   for (const scene of scenes) {
-    const location = production.locations.find((item) => item.id === scene.locationId);
-    const version = activeVersion(location);
-    if (!location || !version || !Array.isArray(scene.actors) || !Array.isArray(scene.shots) || !scene.shots.length) throw Error("Invalid scene or location without a 3D version.");
+    const location = production.locations.find((item) => item.id === scene.locationId)!, version = activeVersion(location)!;
     if (location.id !== previousLocation) placed = new Map();
     previousLocation = location.id;
     const known = (actor: Actor) => production.characters.some((character) => character.id === actor.characterId);
