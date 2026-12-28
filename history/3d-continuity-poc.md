@@ -286,7 +286,7 @@ Storyboard has one "Download all (ZIP)" action covering every shot: `3D-frames/`
 
 The first saved generic production plan (three scenes, ten frames) selected coherent narrative beats but exposed a compiler failure: a directional offset relative to a broad floor put an actor beyond its edge, and the single wide-camera midpoint cropped heads in narrower shots. The user approved P1–P4 repairs without another AI request. The runtime resolver retains exact anchor IDs and semantic poses, validates support and collisions, and searches compatible nearby surfaces for unsupported or distant interacting actors. Broad ground anchors can resolve to a lower walkable platform above the ground if no nearby same-level candidate is suitable; this is reported. Seated bodies remain on their seat, keep its front direction when required, and sample reachable foot support. Rotated part containment follows the actual renderer's transform. The saved plan, approved geometry and lighting remain unchanged.
 
-The camera compiler now shares the actual posed mesh geometry with the renderer, fits the requested body/head region with headroom, derives interior limits from the ground footprint, and revalidates framing after restriction. Automatic coverage uses subject-facing angles, a consistent side of the dialogue axis, and offset composition; nonzero saved yaw is still relative to the authored reference direction, and explicit camera controls are respected. Candidate views are checked for projected shot size, head visibility and mesh obstruction; unresolved conditions produce review warnings. Rejected: project-specific placement recipes, changing the analyzer, regenerating narrative coverage, and adding camera-angle fields to the AI schema. Zero yaw is the legacy automatic default, so a deliberately authored zero cannot be distinguished from an untouched value. Support checks use authored level walkable surfaces and conservative pose footprints, with warnings when contact cannot be resolved. Tilted and irregular support surfaces need a future contact solver.
+The camera compiler now shares the actual posed mesh geometry with the renderer, fits the requested body/head region with headroom, derives interior limits from the ground footprint, and revalidates framing after restriction. Automatic coverage uses subject-facing angles, a consistent side of the dialogue axis, and offset composition; nonzero saved yaw is still relative to the authored reference direction, and explicit camera controls are respected. Candidate views are checked for projected shot size, head visibility and mesh obstruction; unresolved conditions produce review warnings. Rejected: project-specific placement recipes, changing the analyzer, regenerating narrative coverage, and adding camera-angle fields to the AI schema (superseded 2026-12-28, see "The director can say how a shot looks"). Zero yaw is the legacy automatic default, so a deliberately authored zero cannot be distinguished from an untouched value. Support checks use authored level walkable surfaces and conservative pose footprints, with warnings when contact cannot be resolved. Tilted and irregular support surfaces need a future contact solver.
 
 Validation used only four saved representative frames: walking medium, standing close-up, seated close-up, and seated/kneeling dialogue over-shoulder. All focal heads fit; the unsupported visitor was relocated to supported positions within 2.4m of the speaker, with a reported lower-platform adjustment in the seated scene. The 13 focused production and geometry tests passed. No AI jobs or saved project-state writes were needed.
 
@@ -1298,7 +1298,7 @@ Buddha Stories 3D:
 
 - (Corrected.) `continueStaging`: when an actor is planned to stay but with another part or placement, the previous place wins without a message.
 - (Corrected.) `mergeScenes`: an actor with an unknown ID and a held prop without handheld data are left out, an unknown shot type becomes wide, and only eight `unshown` entries are kept, all without a message.
-- Shot fields: four shot types and no way to ask for a camera angle, height or side, so such an intent can only be written in the action, which the camera does not read.
+- (Corrected: see "The director can say how a shot looks".) Shot fields: four shot types and no way to ask for a camera angle, height or side, so such an intent can only be written in the action, which the camera does not read.
 - The director instruction prescribes that putting a prop down is always shown as already done. (Corrected with the director skills: it also prescribed how to stage every arrival and departure.) This is a limit of the still frame, but it is given as a choice instead of being reported.
 
 Older storyboard prompts (`lib/prompts/`):
@@ -1358,9 +1358,9 @@ Status: approved by the user for production-pilot use on 2026-12-28; V1 developm
 - **Place shots.** The text says how a wide frame is computed and that this is no reason to split a scene or leave someone out.
 - **`requiredIds`.** An empty list means nobody has to be seen: a wide shot is still built around everyone, and a medium or close-up may be about a part. A plan saved without the field requires whoever the shot's structure needs. The director always sends the field, so the text explains only the empty list.
 
-**Deferred: declaring a camera wish in `unshown`.** `handConflicts` takes any entry there as a possible gesture. "Camera: seen from below" would report a hand conflict in a shot whose action needs no hands. The text only says that such a wish cannot be requested, so for now it is not reported anywhere.
+**Deferred: declaring a camera wish in `unshown`.** `handConflicts` takes any entry there as a possible gesture. "Camera: seen from below" would report a hand conflict in a shot whose action needs no hands. The text only says that such a wish cannot be requested, so for now it is not reported anywhere. (Superseded the same day: a wish has its own field, `Shot.camera`. It still does not belong in `unshown`.)
 
-**Rejected.** `SKILL.md` files, because the worker starts the CLI in an empty folder with skills off; reading `.md` at run time, because the Docker image has no `lib/`; choosing skills per story, because one request plans the whole story; camera-angle fields, as recorded on 2026-12-23; and fixed formulas such as the rule of thirds, a required establishing shot or percentages for cuts.
+**Rejected.** `SKILL.md` files, because the worker starts the CLI in an empty folder with skills off; reading `.md` at run time, because the Docker image has no `lib/`; choosing skills per story, because one request plans the whole story; camera-angle fields, as recorded on 2026-12-23 (superseded the same day, see "The director can say how a shot looks"); and fixed formulas such as the rule of thirds, a required establishing shot or percentages for cuts.
 
 **Sources of the craft.** The IDs are those in the plan document, which links each finding to its skill.
 
@@ -1419,7 +1419,7 @@ Status: accepted by the user as a bounded occlusion and composition improvement.
 **TypeScript.** `tsc --noEmit` reports 18 errors, all in the generated `.next/types/validator.ts`, which still lists routes that no longer exist. The source files have none.
 
 - Rejected: one limit for how much of a frame the foreground may cover. Two frames had the same 19% in the middle; one was good and one hid a person.
-- Rejected: a field for wanted occlusion in the plan. It would extend the schema, and no plan has asked for it.
+- Rejected: a field for wanted occlusion in the plan. It would extend the schema, and no plan has asked for it. (Superseded the same day by `concealedIds`, see "The director can say how a shot looks".)
 
 **Known limitations.**
 
@@ -1428,3 +1428,69 @@ Status: accepted by the user as a bounded occlusion and composition improvement.
 - The camera does not read the action. It cannot know that a story wants someone half hidden, and will prefer the clear view.
 - A tiny prop such as coins stays tiny: only the view of it is cleared, the framing distance is unchanged.
 - How the frames look after Google Flow was not tested.
+
+## 2026-12-28 — The director can say how a shot looks (`Shot.camera`)
+
+Status: V1 approved by the user as one phase (camera authority, composition, subject scale). No AI request; a minimal live director check comes next. Evidence is in `../ai-storybook-artifacts/2026-12-28-directed-camera/`.
+
+**Problem.** All three problems had one cause. The director chose a shot type and a subject, and code decided the rest. An angle, a small figure in a large place or someone cut off on purpose could only be written in the action, which the camera does not read. The type fixed the scale: a wide shot had to fit everyone required, so a far subject stayed tiny.
+
+**Decision.** With the user's approval this replaces two recorded rejections: camera-angle fields (2026-12-23, repeated with the director skills) and a field for wanted occlusion (`cameraRules: 3`). Each shot of the director's plan has `camera`:
+
+- `side`: front, three-quarter, profile, behind. `height`: low, eye-level, high, overhead.
+- `framing`: how much of the subject fills the picture, whatever the shot type: in-place, whole, knees-up, waist-up, chest-up, face, hands, feet.
+- `foregroundId`: a character or part in front of the subject. `concealedIds`: characters meant to be partly hidden or cut off.
+
+**It is a wish, not a rule.** Every value has `auto` or empty, and only what was asked for is saved. `CAMERA_RULE` explains what the values mean and recommends none. What is left open stays near the automatic frame.
+
+**How it is carried out.** `camera-intent.js` proposes cameras that follow the wishes and measures what each frame shows, with the pixel counts of the drawn frame.
+
+- With a framing, the subject gets that size. Everyone else required only has to be visible, at any size.
+- A wish that is not met costs less than losing sight of someone required. When the wished side or height hides someone, other angles are tried.
+- A prop that only the shot type asks for costs less than a wish.
+- `usual` in the code is the automatic camera of the same shot.
+
+**Reported, never replaced.** An unmet wish, an unknown value and an unknown ID become "Must fix" cards (`camera-wish`), which a person can accept. The rest of the frame still follows the plan. No AI repair is offered on a shot with wishes, because a repair could only turn the camera away from what was asked. Met wishes are named in the Flow prompt, so that the image model keeps the crop. The Camera panel shows what the director asked for.
+
+**Priority.** A camera set by a person, and a side chosen by an approved repair, win over the wishes. Reset brings the wishes back. When a person changes the shot type, the wished framing is removed, because the new type is the newer choice.
+
+**Compatibility.** `cameraRules` stays 3: a shot without `camera` runs the same code as before. Six saved plans (184 shots) with rules 3, and four (113 shots) with their saved rules, gave identical staging, cameras and messages before and after. No migration. The Terminal CLI worker must be restarted to send the new schema.
+
+### Shot benchmark
+
+`lib/fixtures/shot-benchmark.json` holds 12 shots of four saved plans, one for each kind of framing problem. The wishes in it were written by hand from the action of each shot, not by the AI. `shot-benchmark.test.js` pins the automatic frame and what the wishes give, and checks that a required person counts as seen only when the drawn frame shows them. Add a shot only for a kind that is missing.
+
+Share of the frame height, before → after:
+
+| Shot | Asked for | Result |
+| --- | --- | --- |
+| The Buddha in the hall, with a witness (S17.2) | whole | 0.15 → 0.73, witness still visible |
+| Coins in a palm (S2.2) | the prop whole | about 0.07 → 0.20 |
+| Small figure in a courtyard (S13.1) | high, in place | 0.61 → 0.20 |
+| Face with reverence (S14.2) | low, face | body 2.5 → 9.5 frame heights |
+| Someone leaving, seen past who stays (S4.1) | behind, whole, past the mother | behind only; two conflicts reported |
+
+The other seven meet every wish.
+
+**Regression suite.** One full run at the end of the phase: 974 passed, 1 failed. The failure was the benchmark test of S4.1 "keeps its automatic frame", which passed the default 5 s limit while other test files ran in parallel. No assertion failed. The benchmark suite now has a 20 s limit, and that file passed 24 of 24 in three targeted runs under parallel load. The full suite was not run again after this test-only change.
+
+**Found by the tests on the way.**
+
+- A side blocked by a wall gave a frame of the wall, because only the wished angles were tried.
+- Where a place has ground at two heights, a low camera was put under the upper one. The ground is now measured below each camera.
+- A person far away behind other things counted as seen although the drawn frame showed too few pixels of them.
+
+**Rejected.**
+
+- A new `cameraRules` version. The presence of `camera` already says which shots are affected.
+- Free text for the camera, because nothing could check it, and exact angles or lenses, because the director does not know the coordinates.
+- Dropping a wish that cannot be met, or changing the staging to meet it.
+- Reading camera wishes out of the action text.
+
+**Known limitations.**
+
+- No live director answer with this field, and no Flow image, was tested. How often the director uses it is unknown.
+- The frame shows where things are, not whether they look good. In S5.1 the low camera meets the wish, but a stone block stands large between the two people.
+- The search tries a limited number of cameras. A shot with wishes takes 0.02 to 2.4 s in Node, against 0.01 to 0.6 s for the same shots without; the slowest are open places with many parts.
+- Tiny props are larger but still have no detail: the coins are drawn as one simple shape.
+- `concealedIds` accepts someone cut off or covered; it cannot say which side or how much.

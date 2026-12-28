@@ -67,6 +67,25 @@ AI-generated outputs one by one. This applies to every development task.
 - Put production-blocking and high-impact issues first. No endless cosmetic
   improvements or unnecessary code changes.
 
+## Development workflow — MANDATORY
+
+Work in small, fast steps toward a visible quality gain.
+
+- **Root cause first**, then one generic, reusable solution (see above).
+- **Group related problems into one phase** instead of fixing them one by one.
+- **Tests:** run targeted regression tests while implementing, and the full
+  suite once, when the phase is complete.
+- **Benchmark:** judge camera and staging changes on the small, reusable set of
+  representative shots built from existing plans and fixtures. Extend it only
+  for a kind of shot it lacks.
+- **Reuse saved AI Director outputs** whenever possible.
+- **Render only affected or changed shots** for visual review. No full-story
+  rendering without a need.
+- **Do not ask again** for routine work inside the approved scope.
+- **Ask first** for major architectural changes, paid AI requests, production
+  data changes, permanent policy changes and `git push`. The history rule still
+  applies: a recorded decision is not reversed without approval.
+
 ## AI Director creative authority — MANDATORY
 
 The AI Director has full creative freedom and authority over narrative and

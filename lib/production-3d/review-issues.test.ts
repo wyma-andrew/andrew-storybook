@@ -7,10 +7,10 @@ const read = (file: string) => fs.readFileSync(new URL(file, import.meta.url), "
 /** Every message the staging, camera, continuity and location code can write, with its variable parts replaced. */
 function written() {
   const messages: string[] = [];
-  for (const file of ["staging.js", "cameras.js", "continuity.js", "shot.js", "render.js", "space.js", "validate.js"]) {
+  for (const file of ["staging.js", "cameras.js", "camera-intent.js", "continuity.js", "shot.js", "render.js", "space.js", "validate.js"]) {
     const source = read(`./${file}`);
     for (const line of source.split("\n")) {
-      if (!/warnings\.(?:push|unshift)\(|flag\(|actor\.name|label \+|name \+ '|`\$\{/.test(line)) continue;
+      if (!/(?:warnings|unmet|conflicts)\.(?:push|unshift)\(|flag\(|actor\.name|label \+|name \+ '|`\$\{/.test(line)) continue;
       const text = line.replace(/(?:part|actor|item|record\.actor|head\.actor|insert\.actor|anchor|obstacle|seat|body|other)\.name \+ |(?:label|name|pose) \+ /g, "'X' + ")
         .replace(/ \+ (?:pose|\w+\.name) \+ /g, " + 'X' + ");
       const joined = text.replace(/' \+ '/g, "").replace(/' \+ \(/g, "").replace(/\$\{[^}]*\}/g, "X");

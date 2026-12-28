@@ -17,6 +17,7 @@ const aboutProp = (prop: string, actual: string): ReturnType<Rule[1]> => [prop, 
 const RULES: Rule[] = [
   [/^(.+): required in this shot but not visible\./, (name) => [name, "Visible in this shot", "Not visible in the 3D frame", "Change the camera before using this prompt."], "hidden-character"],
   [/^(.+): required in this shot, but not placed in this scene\./, (name) => [name, "In this scene and visible in this shot", "Not placed in this scene", "Generate the scenes again, or accept the shot without them."], "required-absent"],
+  [/^Camera — planned (.+), but the frame (.+)\.$/, (wish, seen) => ["Camera", `Planned: ${wish}`, `The frame ${seen}`, "Change the camera or the staging, or accept the shot as it is."], "camera-wish"],
   [/^(Unknown character ".+"): planned in this scene, but not a character of this project/, (name) => [name, "In this scene", "Not shown, because the project has no such character", AGAIN], "unknown-character"],
   [/^(.+): this shot is about them, but they are not in this scene\.$/, (name) => [name, "The subject of this shot", "Not in this scene, so the frame shows someone else", AGAIN], "focus-absent"],
   [/^(.+): planned in the foreground of this shot, but not in this scene\.$/, (name) => [name, "In the foreground of this shot", "Not in this scene, so the frame does without them", AGAIN], "shoulder-absent"],

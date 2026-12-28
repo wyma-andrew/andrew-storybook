@@ -34,7 +34,7 @@ import { handConflicts } from "./continuity.js";
 import { CASES } from "./diagnose.cases";
 import { DIRECTOR_SKILLS } from "./director-skills";
 import { RULES } from "./repair";
-import { HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, mergeScenes, PACING_RULE, planContext, productionFrom, REQUIRED_RULE, UNSHOWN_RULE, type Production } from "./model";
+import { HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, mergeScenes, PACING_RULE, planContext, productionFrom, REQUIRED_RULE, CAMERA_RULE, UNSHOWN_RULE, type Production } from "./model";
 import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
 import { resolveShot } from "./shot.js";
@@ -78,7 +78,7 @@ it("saves a full generic story with private masters, version pinning and final i
   const planned = await run("scenes");
   const sceneId = planned.scenes[0].id;
   const instruction = String(mock.job.mock.calls.at(-1)?.[2]);
-  for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE, HANDS_RULE, LOCATION_RULE, REQUIRED_RULE]) expect(instruction).toContain(rule);
+  for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE, HANDS_RULE, LOCATION_RULE, REQUIRED_RULE, CAMERA_RULE]) expect(instruction).toContain(rule);
   expect(instruction.startsWith(`${PACING_RULE}\n${DIRECTOR_SKILLS}\n`)).toBe(true);
   expect(instruction.split(DIRECTOR_SKILLS)).toHaveLength(2);
   expect(instruction).not.toMatch(/only when the narrative changes them|absent in establishing shots|Return all scenes|For an arrival or entry, use walk/);
@@ -538,6 +538,20 @@ it("keeps the camera of saved shots until a person resets one without a final im
   expect(await edit("open", reset)).toEqual([3, undefined]);
   const planned = mergeScenes({ scenes: [{ ...scene, lighting: "", shots: [{ type: "wide", action: "Waits.", focusId: "", shoulderId: "", unshown: [] }] }] }, production);
   expect(planned[0].shots[0].cameraRules).toBe(3);
+});
+
+it("keeps the director's camera wishes through manual changes, except the framing when the shot type changes", async () => {
+  const { production } = CASES[0], scene = structuredClone(production.scenes[0]), camera = { side: "behind", framing: "face" };
+  scene.shots = [{ ...scene.shots[0], id: "wish", type: "medium", camera }];
+  mock.row = { id: "project", name: "Wishes", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production: { ...production, scenes: [scene] } } };
+  const edit = async (details: object) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action: "edit-shot", sceneId: scene.id, shotId: "wish", ...details }) }));
+    expect(response.status).toBe(200);
+    return productionFrom((mock.row as unknown as BlockingProject).state).scenes[0].shots[0].camera;
+  };
+  expect(await edit({ yaw: 20, type: "medium" })).toEqual(camera);
+  expect(await edit({ yaw: 0, height: 0, distance: 1, fov: 0 })).toEqual(camera);
+  expect(await edit({ type: "wide" })).toEqual({ side: "behind" });
 });
 
 it("saves a repair for the approved shots, and edits or removes a shot's own position", async () => {

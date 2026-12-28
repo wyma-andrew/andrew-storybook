@@ -11,6 +11,7 @@ export function explainCause({ cause, certainty, route, code }: Diagnosis): { ti
     ? { title: "Code defect", next: "The plan is valid, so it is not changed. Give the report to a developer." }
     : { title: "Possible code defect", next: "Not proven. Give the report to a developer, or set the camera yourself under Camera." };
   if (cause === "legacy") return { title: "Older project data", next: code === "missing-part" ? "Choose a part of this location under Staging." : "Plans made now include this data. Generating the scenes again adds it, but replaces the whole storyboard." };
+  if (code === "camera-wish") return { title: "Camera wish not met", next: "The plan is kept. Change the camera or the staging, or accept the shot as it is." };
   if (code === "shot-type-unknown") return { title: "Not supported yet", next: "The camera has no such shot type. Choose one under Camera." };
   if (cause === "unsupported") return { title: "Not supported yet", next: "The 3D staging cannot do this. Choose another placement or pose under Staging." };
   return { title: "Cause unknown", next: "The checks could not prove a cause, so nothing is changed. Compare the frame with the story and decide yourself." };
@@ -23,7 +24,7 @@ export function bugReport(production: Production, sceneId: string, diagnosis: Di
   const shots = scene.shots.filter((shot) => shotIds.includes(shot.id));
   const data = reproduction
     ? { actor: reproduction.actor, parts: reproduction.parts, drawn: reproduction.drawn }
-    : { bounds: space?.bounds, parts: space?.parts, actors: scene.actors, shots: shots.map(({ id, type, focusId, shoulderId, requiredIds, yaw, height, distance, fov, view, cameraRules, staging }) => ({ id, type, focusId, shoulderId, ...(requiredIds ? { requiredIds } : {}), yaw, height, distance, fov, ...(view ? { view } : {}), ...(cameraRules ? { cameraRules } : {}), ...(staging ? { staging } : {}) })) };
+    : { bounds: space?.bounds, parts: space?.parts, actors: scene.actors, shots: shots.map(({ id, type, focusId, shoulderId, requiredIds, camera, yaw, height, distance, fov, view, cameraRules, staging }) => ({ id, type, focusId, shoulderId, ...(requiredIds ? { requiredIds } : {}), ...(camera ? { camera } : {}), yaw, height, distance, fov, ...(view ? { view } : {}), ...(cameraRules ? { cameraRules } : {}), ...(staging ? { staging } : {}) })) };
   return [
     `# 3D pipeline: ${reproduction ? `broken rule "${reproduction.rule}"` : "the automatic camera missed a working view"}`, "",
     `- Certainty: ${certainty}`,

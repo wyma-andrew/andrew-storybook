@@ -70,7 +70,7 @@ export function allowedFields(scene: Scene, targets: Finding[], level: "shot" | 
   const visibility = targets.filter((item) => VISIBILITY.includes(item.code));
   const views = [...new Set(visibility.map((item) => item.shotId))].filter((id) => {
     const shot = scene.shots.find((item) => item.id === id)!;
-    return !manualCamera(shot) && !locked(shot, "view");
+    return !manualCamera(shot) && !shot.camera && !locked(shot, "view");
   });
   const actors: Allowed["actors"] = {};
   for (const finding of targets) {
@@ -281,7 +281,7 @@ export function repairPrompt(production: Production, scene: Scene, targets: Find
   const context = {
     problems: targets.map(({ shotId, message, characterIds }) => ({ shotId, characterIds, ...explain(message) })),
     editable: { shotViews: allowed.views, actorFields: allowed.actors },
-    scene: { action: scene.action, actors: scene.actors.map((actor) => ({ name: nameOf(actor.characterId), ...actor })), shots: scene.shots.map(({ id, action, type, focusId, shoulderId, requiredIds, view }) => ({ id, action, type, focusId, shoulderId, ...(requiredIds ? { requiredIds } : {}), ...(view ? { view } : {}) })) },
+    scene: { action: scene.action, actors: scene.actors.map((actor) => ({ name: nameOf(actor.characterId), ...actor })), shots: scene.shots.map(({ id, action, type, focusId, shoulderId, requiredIds, camera, view }) => ({ id, action, type, focusId, shoulderId, ...(requiredIds ? { requiredIds } : {}), ...(camera ? { camera } : {}), ...(view ? { view } : {}) })) },
     previousScene: brief(production.scenes[index - 1]), nextScene: brief(production.scenes[index + 1]),
     parts: Object.keys(allowed.actors).length ? parts.map(({ id, name, kind, usable, parentId }) => ({ id, name, kind, usable, ...(parentId ? { parentId } : {}) })) : [],
     ...options,

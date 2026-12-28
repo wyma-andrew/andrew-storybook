@@ -1,0 +1,411 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`'a distant subject and a near witness' ('oil-lamp-A S17.2') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Sumana": 0.46,
+    "The Blessed One (Buddha)": 0.73,
+  },
+  "before": {
+    "Sumana": 0.42,
+    "The Blessed One (Buddha)": 0.15,
+  },
+  "conflicts": [],
+  "directed": [
+    "The Blessed One (Buddha) whole",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'a distant subject and a near witness' ('oil-lamp-A S17.2') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    0.75,
+    1.76,
+    3.65,
+    0.17,
+    0.82,
+    -3,
+    42,
+  ],
+  "notes": [],
+}
+`;
+
+exports[`'a face from below' ('oil-lamp-A S14.2') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Sumana": 9.5,
+    "The Blessed One (Buddha)": 0,
+  },
+  "before": {
+    "Sumana": 2.46,
+    "The Blessed One (Buddha)": 0,
+  },
+  "conflicts": [],
+  "directed": [
+    "a low camera looking up",
+    "Sumana as a face filling the frame",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'a face from below' ('oil-lamp-A S14.2') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    -3.2,
+    1.42,
+    -0.31,
+    -4.86,
+    1.33,
+    -0.09,
+    30,
+  ],
+  "notes": [],
+}
+`;
+
+exports[`'a reaction with someone cut off' ('oil-lamp-A S9.2') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Old Man": 2.38,
+    "Sumana": 7.61,
+  },
+  "before": {
+    "Old Man": 2.31,
+    "Sumana": 6.96,
+  },
+  "conflicts": [],
+  "directed": [
+    "Old Man from the chest up",
+    "Sumana partly hidden",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'a reaction with someone cut off' ('oil-lamp-A S9.2') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    0.39,
+    1.23,
+    1.44,
+    2.02,
+    1.14,
+    1.05,
+    30,
+  ],
+  "notes": [],
+}
+`;
+
+exports[`'a small figure in a landscape' ('water-pot-B S1.1') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Poor Young Man": 0.21,
+  },
+  "before": {
+    "Poor Young Man": 0.27,
+  },
+  "conflicts": [],
+  "directed": [
+    "Poor Young Man small in the place",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'a small figure in a landscape' ('water-pot-B S1.1') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    -3.84,
+    1.88,
+    0,
+    -0.24,
+    0.87,
+    -6.24,
+    42,
+  ],
+  "notes": [],
+}
+`;
+
+exports[`'a small figure in a large place' ('oil-lamp-A S13.1') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Sumana": 0.2,
+  },
+  "before": {
+    "Sumana": 0.61,
+  },
+  "conflicts": [],
+  "directed": [
+    "a high camera looking down",
+    "Sumana small in the place",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'a small figure in a large place' ('oil-lamp-A S13.1') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    1,
+    1.47,
+    10.76,
+    -2.58,
+    0.89,
+    8.7,
+    42,
+  ],
+  "notes": [],
+}
+`;
+
+exports[`'an arrival toward someone seated far …' ('water-pot-A S5.1') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Poor Young Man": 1.26,
+    "The Blessed One (Buddha)": 0.12,
+  },
+  "before": {
+    "Poor Young Man": 0.78,
+    "The Blessed One (Buddha)": 0.14,
+  },
+  "conflicts": [],
+  "directed": [
+    "Poor Young Man from behind",
+    "Poor Young Man from the knees up",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'an arrival toward someone seated far …' ('water-pot-A S5.1') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    -2.93,
+    0.9,
+    10.6,
+    3.39,
+    1.1,
+    -2.92,
+    28.29,
+  ],
+  "notes": [
+    "The Blessed One (Buddha): subject is very small in the wide shot.",
+  ],
+}
+`;
+
+exports[`'joined hands' ('water-pot-A S6.2') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Poor Young Man": 5.02,
+    "The Blessed One (Buddha)": 0,
+  },
+  "before": {
+    "Poor Young Man": 1.7,
+    "The Blessed One (Buddha)": 4.47,
+  },
+  "conflicts": [],
+  "directed": [
+    "Poor Young Man in three-quarter view",
+    "Poor Young Man as a detail of the hands",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'joined hands' ('water-pot-A S6.2') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    -1.26,
+    1.47,
+    -4.14,
+    -0.19,
+    1.38,
+    -2.85,
+    30,
+  ],
+  "notes": [],
+}
+`;
+
+exports[`'past a shoulder' ('water-pot-A S6.3') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Poor Young Man": 2,
+    "The Blessed One (Buddha)": 0.89,
+  },
+  "before": {
+    "Poor Young Man": 3.37,
+    "The Blessed One (Buddha)": 0.8,
+  },
+  "conflicts": [],
+  "directed": [
+    "a low camera looking up",
+    "The Blessed One (Buddha) from the waist up",
+    "Poor Young Man in the foreground",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'past a shoulder' ('water-pot-A S6.3') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    -1.08,
+    1.61,
+    -1.72,
+    -0.13,
+    1.35,
+    -4.13,
+    30.3,
+  ],
+  "notes": [
+    "Poor Young Man: resting prop is outside this frame.",
+  ],
+}
+`;
+
+exports[`'someone leaves, seen past who stays' ('oil-lamp-A S4.1') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Sumana": 0.12,
+    "Sumana's Old Mother": 0.16,
+  },
+  "before": {
+    "Sumana": 0.07,
+    "Sumana's Old Mother": 0.18,
+  },
+  "conflicts": [
+    "Camera — planned Sumana whole, but the frame shows them smaller.",
+    "Camera — planned Sumana's Old Mother in the foreground, but the frame does not show it in front of Sumana.",
+  ],
+  "directed": [
+    "Sumana from behind",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'someone leaves, seen past who stays' ('oil-lamp-A S4.1') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    -4.52,
+    2.78,
+    -0.02,
+    2.42,
+    0.89,
+    -6.37,
+    77.28,
+  ],
+  "notes": [
+    "Expected subject is too small for this shot size.",
+    "Sumana: subject is very small in the wide shot.",
+    "Sumana: held prop obstructed.",
+  ],
+}
+`;
+
+exports[`'tiny prop in a hand' ('oil-lamp-A S2.2') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Sumana": 5.52,
+  },
+  "before": {
+    "Sumana": 2.34,
+  },
+  "conflicts": [],
+  "directed": [
+    "the held prop of Sumana whole",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'tiny prop in a hand' ('oil-lamp-A S2.2') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    7.45,
+    1.22,
+    -7.51,
+    6.57,
+    1.15,
+    -6.5,
+    30,
+  ],
+  "notes": [],
+}
+`;
+
+exports[`'two people and a landmark' ('oil-lamp-A S5.1') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Old Man": 0.13,
+    "Sumana": 0.33,
+  },
+  "before": {
+    "Old Man": 0.14,
+    "Sumana": 0.5,
+  },
+  "conflicts": [],
+  "directed": [
+    "a low camera looking up",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'two people and a landmark' ('oil-lamp-A S5.1') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    -8.03,
+    1.16,
+    -3.55,
+    -0.47,
+    0.89,
+    -2.63,
+    39.41,
+  ],
+  "notes": [
+    "Camera crosses the dialogue axis.",
+  ],
+}
+`;
+
+exports[`'two people from above' ('water-pot-A S3.1') > follows the wishes, or says which it cannot 1`] = `
+{
+  "after": {
+    "Old Man": 0.37,
+    "Poor Young Man": 0.37,
+  },
+  "before": {
+    "Old Man": 0.56,
+    "Poor Young Man": 0.68,
+  },
+  "conflicts": [],
+  "directed": [
+    "a camera overhead",
+  ],
+  "missing": [],
+}
+`;
+
+exports[`'two people from above' ('water-pot-A S3.1') > keeps its automatic frame without wishes 1`] = `
+{
+  "frame": [
+    1.15,
+    0.9,
+    -1.42,
+    2.74,
+    0.73,
+    1.33,
+    36,
+  ],
+  "notes": [],
+}
+`;

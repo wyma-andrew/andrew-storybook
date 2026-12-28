@@ -9,17 +9,30 @@ and earlier experiments are in `history/`, especially
 
 - Fix confirmed system defects and capability gaps instead of repairing AI outputs one by one. A wrong plan is corrected in the plan; a valid plan with a wrong result means the system logic is fixed. Applies to all development. The full rule is in `AGENTS.md`.
 
+## Incremental development workflow — permanent (2026-12-28)
+
+- Related problems are solved together in one phase, by root cause and with generic solutions. Targeted tests run during the work and the full suite once at the end of the phase.
+- Camera and staging changes are judged on a small benchmark of representative shots. Saved AI Director outputs are reused, and only affected shots are rendered.
+- Routine work in the approved scope needs no further approval. Major architectural changes, paid AI requests, production data changes, permanent policy changes and git push do. The full rule is in `AGENTS.md`.
+
 ## AI Director creative authority — permanent (2026-12-28)
 
 - The AI Director keeps full creative freedom and authority over narrative and cinematographic decisions, in all current and future features. The system supports its intent: no rigid creative rules, fixed shot counts, mandatory camera patterns or forced character inclusion.
 - Deterministic code is responsible for physical feasibility, spatial consistency, rendering and validation. A shot that cannot be realized is reported as a conflict; valid intent is never silently replaced. The full rule is in `AGENTS.md`.
 - Buddha Stories 3D keeps what the director planned and reports what the frame cannot follow: a stay at another place, unknown characters, props, subjects and shot types, and light. `planned` on an actor or a scene holds what was asked for. Only the story settles such a conflict, so no AI repair is offered.
-- Remaining rules that break this are listed in the history entry of the same name: missing camera-angle fields and the put-down instruction in 3D, and the older Storyboard and ASMR prompts.
+- Remaining rules that break this are listed in the history entry of the same name: the put-down instruction in 3D, and the older Storyboard and ASMR prompts.
+
+## Director-controlled cinematography (2026-12-28)
+
+- The director may say how a shot looks in `Shot.camera`: side, height, framing of the subject, something in the foreground, and who is meant to be partly hidden. Each is optional; what is left open is chosen automatically. Saved shots without it keep their frame, and no new `cameraRules` version was needed.
+- `camera-intent.js` finds the camera in the 3D place. Required people stay visible, at any size. A wish it cannot meet is a "Must fix" card that a person can accept, and no AI repair is offered. Met wishes go into the Flow prompt.
+- A camera set by a person or an approved repair wins; Reset brings the wishes back. Changing the shot type removes the wished framing.
+- Not tested: a live director answer with this field, and Flow images. The CLI worker must be restarted first.
 
 ## AI Director skills V1 — approved for production pilot, development closed (2026-12-28)
 
 - Six skill texts in `lib/production-3d/director-skills/` go into the one director request, after `PACING_RULE`. `Craft` is optional advice; `Here` states what the system does, read in the code, and the main statements have tests. No new agent, request, schema or worker change.
-- The director decides when the light changes. Camera wishes are not declared in `unshown`, because that would report false hand conflicts.
+- The director decides when the light changes. Camera wishes go in `Shot.camera`, never in `unshown`, because that would report false hand conflicts.
 - A/B check, one run per configuration on two stories: better on the oil lamp, no clear gain on the water pot. Not proof of a general improvement, and framing is not fully reliable. `cameraRules: 3` cleared five frames in each configuration; that gain is the camera's, not the skills'.
 - Cost: about 2,000 more input tokens per request, and 9 to 11% more response time in these runs. Final Flow images were not tested.
 - No further prompt tuning is planned. Skills stay options: the director's full creative authority is permanent. Separate open defect: `lightingForScene` reads any "soft" in the lighting text as overcast light.
@@ -58,7 +71,7 @@ and earlier experiments are in `history/`, especially
 - Corrections for those gaps are committed as `aa565a0`, an intermediate checkpoint and not final production approval: staging continuity through `Actor.mark`, held-prop camera focus, hand/prop conflict warnings, English prompt text and per-location lighting. Checked against saved output and in the browser on an isolated copy. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Not yet compared on the same model as the first run.
 - Corrections after that run are committed as `ba34fd5`, an intermediate checkpoint and not final production approval: director-declared `unshown` action parts, `Actor.travel` for arrivals and departures, hidden-actor checks in wide shots, and dialogue in the narrative language. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Accepted by the user.
 - Required characters must be visible: the camera compiler looks for another view when one is fully hidden. For new shots it also does so when someone is under 10% of the frame height or a required prop is not visible, and it steps back from an oversized over-shoulder head. Saved shots keep their old camera: `Shot.cameraRules` is set for new plans, or by Reset on a shot without a final image. Without a valid view it marks the shot "Needs review" and keeps the reference attached (see history). A camera with any operator value is only flagged. The first version is `e400005`.
-- New shots (`cameraRules: 3`) also compare how clearly each camera shows the subject: hidden share by pixels, and what stands in front around it. A clear usual frame is kept, and scenery at the edge or the foreground person over the shoulder does not count. Without a clearer camera the shot gets a "Check" note. Shots with 2 or no value keep their frame. A clearer view can show a person smaller; subject scale is not solved.
+- New shots (`cameraRules: 3`) also compare how clearly each camera shows the subject: hidden share by pixels, and what stands in front around it. A clear usual frame is kept, and scenery at the edge or the foreground person over the shoulder does not count. Without a clearer camera the shot gets a "Check" note. Shots with 2 or no value keep their frame. A clearer view can show a person smaller, unless the plan asks for a framing.
 - Known camera limitations: a very small required prop in a long hall, and an over-shoulder person against a back wall, are not solved. A Flow image that was not uploaded is unknown to the app, so Reset can change its shot's camera.
 
 ## Location authority and hand conflicts (2026-12-26)
@@ -238,6 +251,8 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: The director can ask for the camera side, height, framing, foreground and concealment of a shot. Approved by the user; replaces the rejections of camera-angle fields and of a field for wanted occlusion.
+- 2026-12-28: Incremental development workflow is permanent (`AGENTS.md`): phases, targeted tests, one full suite per phase, a small shot benchmark, saved director outputs reused.
 - 2026-12-28: Camera rules 3 for new shots: clearer views compared by measured visibility. Replaces "partial obstruction does not start the search".
 - 2026-12-28: The AI Director gets six skills (craft as options, system facts as facts), and decides when the light changes. Supersedes "only when the narrative changes it". Approved for production pilot after a mixed A/B result.
 - 2026-12-28: The 3D pipeline no longer drops or replaces parts of the director's plan silently. They are kept and reported. A landmark can be the subject of a medium or close-up when nobody has to be seen. Not checked with an AI run yet.

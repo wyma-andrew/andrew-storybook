@@ -190,6 +190,7 @@ async function camera({ production, scene, finding, observe }: Context): Promise
 
 async function explainFinding(context: Context): Promise<Verdict> {
   const { finding } = context;
+  if (finding.code === "camera-wish") return unknown("None of the cameras tried with this staging gives the picture the plan asks for. That does not tell whether the staging or the wish has to give way.");
   if (VISIBILITY.includes(finding.code)) return camera(context);
   if (placedByShot(context.scene, finding)) return unknown("This shot has its own position for the character, so the scene's plan does not explain the problem. Change the position under Staging, or use the scene's.");
   const verdict = legacy(context) ?? unsupported(context) ?? planning(context);

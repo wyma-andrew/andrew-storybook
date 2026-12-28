@@ -1,6 +1,6 @@
 import type { BlockingProjectState } from "../3d-blocking-project.ts";
 import type { CharacterAsset } from "../3d-blocking-planner.ts";
-import { CAMERA_RULES, SHOT_TYPES } from "./camera-rules.js";
+import { AUTO, CAMERA_HEIGHTS, CAMERA_RULES, CAMERA_SIDES, cameraIntent, FRAMINGS, SHOT_TYPES } from "./camera-rules.js";
 import { compileSpace, locationLighting } from "./space.js";
 import { activeVersion, associateProps } from "./prop-associations.ts";
 import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
@@ -24,8 +24,10 @@ export type Actor = { characterId: string; partId: string; pose: string; facingI
 export type AcceptedShot = { basis: string; issues: string[] };
 /** Where a character stands in one shot only, instead of where the scene puts them. */
 export type ShotStaging = Record<string, Pick<Actor, "partId" | "placement" | "pose">>;
+/** How the director wants the shot to look. A part left out is up to the code. */
+export type CameraIntent = { side?: string; height?: string; framing?: string; foregroundId?: string; concealedIds?: string[] };
 /** `requiredIds` are the characters who must be seen, whatever the type and focus. Without it the shot's structure decides. */
-export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; requiredIds?: string[]; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[]; cameraRules?: number; staging?: ShotStaging; accepted?: AcceptedShot };
+export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; requiredIds?: string[]; camera?: CameraIntent; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[]; cameraRules?: number; staging?: ShotStaging; accepted?: AcceptedShot };
 export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[]; planned?: { actors?: Actor[]; lighting?: string } };
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
 export type ProductionStep = typeof PRODUCTION_STEPS[number];
@@ -53,6 +55,7 @@ export const PACING_RULE = "Plan the entire narrative in chronological order. Fi
 export const LANGUAGE_RULE = "Write scene actions, shot actions, unshown and lighting in English. Write dialogue in the original language and script of the narrative; never translate it.";
 export const UNSHOWN_RULE = "The blocking frame shows only each character's pose, position and facing, and a prop that is carried, offered or at rest. For each shot, list in unshown every physical part of its action that this cannot show, such as a gesture, bowing, drinking, contact between people, receiving or putting down an object, or an object tilting or changing. Name the character and describe one part per entry. Ignore facial expression, speech and mood. Use an empty list only when the frame shows the whole action. Keep the action itself as the narrative needs it.";
 export const REQUIRED_RULE = "For each shot, list in requiredIds the exact ID of every character the viewer must see for the shot to say what it is there for. Decide it from the moment itself, not from the shot type or focusId: focusId is whom or what the shot is mainly about, and requiredIds is everyone who has to be visible in it. When the meaning lies between people, such as an exchange, an act one does to another, or a response that must be seen together with its cause, list each of them. Speaking, being present or being named in the action is not enough by itself. Leave out anyone who may stay out of the frame, and anyone who is only heard or deliberately unseen. List only actors of the scene. The character in focusId is not included by itself, so list them too unless the shot means to keep them unseen. Use an empty list when nobody has to be seen, such as in a shot of a place or an object. When a moment needs someone who is not among the scene's actors, add that actor to the scene.";
+export const CAMERA_RULE = "For each shot, camera is yours to say how the picture should look. Every part of it is a free choice: use auto, or an empty value, for whatever you do not mind, and the code then chooses a clear ordinary view. side is where the camera stands in relation to the person in focusId: front, three-quarter, profile or behind. height is low (looking up), eye-level, high (looking down) or overhead. framing is how much of the subject in focusId fills the picture, whatever the shot type: in-place (small in the place), whole, knees-up, waist-up, chest-up, face, hands or feet; it may cut off the rest on purpose. For a prop held or at rest, whole fills the picture with the prop alone, and the other values show its holder with it. For a part of the location, only in-place and whole apply. With a framing, the subject has that size and everyone else in requiredIds only has to be visible, so they can stand smaller or larger behind or in front. foregroundId is a character or part, such as a tree, a doorway or a shoulder, to have in front of the subject at the edge of the picture. concealedIds lists characters you want partly hidden or cut off; nobody tries to clear the view of them. The code finds a camera that does this in the 3D place, and a wish it cannot meet is shown to a person instead of being dropped. Do not repeat camera wishes in action or unshown.";
 const object = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const array = (items: object) => ({ type: "array", items });
 
@@ -66,7 +69,8 @@ export const sceneSchema = object({ scenes: array(object({
   actors: array(object({ characterId: textSchema, partId: textSchema, pose: { type: "string", enum: POSES }, facingId: textSchema, placement: { type: "string", enum: ["on", "in-front", "left", "right", "behind"] },
     movement: { type: "string", enum: ["stay", "move"] }, freeHands: { type: "string", enum: ["none", "one", "both"] },
     held: object({ propId: textSchema, hold: { type: "string", enum: HOLDS } }) })),
-  shots: array(object({ action: englishSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema, requiredIds: array(textSchema), unshown: array(englishSchema) })),
+  shots: array(object({ action: englishSchema, type: { type: "string", enum: SHOT_TYPES }, focusId: textSchema, shoulderId: textSchema, requiredIds: array(textSchema), unshown: array(englishSchema),
+    camera: object({ side: { type: "string", enum: [AUTO, ...CAMERA_SIDES] }, height: { type: "string", enum: [AUTO, ...CAMERA_HEIGHTS] }, framing: { type: "string", enum: [AUTO, ...FRAMINGS] }, foregroundId: textSchema, concealedIds: array(textSchema) }) })),
 })) });
 
 export const LOCATION_RULE = "For each location, appearance, objects, lighting and parts come from its approved 3D version and decide how the place and its objects look. scriptDescription is earlier wording from the script: use it only for purpose and story context. Where the two differ in structure, openness, materials or object design, follow the approved version, and do not repeat the script's version of it in any action.";
@@ -117,7 +121,7 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
       action: String(scene.action), dialogue: String(scene.dialogue ?? ""), lighting,
       ...(Object.keys(kept).length ? { planned: kept } : {}),
       actors: planned.map(actorFrom),
-      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: String(shot.type), focusId: shot.focusId, shoulderId: shot.shoulderId, ...(Array.isArray(shot.requiredIds) ? { requiredIds: [...new Set(shot.requiredIds.map(String))] } : {}), yaw: 0, height: 0, distance: 1, fov: 0, master: false, cameraRules: CAMERA_RULES })) };
+      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: String(shot.type), focusId: shot.focusId, shoulderId: shot.shoulderId, ...(Array.isArray(shot.requiredIds) ? { requiredIds: [...new Set(shot.requiredIds.map(String))] } : {}), ...(cameraIntent(shot.camera) ? { camera: cameraIntent(shot.camera) } : {}), yaw: 0, height: 0, distance: 1, fov: 0, master: false, cameraRules: CAMERA_RULES })) };
     const movement = Object.fromEntries(planned.map((actor) => [actor.characterId, actor.movement]));
     merged.actors = continueStaging(version.space, merged, movement, placed, production.characters, production.props, done);
     done.push(merged);

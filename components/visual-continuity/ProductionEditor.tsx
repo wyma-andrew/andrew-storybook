@@ -15,6 +15,8 @@ import { NarrativeEditor } from "@/components/visual-continuity/NarrativeEditor"
 import { showRenameDialog } from "@/components/RenameDialog";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
+import { wishText } from "@/lib/production-3d/camera-rules.js";
+import { manualCamera } from "@/lib/production-3d/repair";
 import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
 import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, reviewReasons, referenceFileName, shotStatus, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
@@ -469,6 +471,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const conflicts = current ? handConflicts(production, current.scene, current.shot) : [];
   const currentReview = current && shotReview(production, current.scene, current.shot, frameDrawn ? observedIssues(activeFrame.observation) : undefined);
   const accepted = Boolean(currentReview?.accepted);
+  const directorWishes = current && wishText(current.shot.camera, (id) => production.characters.find((item) => item.id === id)?.name ?? version?.space.parts.find((part: { id: string; name: string }) => part.id === id)?.name ?? id);
   const prompt = current && version && activeFrame.observation ? shotPrompt({
     shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
     colorLegend: activeFrame.legend, props: production.props, conflicts, accepted,
@@ -875,6 +878,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                   {SHOT_TYPES.map((type) => <SelectOption key={type} value={type} label={type.replaceAll("-", " ")} />)}
                 </Select>
               </div>
+              {directorWishes && <p className="text-xs text-fg-2">Director asked for: {directorWishes}{manualCamera(current.shot) && ". Not used while the camera is set by hand; Reset uses it again."}</p>}
               <div className="grid grid-cols-2 gap-2 @min-[1080px]:grid-cols-4">
                 {cameraFields.map(({ key, label, step }) => <label key={key} className="min-w-0 text-xs text-fg-2">{label}<Input type="number" key={current.shot.id + key + current.shot[key]} defaultValue={current.shot[key]} disabled={busy} step={step} onBlur={(event) => { if (Number(event.target.value) !== current.shot[key]) void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, [key]: Number(event.target.value) }); }} /></label>)}
               </div>
