@@ -67,6 +67,23 @@ AI-generated outputs one by one. This applies to every development task.
 - Put production-blocking and high-impact issues first. No endless cosmetic
   improvements or unnecessary code changes.
 
+## AI Director creative authority — MANDATORY
+
+The AI Director has full creative freedom and authority over narrative and
+cinematographic decisions. This applies to every current and future feature.
+
+- **Support the Director's intent; never dictate it.** No rigid creative rules,
+  fixed shot counts, mandatory camera patterns or forced character inclusion,
+  in prompts, schemas or code.
+- **Deterministic code owns** physical feasibility, spatial consistency,
+  rendering and validation. Nothing else.
+- **Report, never replace.** When the intended shot cannot be realized, show the
+  conflict. Never silently drop, change or fill in a valid creative choice.
+- Instructions may explain what a field means and what the pipeline can
+  physically show. They may not prescribe how to tell the story.
+- Existing rules that break this are listed in `history/3d-continuity-poc.md`
+  under "The AI Director has creative authority". Do not add to them.
+
 ## Comments — MANDATORY
 
 **Do not comment unless it is really necessary.** Code that reads clearly needs

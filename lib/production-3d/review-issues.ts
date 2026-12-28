@@ -15,6 +15,7 @@ const aboutProp = (prop: string, actual: string): ReturnType<Rule[1]> => [prop, 
 // The wording is written in the staging, camera, continuity and location code, which the Flow prompt also uses.
 const RULES: Rule[] = [
   [/^(.+): required in this shot but not visible\./, (name) => [name, "Visible in this shot", "Not visible in the 3D frame", "Change the camera before using this prompt."], "hidden-character"],
+  [/^(.+): required in this shot, but not placed in this scene\./, (name) => [name, "In this scene and visible in this shot", "Not placed in this scene", "Generate the scenes again, or accept the shot without them."], "required-absent"],
   [/^(.+): the (.+) must be visible in this shot, but the 3D blocking frame does not show it\./, (name, prop) => [`${name} · ${prop}`, `${prop} is visible in this shot`, "Not visible in the 3D frame", "Change the camera or the staging."], "hidden-prop"],
   [/^(.+): too small or too hidden to recognize in this shot\./, (name) => [name, "Large and clear enough to recognize", "Too small or too hidden in the 3D frame", CAMERA], "small-subject"],
   [/^(.+): planned more than once in this scene\./, (name) => [name, "Listed once in this scene", "Listed more than once", "Change this character under Staging to keep the first copy, or generate the scenes again."], "repeated-character"],

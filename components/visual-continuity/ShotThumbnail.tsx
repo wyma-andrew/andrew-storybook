@@ -15,7 +15,7 @@ export function ShotThumbnail({ version, scene, shot, characters, props, semanti
   const request = useRef<ReturnType<typeof requestThumbnail> | null>(null);
   const kept = useRef<Drawn[]>([]);
   const [drawn, setDrawn] = useState<Drawn[]>([]);
-  const plan = useMemo(() => JSON.stringify([version?.id, scene.actors, shot.staging, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, shot.cameraRules, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]), [version, scene, shot, props]);
+  const plan = useMemo(() => JSON.stringify([version?.id, scene.actors, shot.staging, scene.lighting, shot.type, shot.focusId, shot.shoulderId, shot.requiredIds, shot.yaw, shot.height, shot.distance, shot.fov, shot.view, shot.cameraRules, scene.actors.map(actor => props.find(prop => prop.id === actor.held?.propId)?.handheld)]), [version, scene, shot, props]);
   const colors = useMemo(() => semanticProduction && version ? semanticColorsForShot(semanticProduction, version, scene) : undefined, [semanticProduction, version, scene]);
   const key = useMemo(() => JSON.stringify([plan, colors]), [plan, colors]);
   const ready = drawn.find(item => item.key === key);

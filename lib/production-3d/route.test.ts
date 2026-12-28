@@ -33,7 +33,7 @@ import { EMPTY_BLOCKING_STATE } from "../3d-blocking-project";
 import { handConflicts } from "./continuity.js";
 import { CASES } from "./diagnose.cases";
 import { RULES } from "./repair";
-import { HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, mergeScenes, PACING_RULE, planContext, productionFrom, UNSHOWN_RULE, type Production } from "./model";
+import { HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, mergeScenes, PACING_RULE, planContext, productionFrom, REQUIRED_RULE, UNSHOWN_RULE, type Production } from "./model";
 import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
 import { resolveShot } from "./shot.js";
@@ -77,7 +77,7 @@ it("saves a full generic story with private masters, version pinning and final i
   const planned = await run("scenes");
   const sceneId = planned.scenes[0].id;
   const instruction = String(mock.job.mock.calls.at(-1)?.[2]);
-  for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE, HANDS_RULE, LOCATION_RULE]) expect(instruction).toContain(rule);
+  for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE, HANDS_RULE, LOCATION_RULE, REQUIRED_RULE]) expect(instruction).toContain(rule);
   expect(instruction.startsWith(`${PACING_RULE} `)).toBe(true);
   expect(instruction).not.toMatch(/each distinct action|one or more cinematic shots/);
   expect(planned.scenes[0].shots[0].unshown).toEqual(["Traveler waves"]);

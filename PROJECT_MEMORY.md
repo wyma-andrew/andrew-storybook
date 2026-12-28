@@ -9,6 +9,12 @@ and earlier experiments are in `history/`, especially
 
 - Fix confirmed system defects and capability gaps instead of repairing AI outputs one by one. A wrong plan is corrected in the plan; a valid plan with a wrong result means the system logic is fixed. Applies to all development. The full rule is in `AGENTS.md`.
 
+## AI Director creative authority — permanent (2026-12-28)
+
+- The AI Director keeps full creative freedom and authority over narrative and cinematographic decisions, in all current and future features. The system supports its intent: no rigid creative rules, fixed shot counts, mandatory camera patterns or forced character inclusion.
+- Deterministic code is responsible for physical feasibility, spatial consistency, rendering and validation. A shot that cannot be realized is reported as a conflict; valid intent is never silently replaced. The full rule is in `AGENTS.md`.
+- Existing rules that still break this are listed in the history entry of the same name and are not changed yet.
+
 ## Medium Semantic Geometry V1 — completed (2026-12-25)
 
 - Production baseline: `c6630f1`. Accepted by the user. No further geometry work, validation runs or Flow test packages are planned. Continue with the normal website workflow.
@@ -55,7 +61,7 @@ and earlier experiments are in `history/`, especially
 - Diagnosis and AI repair V1 are in the Storyboard as an experiment. Tested only with a stand-in database and AI answer; real AI behavior is not verified. Staging edited by hand before V1 is not marked, so a repair cannot recognize it. A person starts each step: "Find the cause" uses no AI, "Create AI repair" appears only for a proven planning error, and only saving the shots approved in the review changes the plan. AI may change a shot's named view and an actor's part, placement or pose, never camera numbers or anything the story needs. At most two requests per scene, and the user approves every candidate. The cause is diagnosed first: only AI planning errors are repaired by AI. Code bugs, missing data, unsupported actions and unknown causes are reported, and a valid plan is never changed to hide them.
 - The planned landmark decides the storey: someone beside a ground pillar stays under the mezzanine. A character drawn 1.8 m or more from the planned level is "Needs review". Known limitation: a smaller wrong height is not flagged.
 - Review messages are cards with Expected, Actual and Fix, in two levels: "Must fix" blocks the shot until it is fixed or a person accepts it as is, "Check" does not. An accepted shot says "Accepted by user", never ready, and the acceptance ends when the shot or its problems change. No High, Medium or Low. A new or reworded message needs a rule in `review-issues.ts`; a test fails without it.
-- "Needs review" also covers a frame that could not be drawn, a character planned twice in a scene, a drawn pose that is not the planned one, a subject too small to recognize, a required prop the frame does not show, and broken staging. Required follows the shot's structure, never words in the action. Framing notes do not block a shot. Four legacy Pilot shots (S2.1, S2.2, S4.1, S4.2) lack the water pot but cannot be flagged, because their plan has no holding.
+- "Needs review" also covers a frame that could not be drawn, a character planned twice in a scene, a drawn pose that is not the planned one, a subject too small to recognize, a required prop the frame does not show, and broken staging. Required follows `Shot.requiredIds`, which the director fills per shot and which alone decides, plus the foreground of an over-shoulder shot; without that field, the shot's structure. Never words in the action. Framing notes do not block a shot. Four legacy Pilot shots (S2.1, S2.2, S4.1, S4.2) lack the water pot but cannot be flagged, because their plan has no holding.
 - Prompts state the real view angle and who a character looks at, and give character descriptions in full.
 - Prompts name one visible landmark beside an actor, with its connected parts, relative to the camera.
 - Checked on 43 saved shots of two projects: frames, positions and attachments unchanged. Browser smoke check passed on an isolated copy. The director rules are not yet run with AI; no worker restart is needed for them.
@@ -222,6 +228,8 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: The AI Director has creative authority; code checks feasibility and reports conflicts (`AGENTS.md`). `requiredIds` follows it: nobody is required that the director did not list.
+- 2026-12-28: A shot can name the characters who must be seen (`requiredIds`), whatever its type and focus. Plans without it keep their frames. Supersedes "Required follows the shot's structure" alone. Not checked with an AI run yet.
 - 2026-12-28: An automatic staging move stays on its side of walls. Without room there, the shot is Needs review.
 - 2026-12-28: The director paces scenes and shots by narrative importance (`PACING_RULE`), without counts. Supersedes one scene per distinct action. Checked with one AI run on each of two stories; checkpoint closed. Still open: a medium or close-up cannot require two people.
 - 2026-12-28: The Tools sidebar entry and `/tools` are for admins only. Each tool page keeps its own feature gate.

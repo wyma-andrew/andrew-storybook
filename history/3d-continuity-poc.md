@@ -513,7 +513,7 @@ One Claude Code run (`claude-opus-5-6`, effort medium), same setup as the second
 
 The user accepted `ba34fd5` and asked for one last correction, with no AI request: a character the shot needs must not be hidden without anyone noticing.
 
-- **Who is required** comes from the shot's structure, not its text. A wide shot needs every character in the scene, an over-shoulder shot needs its focus and foreground characters, and a medium or close-up needs its focus character. A close-up of a prop, an object shot and everyone else in a medium or close-up require nobody, so characters left out on purpose stay out. A character named only in the action text is not detected, in line with the rejection of keyword checks.
+- **Who is required** (Extended on 2026-12-28: see "A plan can name who must be seen".) comes from the shot's structure, not its text. A wide shot needs every character in the scene, an over-shoulder shot needs its focus and foreground characters, and a medium or close-up needs its focus character. A close-up of a prop, an object shot and everyone else in a medium or close-up require nobody, so characters left out on purpose stay out. A character named only in the action text is not detected, in line with the rejection of keyword checks.
 - **Trigger.** (Superseded for new shots on 2026-12-27: see "New shots search for a camera that shows everything required".) The compiler keeps its usual camera choice. Only when a required character is fully hidden or out of frame does it try more views: other angles, heights and distances, or other positions behind the shoulder. It accepts only views that show every required character and are not inside geometry. In this search an obstruction costs more than crossing the dialogue axis, because the preferred side is often the blocked one. The crossing is still reported.
 - **Unchanged on purpose.** Partial occlusion does not start the search. A camera with any operator value (yaw, height, distance or FOV) is never replaced, only flagged; the first version protected yaw alone and moved 9 of 168 manual settings. Characters, poses, geometry and vegetation are never moved.
 - **No clear view.** The shot shows "Needs review" instead of "3D ready" or "Final ready", and the warning names the character. The Flow prompt starts with "REVIEW REQUIRED, do not generate yet", lists the character as required but not visible, and keeps their reference attached. The ZIP download names such shots.
@@ -1229,7 +1229,7 @@ Status: approved, implemented and checked with one director run on each of two s
 
 - The four lamp Must fixes (S2.1, S2.2, S3.1, S3.2) say the camera is inside an object or a person. Their cause was not studied.
 - The pot story turned reported speech into direct speech.
-- **A medium or close-up cannot say that it needs two people.** Lamp S1.2, S7.2, S8.1 and S11.1 describe two people together but show one, and are "3D ready". The older lamp plan had this too (S8.2, S10.1), so the rule did not introduce it. Required characters follow the shot's structure, never words in the action (see "Required character visibility and reference consistency"). Solving it needs a new decision about that rule or the director schema, so it is recorded as a separate capability.
+- **A medium or close-up cannot say that it needs two people.** Lamp S1.2, S7.2, S8.1 and S11.1 describe two people together but show one, and are "3D ready". The older lamp plan had this too (S8.2, S10.1), so the rule did not introduce it. Required characters follow the shot's structure, never words in the action (see "Required character visibility and reference consistency"). Solving it needs a new decision about that rule or the director schema, so it is recorded as a separate capability. (Added the same day: see "A plan can name who must be seen".)
 
 ## 2026-12-28 — An automatic move stays on its side of a wall
 
@@ -1256,4 +1256,54 @@ Status: approved and implemented. No AI request, no Flow run and no schema chang
 - Someone leaving onto a broad surface still starts 3 m or more from their last position without this test, because leaving a room means passing its door.
 - The line is straight. A free spot around a corner or through a door further along is not found, and is reported instead.
 - `invariants.ts` has no rule of its own for this, so "Find the cause" would not name such a defect.
-- Lamp S1.2 still shows only the mother. A medium or close-up cannot require two people, which is the separate open capability recorded under `PACING_RULE`.
+- Lamp S1.2 still shows only the mother. A medium or close-up cannot require two people, which is the separate open capability recorded under `PACING_RULE`. (Added the same day: see "A plan can name who must be seen".)
+
+## 2026-12-28 — A plan can name who must be seen (`requiredIds`)
+
+Status: implemented, waiting for review. No AI request, no Flow run and no database change. Evidence is in `ai-storybook-artifacts/2026-12-28-required-characters-v1/`.
+
+**Cause.** Who must be visible followed only from the shot type and focus, so a medium or close-up about two people required one, and was "3D ready" without the other.
+
+**Decision.** A shot has an optional `requiredIds`, a list of character IDs. The director fills it for every shot from what the moment means (`REQUIRED_RULE`). `focusId` still says whom the shot is mainly about. This extends "Required character visibility and reference consistency": words in the action are still never read.
+
+- **Without the field nothing changes.** Saved plans keep the requirement from the shot's structure and the same frames.
+- **With it**, the list decides in every shot type. Someone can be left out on purpose, also in a wide shot, and also the character in `focusId`. The one addition is the foreground of an over-shoulder shot, because without it the shot is not the one the director chose. The first version always required `focusId`; that was forced inclusion and was removed the same day.
+- An empty list means nobody has to be seen. The list is saved as given: an ID that is no character is reported on the shot, not dropped.
+- **Camera.** Everyone required is framed together with the crop of the shot type. Only the main person has to face the camera. If someone is not clear, or the camera would be inside an object, the existing search for another view runs, judged by the drawn shapes. When the list adds nobody, the frame is the same as before.
+- A camera set by a person and a side chosen by a repair are not searched, only flagged.
+- **Review.** A listed person who is hidden, outside the frame or not recognizable gives the existing messages. The one new message is for a listed ID that is not in the scene (`required-absent`). It can be accepted, and a repair does not touch it. Prompts and reference images needed no change, because they already follow the required characters.
+- Rejected: a new shot type for two people, reading names from the action, a migration, adding a missing person to the scene, moving people closer, and listing required people only as an addition in wide shots (then nobody could be left out of one).
+
+**Checked offline.** 25 of the first 44 tests failed before the change, 4 before the list was made to decide alone, and 3 more before two faults found in the drawn frames were fixed: plain foliage shapes hid people the frame shows, and a camera stood inside a bush. 192 saved shots resolve to exactly the same result. On copies of the two newest plans, requiring everyone in all 49 shots with several people left nobody outside the frame, where 24 shots had someone outside before, and added no Must fix.
+
+**Known limits.**
+
+- What the director writes in `requiredIds` is not checked with AI yet. The code cannot tell that a list is wrong or incomplete.
+- The camera does not move people. Lamp S7.2 and S8.1 say one man supports the other, but the plan puts them on two sides of a tree, so both are now visible and still apart. Contact needs staging or poses, not a camera.
+- People far apart make a medium or close-up as broad as a wide shot. "Subject is too small" says so, but does not block, like other framing notes.
+- A shared frame can cross the dialogue axis. That is still only a note.
+- When the main person can be cleared but another one cannot, the search changes nothing, and the shot is Needs review.
+- There is no control for the list in the editor. Changing the type or the action keeps it. A person can accept the shot instead.
+- The four lamp Must fixes of the camera inside an object (S2.1, S2.2, S3.1, S3.2) are not part of this.
+
+## 2026-12-28 — The AI Director has creative authority
+
+Status: permanent requirement from the user. The rule is in `AGENTS.md`.
+
+**Decision.** The director decides the story and the camera work. Code decides what is physically possible, keeps the space consistent, draws and checks. When a shot cannot be realized, the conflict is shown. Applied at once to `requiredIds`, which was still under review.
+
+**Existing rules that break it.** Found by reading the code. None is changed yet, because each one is a recorded decision or changes what a saved feature does.
+
+Buddha Stories 3D:
+
+- `continueStaging`: when an actor is planned to stay but with another part or placement, the previous place wins without a message.
+- `mergeScenes`: an actor with an unknown ID and a held prop without handheld data are left out, an unknown shot type becomes wide, and only eight `unshown` entries are kept, all without a message.
+- Shot fields: four shot types and no way to ask for a camera angle, height or side, so such an intent can only be written in the action, which the camera does not read.
+- The director instruction prescribes how to stage an arrival or departure, and that putting a prop down is always shown as already done. The second is a limit of the still frame, but it is given as a choice instead of being reported.
+
+Older storyboard prompts (`lib/prompts/`):
+
+- SHOT ECONOMY in `shared.ts` allows at most two static shots in a row and merges the rest.
+- `storyboard-asmr.ts` sets 12 to 18 shots per minute, 3 to 5 seconds per shot and a fixed kind of ending.
+
+`PACING_RULE` has no counts or shot types. Notes about the dialogue axis, size and cropping do not block a shot, so they stay.
