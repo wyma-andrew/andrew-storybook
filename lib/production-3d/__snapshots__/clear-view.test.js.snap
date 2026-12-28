@@ -1,0 +1,49 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`what a clearer view must keep > does not touch a camera side from an approved repair 1`] = `
+[
+  -0.314,
+  1.269,
+  1.558,
+  -0.2,
+  1.201,
+  0.26,
+  30,
+]
+`;
+
+exports[`what a clearer view must keep > does not touch a person's camera 1`] = `
+[
+  0.26,
+  1.271,
+  1.523,
+  -0.2,
+  1.201,
+  0.26,
+  30,
+]
+`;
+
+exports[`what a clearer view must keep > does not touch a shot older than the rules 1`] = `
+[
+  0.372,
+  1.272,
+  1.487,
+  -0.2,
+  1.201,
+  0.26,
+  30,
+]
+`;
+
+exports[`what a clearer view must keep > does not touch the rules of a saved shot 1`] = `
+[
+  0.372,
+  1.272,
+  1.487,
+  -0.2,
+  1.201,
+  0.26,
+  30,
+]
+`;

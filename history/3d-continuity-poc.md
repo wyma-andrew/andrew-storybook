@@ -1061,7 +1061,7 @@ Status: approved by the user. Evidence is in `../ai-storybook-artifacts/2026-12-
 
 - **Wide.** When the usual frame leaves someone under 10% of its height, without a visible head, or without a required prop, the camera also tries views from near each person. A view must show everyone and every required prop, and it is judged by the drawn shapes (`display-part.js`). If none passes, the usual frame and its messages stay.
 - **Over-shoulder.** When the foreground head covers more than 15% of the frame, the camera steps back.
-- Partial obstruction still does not start the search. The usual camera choice and staging still use the plain shapes, so frames that already pass do not move.
+- (Superseded for new shots on 2026-12-28: see "New shots compare how clearly a camera shows the subject".) Partial obstruction still does not start the search. The usual camera choice and staging still use the plain shapes, so frames that already pass do not move.
 - A manual camera and a view chosen by an approved repair are never searched.
 
 **Saved shots keep their camera.** Cameras are computed on every load, so the new rules would silently change frames that Flow images were made from. `Shot.cameraRules` records the rules a shot was planned with. New scene plans save 2. A shot without the value keeps its old frame. The existing Reset button moves a shot to the new rules, unless it has an uploaded final image.
@@ -1341,3 +1341,40 @@ Status: approved by the user and implemented. Not checked with a live AI run. Co
 - What the director wrote is shown on the card, but there is no button that applies it, and the subject of a shot cannot be edited.
 - A held prop without handheld settings is named on the card, but the Holding field under Staging shows it as empty.
 - The fields for camera angle, height and side, and the instructions for arrivals and for putting a prop down, are unchanged.
+
+## 2026-12-28 — New shots compare how clearly a camera shows the subject (`cameraRules: 3`)
+
+Status: accepted by the user as a bounded occlusion and composition improvement. No AI request. Evidence is in `../ai-storybook-artifacts/2026-12-28-camera-clear-view/`.
+
+**Problem.** The blind review of the director skills found three frames that defeat a valid plan: a porch post in front of the holder in a close-up of coins, a trunk over a seated man, and a hall seen from behind its rear wall. The plans were right. The camera only counted warnings and took the first angle without any. It judged a body by eight points, so 39% hidden counted as 25%. "Body hidden" cost as much as "very small", so a wall over 92% of the Buddha won. Something large in front was not noticed when the subject itself stayed visible. Older plans without the skills show the same faults.
+
+**Decision.** This replaces "partial obstruction does not start the search", for new shots only.
+
+- **Measured, not sampled.** `seenPixels` counts how much of each required person, or of the prop or object the shot is about, is hidden by the drawn scenery.
+- **In relation to the subject.** `crowding` measures what covers the area around the subject, not the whole frame. A trunk or post at the edge stays when the subject is clear.
+- **Compared.** A usual camera that is already clear is kept, so ordinary frames do not move. Otherwise the other usual angles are compared, and a wide shot may use the existing search near each person. Being mostly hidden costs more than being small, turned away and across the dialogue axis together. A move must gain a clear amount.
+- **No new obstacle.** A move may not put something right in front of the camera. The first version did: it traded a low table for a pillar in a hall. The limit is the one the wide search already used.
+- **Over the shoulder.** The foreground person never counts as in the way, and the camera turns at most 30°.
+- **Reported.** When nothing better exists, the frame stays and a note says that the person is mostly hidden or that scenery fills the area in front of them. It is a "Check", not a "Must fix".
+- Shot size, focus, required people and staging are not changed. A camera set by a person and a side chosen by an approved repair are not compared.
+
+**Compatibility.** Only plans made from now on get 3. Shots with 2 or without a value keep their frame. Reset moves a shot to 3, unless it has an uploaded final image, as before.
+
+**Measured on 241 saved shots of eight plans.** With their own rules, all 241 give the same cameras, positions and messages as before. With 3, 20 move and no "Must fix" appears or disappears. Shots with a required person more than a third hidden went from 4 to 0, and more than 12% hidden from 21 to 6. The drawn parts of the last place are kept in memory, so checking 576 manual cameras for a diagnosis went from 23 s to 3.5 s.
+
+**Performance cost.** Choosing one automatic camera takes 114 ms on average instead of 75 ms (Node, 241 shots). The slowest takes 1.47 s instead of 1.29 s. In the browser, the 38 thumbnails of one project were ready about 4.2 s after the list appeared, instead of about 2.9 s with rules 2 (development build, two loads each). The longest block of the page while loading was 0.55 s instead of 0.35 s. Accepted, not optimized further.
+
+**Website check.** On an isolated copy with a stand-in database: frames and thumbnails drew, Reset moved a saved shot to 3 and the frame survived a reload, a shot with a final image kept its rules and frame after Reset, and a shot turned by hand drew the same frame under 2 and 3. Reference images and uploading were not part of this check, and live projects were not opened.
+
+**TypeScript.** `tsc --noEmit` reports 18 errors, all in the generated `.next/types/validator.ts`, which still lists routes that no longer exist. The source files have none.
+
+- Rejected: one limit for how much of a frame the foreground may cover. Two frames had the same 19% in the middle; one was good and one hid a person.
+- Rejected: a field for wanted occlusion in the plan. It would extend the schema, and no plan has asked for it.
+
+**Known limitations.**
+
+- The limits (12% hidden, 20% around the subject) were chosen on two similar stories.
+- Subject scale is not solved. A clearer view can show a person smaller: in the hall arrival both people are now clear, but the Buddha is only about 14% of the frame height. Four of the 20 moved shots gained a "Very small" note.
+- The camera does not read the action. It cannot know that a story wants someone half hidden, and will prefer the clear view.
+- A tiny prop such as coins stays tiny: only the view of it is cleared, the framing distance is unchanged.
+- How the frames look after Google Flow was not tested.

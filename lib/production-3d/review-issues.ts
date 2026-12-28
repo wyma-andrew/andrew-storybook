@@ -81,6 +81,8 @@ const RULES: Rule[] = [
   [/^(.+): subject is very small in the wide shot\.$/, (name) => [name, "Easy to see in the wide shot", "Very small", VIEW]],
   [/^(.+): hidden behind another character\.$/, (name) => [name, "In clear view", "Partly hidden behind another character", VIEW]],
   [/^(.+): face is turned away from the camera\.$/, (name) => [name, "Face is toward the camera", "Turned away", VIEW]],
+  [/^(.+): mostly hidden by the scenery, and no clearer camera was found\.$/, (name) => [name, "In clear view", "Mostly hidden by the scenery. No clearer automatic camera was found", VIEW]],
+  [/^(.+): scenery in front of them fills much of the frame, and no clearer camera was found\.$/, (name) => [name, "Little stands in front of them", "Scenery in front fills much of the frame. No clearer automatic camera was found", VIEW]],
   [/^(.+): view obstructed\.$/, (name) => [name, "In clear view", "Something is in front of it", VIEW]],
   [/^(.+) is outside the frame\.$/, (name) => [name === "Over-shoulder foreground character" ? "Foreground character" : name, "In the frame", "Outside the frame", VIEW]],
   [/^Over-shoulder foreground character is obstructed\.$/, () => ["Foreground character", "In clear view", "Hidden by something", VIEW]],

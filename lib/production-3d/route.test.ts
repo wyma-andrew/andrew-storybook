@@ -532,9 +532,9 @@ it("keeps the camera of saved shots until a person resets one without a final im
   expect(await edit("open", { yaw: 20 })).toEqual([undefined, undefined]);
   expect(await edit("open", { type: "wide" })).toEqual([undefined, undefined]);
   expect(await edit("rendered", reset)).toEqual([undefined, undefined]);
-  expect(await edit("open", reset)).toEqual([2, undefined]);
+  expect(await edit("open", reset)).toEqual([3, undefined]);
   const planned = mergeScenes({ scenes: [{ ...scene, lighting: "", shots: [{ type: "wide", action: "Waits.", focusId: "", shoulderId: "", unshown: [] }] }] }, production);
-  expect(planned[0].shots[0].cameraRules).toBe(2);
+  expect(planned[0].shots[0].cameraRules).toBe(3);
 });
 
 it("saves a repair for the approved shots, and edits or removes a shot's own position", async () => {

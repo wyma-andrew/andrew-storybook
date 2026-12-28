@@ -50,6 +50,7 @@ and earlier experiments are in `history/`, especially
 - Corrections for those gaps are committed as `aa565a0`, an intermediate checkpoint and not final production approval: staging continuity through `Actor.mark`, held-prop camera focus, hand/prop conflict warnings, English prompt text and per-location lighting. Checked against saved output and in the browser on an isolated copy. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Not yet compared on the same model as the first run.
 - Corrections after that run are committed as `ba34fd5`, an intermediate checkpoint and not final production approval: director-declared `unshown` action parts, `Actor.travel` for arrivals and departures, hidden-actor checks in wide shots, and dialogue in the narrative language. One Claude Code run (`claude-opus-5-6`, effort medium) on an isolated copy confirmed them. Accepted by the user.
 - Required characters must be visible: the camera compiler looks for another view when one is fully hidden. For new shots it also does so when someone is under 10% of the frame height or a required prop is not visible, and it steps back from an oversized over-shoulder head. Saved shots keep their old camera: `Shot.cameraRules` is set for new plans, or by Reset on a shot without a final image. Without a valid view it marks the shot "Needs review" and keeps the reference attached (see history). A camera with any operator value is only flagged. The first version is `e400005`.
+- New shots (`cameraRules: 3`) also compare how clearly each camera shows the subject: hidden share by pixels, and what stands in front around it. A clear usual frame is kept, and scenery at the edge or the foreground person over the shoulder does not count. Without a clearer camera the shot gets a "Check" note. Shots with 2 or no value keep their frame. A clearer view can show a person smaller; subject scale is not solved.
 - Known camera limitations: a very small required prop in a long hall, and an over-shoulder person against a back wall, are not solved. A Flow image that was not uploaded is unknown to the app, so Reset can change its shot's camera.
 
 ## Location authority and hand conflicts (2026-12-26)
@@ -229,6 +230,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: Camera rules 3 for new shots: clearer views compared by measured visibility. Replaces "partial obstruction does not start the search".
 - 2026-12-28: The 3D pipeline no longer drops or replaces parts of the director's plan silently. They are kept and reported. A landmark can be the subject of a medium or close-up when nobody has to be seen. Not checked with an AI run yet.
 - 2026-12-28: The AI Director has creative authority; code checks feasibility and reports conflicts (`AGENTS.md`). `requiredIds` follows it: nobody is required that the director did not list.
 - 2026-12-28: A shot can name the characters who must be seen (`requiredIds`), whatever its type and focus. Plans without it keep their frames. Supersedes "Required follows the shot's structure" alone. Not checked with an AI run yet.
