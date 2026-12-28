@@ -1299,7 +1299,7 @@ Buddha Stories 3D:
 - (Corrected.) `continueStaging`: when an actor is planned to stay but with another part or placement, the previous place wins without a message.
 - (Corrected.) `mergeScenes`: an actor with an unknown ID and a held prop without handheld data are left out, an unknown shot type becomes wide, and only eight `unshown` entries are kept, all without a message.
 - Shot fields: four shot types and no way to ask for a camera angle, height or side, so such an intent can only be written in the action, which the camera does not read.
-- The director instruction prescribes how to stage an arrival or departure, and that putting a prop down is always shown as already done. The second is a limit of the still frame, but it is given as a choice instead of being reported.
+- The director instruction prescribes that putting a prop down is always shown as already done. (Corrected with the director skills: it also prescribed how to stage every arrival and departure.) This is a limit of the still frame, but it is given as a choice instead of being reported.
 
 Older storyboard prompts (`lib/prompts/`):
 
@@ -1340,7 +1340,57 @@ Status: approved by the user and implemented. Not checked with a live AI run. Co
 - An over-shoulder shot without any second character stays a note, as before.
 - What the director wrote is shown on the card, but there is no button that applies it, and the subject of a shot cannot be edited.
 - A held prop without handheld settings is named on the card, but the Holding field under Staging shows it as empty.
-- The fields for camera angle, height and side, and the instructions for arrivals and for putting a prop down, are unchanged.
+- The fields for camera angle, height and side, and the instructions for arrivals and for putting a prop down, are unchanged. (The arrival wording was corrected later: see "Director skills".)
+
+## 2026-12-28 — Director skills (`director-skills/`)
+
+Status: approved by the user for production-pilot use on 2026-12-28; V1 development is closed. This is not a claim that every plan gets better or that the framing is always reliable. The research and design are in `plans/ai-director-skills-v1.md`.
+
+**Problem.** The saved plans already show general film craft. What the director could not know is how its choices become frames: two people who should touch stood 3.7 m apart, place shots were built around people, and the light never followed the story.
+
+**Decision.** Six short texts (story, camera, blocking, emotion, space, light) are joined into the one director request after `PACING_RULE`. Each has two parts. `Craft` is professional knowledge the director may set aside. `Here` states what the code does. Every statement was read in the code, and the main ones are tested in `director-skills.test.js`; not tested are the seat front that limits facing and the schema facts. When the code changes, change the text with it. The instruction grows by 6,472 characters. No new agent, request, schema field or worker change.
+
+- **`AGENTS.md`** now says that skills may offer craft as options, never as requirements.
+- **Light.** The director decides when it changes. Supersedes "only when the narrative changes them". How `lightingChanges` works is the same.
+- **Arrivals and departures.** The staging is now how to show one, not something every one needs.
+- **Removed** from the instruction: the old lighting sentence, "Characters may be absent in establishing shots", because a wide shot is built around whoever is in the scene, and "Return all scenes and all shots", which `PACING_RULE` already covers.
+- **Near each other.** The same part and placement is offered as a technique, not a guarantee. On six saved locations it put two standing people within 1.5 m in 87 to 96% of the places tried; opposite sides never did.
+- **Place shots.** The text says how a wide frame is computed and that this is no reason to split a scene or leave someone out.
+- **`requiredIds`.** An empty list means nobody has to be seen: a wide shot is still built around everyone, and a medium or close-up may be about a part. A plan saved without the field requires whoever the shot's structure needs. The director always sends the field, so the text explains only the empty list.
+
+**Deferred: declaring a camera wish in `unshown`.** `handConflicts` takes any entry there as a possible gesture. "Camera: seen from below" would report a hand conflict in a shot whose action needs no hands. The text only says that such a wish cannot be requested, so for now it is not reported anywhere.
+
+**Rejected.** `SKILL.md` files, because the worker starts the CLI in an empty folder with skills off; reading `.md` at run time, because the Docker image has no `lib/`; choosing skills per story, because one request plans the whole story; camera-angle fields, as recorded on 2026-12-23; and fixed formulas such as the rule of thirds, a required establishing shot or percentages for cuts.
+
+**Sources of the craft.** The IDs are those in the plan document, which links each finding to its skill.
+
+- Read in full: Mackendrick, [Winged Witness](https://thestickingplace.com/alexander-mackendrick/invisible-imaginary-ubiquitous-winged-witness/) (S1), [Shoes of the Audience](https://thestickingplace.com/alexander-mackendrick/shoes-of-the-audience/) (S2), [Slogans](https://thestickingplace.com/alexander-mackendrick/slogans-for-the-screenwriters-wall/) (S3) and [overview](https://thestickingplace.com/alexander-mackendrick/) (S15); [Demme](https://www.dga.org/craft/dgaq/issues/1501-winter-2015/dga-interview-jonathan-demme), DGA (S4); [Murch](https://www.webofstories.com/play/56728?o=MS) (S5); [Murch and Coates](https://www.filmsound.org/murch/coates.htm) (S6); [Schoonmaker](https://www.filmcomment.com/interview-thelma-schoonmaker/) (S7); [Yale, Mise-en-scène](https://filmanalysis.yale.edu/?p=1671) (S13); Sharman, [Editing](https://uark.pressbooks.pub/movingpictures/chapter/editing/) (S14); American Cinematographer on [The Terminal List](https://theasc.com/article/the-terminal-list-3/) (S17), [Task](https://theasc.com/article/task-cinematography-disenhof/) (S18) and [Divinity](https://theasc.com/article/going-extreme-divinity/) (S20).
+- Only the relevant sections read: Smith, [Attentional Theory of Cinematic Continuity](https://ualresearchonline.arts.ac.uk/id/eprint/21187/) (S16).
+- Known in part, through a summary of the page: Bordwell, [The Cross](https://www.davidbordwell.net/blog/2010/06/01/the-cross/) (S8) and [Hands (and faces) across the table](https://www.davidbordwell.net/blog/2008/02/13/hands-and-faces-across-the-table/) (S9); [Oklahoma State, Mise en scène](https://open.library.okstate.edu/introfilmtv/part/mise-en-scene/) (S10); Sharman, [Cinematography](https://uark.pressbooks.pub/movingpictures/chapter/cinematography/) (S11); [Rooney and Bálint](https://www.frontiersin.org/articles/10.3389/fpsyg.2017.02349/full) (S12); American Cinematographer on [The Conformist](https://theasc.com/article/shadows-of-the-psyche-the-conformist/) (S19).
+- Not accessible, so not evidence by itself: [Barratt et al. on the Kuleshov effect](https://pubmed.ncbi.nlm.nih.gov/27056181/) (X1), seen only in search results.
+
+**A/B check.** Four AI requests, no retries: two stories, each with the old and the new instruction (`claude-opus-5-6`, effort medium). Narrative, assets and rendering code were the same. The new instruction also includes the removed and reworded sentences, so the six texts cannot be judged alone. The first comparison used hidden names, but Claude wrote the skills and could guess which was which. Evidence is in `../ai-storybook-artifacts/2026-12-28-director-skills-ab/`.
+
+- **Oil lamp: better with skills**, in Claude's judgment. People who touch stand 0.85 and 1.20 m apart instead of about 2 m, the light moves from day to nightfall, and more close-ups show reactions. The baseline opened more clearly on the village and showed the change from coins to lamp better.
+- **Water pot: no clear gain.** The first comparison slightly preferred the baseline, which is tighter and uses over-shoulder shots better. The plan with skills adds a departure.
+- **Both** kept every event and line of dialogue. "Must fix" shots: lamp 1 with skills and 2 without, pot 0 and 0.
+
+**Again with `cameraRules: 3`.** The same four plans were drawn again on copies, with only `cameraRules` changed and no AI request. 10 of 113 frames moved: five with skills (lamp S2.2, S9.1, S16.1; pot S3.1, S5.1) and five in the baseline lamp (S2.1, S5.1, S5.2, S10.1, S17.1). Staging and "Must fix" shots stayed the same. The two worst frames of the pot plan with skills were camera faults and are now clear, so the pot plans are about equal. This gain belongs to the camera, not to the skills. The Buddha became smaller in pot S5.1, lamp S16.1 and baseline lamp S17.1. This second review was not blind. Evidence is in `../ai-storybook-artifacts/2026-12-28-director-skills-ab-rules3/`.
+
+**Overhead.** One run each, so output and time also vary by chance.
+
+| | Lamp, without → with | Pot, without → with |
+| --- | --- | --- |
+| Input tokens | 27,312 → 29,294 (+7%) | 14,155 → 16,139 (+14%) |
+| Output tokens | 17,721 → 18,519 (+5%) | 7,423 → 8,357 (+13%) |
+| Response time | 122 → 133 s (+9%) | 54 → 60 s (+11%) |
+
+**Still open.**
+
+- Two stories with one run per configuration cannot separate the skills from chance. More stories, other locations and the final Flow images were not tested.
+- The skills say that a prop at rest cannot lie on other objects, yet the plan with skills still put the lamp "on the stone table"; the frame shows it on the floor. The baseline did the same.
+- Not solved by the skills: small people in wide shots, tiny props in close-ups, and faces, touch and flames, which the 3D frame does not draw.
+- `lightingForScene` reads "soft" anywhere in the lighting text as overcast light, in all 26 scenes of the two saved plans. It is a separate code defect. The skills do not mention or work around it.
 
 ## 2026-12-28 — New shots compare how clearly a camera shows the subject (`cameraRules: 3`)
 

@@ -14,7 +14,15 @@ and earlier experiments are in `history/`, especially
 - The AI Director keeps full creative freedom and authority over narrative and cinematographic decisions, in all current and future features. The system supports its intent: no rigid creative rules, fixed shot counts, mandatory camera patterns or forced character inclusion.
 - Deterministic code is responsible for physical feasibility, spatial consistency, rendering and validation. A shot that cannot be realized is reported as a conflict; valid intent is never silently replaced. The full rule is in `AGENTS.md`.
 - Buddha Stories 3D keeps what the director planned and reports what the frame cannot follow: a stay at another place, unknown characters, props, subjects and shot types, and light. `planned` on an actor or a scene holds what was asked for. Only the story settles such a conflict, so no AI repair is offered.
-- Remaining rules that break this are listed in the history entry of the same name: missing camera-angle fields and arrival and put-down instructions in 3D, and the older Storyboard and ASMR prompts.
+- Remaining rules that break this are listed in the history entry of the same name: missing camera-angle fields and the put-down instruction in 3D, and the older Storyboard and ASMR prompts.
+
+## AI Director skills V1 — approved for production pilot, development closed (2026-12-28)
+
+- Six skill texts in `lib/production-3d/director-skills/` go into the one director request, after `PACING_RULE`. `Craft` is optional advice; `Here` states what the system does, read in the code, and the main statements have tests. No new agent, request, schema or worker change.
+- The director decides when the light changes. Camera wishes are not declared in `unshown`, because that would report false hand conflicts.
+- A/B check, one run per configuration on two stories: better on the oil lamp, no clear gain on the water pot. Not proof of a general improvement, and framing is not fully reliable. `cameraRules: 3` cleared five frames in each configuration; that gain is the camera's, not the skills'.
+- Cost: about 2,000 more input tokens per request, and 9 to 11% more response time in these runs. Final Flow images were not tested.
+- No further prompt tuning is planned. Skills stay options: the director's full creative authority is permanent. Separate open defect: `lightingForScene` reads any "soft" in the lighting text as overcast light.
 
 ## Medium Semantic Geometry V1 — completed (2026-12-25)
 
@@ -231,6 +239,7 @@ and earlier experiments are in `history/`, especially
 ## Change log (recent decisions)
 
 - 2026-12-28: Camera rules 3 for new shots: clearer views compared by measured visibility. Replaces "partial obstruction does not start the search".
+- 2026-12-28: The AI Director gets six skills (craft as options, system facts as facts), and decides when the light changes. Supersedes "only when the narrative changes it". Approved for production pilot after a mixed A/B result.
 - 2026-12-28: The 3D pipeline no longer drops or replaces parts of the director's plan silently. They are kept and reported. A landmark can be the subject of a medium or close-up when nobody has to be seen. Not checked with an AI run yet.
 - 2026-12-28: The AI Director has creative authority; code checks feasibility and reports conflicts (`AGENTS.md`). `requiredIds` follows it: nobody is required that the director did not list.
 - 2026-12-28: A shot can name the characters who must be seen (`requiredIds`), whatever its type and focus. Plans without it keep their frames. Supersedes "Required follows the shot's structure" alone. Not checked with an AI run yet.

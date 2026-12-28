@@ -80,7 +80,8 @@ cinematographic decisions. This applies to every current and future feature.
 - **Report, never replace.** When the intended shot cannot be realized, show the
   conflict. Never silently drop, change or fill in a valid creative choice.
 - Instructions may explain what a field means and what the pipeline can
-  physically show. They may not prescribe how to tell the story.
+  physically show. They may not prescribe how to tell the story. Director skills
+  may offer craft knowledge as options, never as requirements.
 - Existing rules that break this are listed in `history/3d-continuity-poc.md`
   under "The AI Director has creative authority". Do not add to them.
 
