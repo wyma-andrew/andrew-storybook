@@ -13,7 +13,8 @@ and earlier experiments are in `history/`, especially
 
 - The AI Director keeps full creative freedom and authority over narrative and cinematographic decisions, in all current and future features. The system supports its intent: no rigid creative rules, fixed shot counts, mandatory camera patterns or forced character inclusion.
 - Deterministic code is responsible for physical feasibility, spatial consistency, rendering and validation. A shot that cannot be realized is reported as a conflict; valid intent is never silently replaced. The full rule is in `AGENTS.md`.
-- Existing rules that still break this are listed in the history entry of the same name and are not changed yet.
+- Buddha Stories 3D keeps what the director planned and reports what the frame cannot follow: a stay at another place, unknown characters, props, subjects and shot types, and light. `planned` on an actor or a scene holds what was asked for. Only the story settles such a conflict, so no AI repair is offered.
+- Remaining rules that break this are listed in the history entry of the same name: missing camera-angle fields and arrival and put-down instructions in 3D, and the older Storyboard and ASMR prompts.
 
 ## Medium Semantic Geometry V1 — completed (2026-12-25)
 
@@ -228,6 +229,7 @@ and earlier experiments are in `history/`, especially
 
 ## Change log (recent decisions)
 
+- 2026-12-28: The 3D pipeline no longer drops or replaces parts of the director's plan silently. They are kept and reported. A landmark can be the subject of a medium or close-up when nobody has to be seen. Not checked with an AI run yet.
 - 2026-12-28: The AI Director has creative authority; code checks feasibility and reports conflicts (`AGENTS.md`). `requiredIds` follows it: nobody is required that the director did not list.
 - 2026-12-28: A shot can name the characters who must be seen (`requiredIds`), whatever its type and focus. Plans without it keep their frames. Supersedes "Required follows the shot's structure" alone. Not checked with an AI run yet.
 - 2026-12-28: An automatic staging move stays on its side of walls. Without room there, the shot is Needs review.

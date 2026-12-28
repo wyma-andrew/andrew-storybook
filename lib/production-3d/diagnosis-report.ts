@@ -2,13 +2,16 @@ import type { Diagnosis } from "./diagnose.ts";
 import type { Production } from "./model.ts";
 import { sceneOf, spaceOf } from "./repair.ts";
 
+const REPLAN = ["unknown-character", "required-absent", "focus-absent", "shoulder-absent"];
+
 /** What a cause means for the person looking at the scene, and what they can do about it. */
 export function explainCause({ cause, certainty, route, code }: Diagnosis): { title: string; next: string } {
-  if (cause === "planning") return { title: "Planning error", next: route === "ai-repair" ? "AI can propose a change. Nothing is saved until you approve it." : "AI does not change this. Decide it under Staging." };
+  if (cause === "planning") return { title: "Planning error", next: route === "ai-repair" ? "AI can propose a change. Nothing is saved until you approve it." : REPLAN.includes(code ?? "") ? "AI does not change this. Generate the scenes again, or accept the shot as it is." : code === "prop-omitted" ? "AI does not change this. Add the prop's handheld settings in Assets, or change the holding under Staging." : "AI does not change this. Decide it under Staging." };
   if (cause === "code") return certainty === "confirmed"
     ? { title: "Code defect", next: "The plan is valid, so it is not changed. Give the report to a developer." }
     : { title: "Possible code defect", next: "Not proven. Give the report to a developer, or set the camera yourself under Camera." };
   if (cause === "legacy") return { title: "Older project data", next: code === "missing-part" ? "Choose a part of this location under Staging." : "Plans made now include this data. Generating the scenes again adds it, but replaces the whole storyboard." };
+  if (code === "shot-type-unknown") return { title: "Not supported yet", next: "The camera has no such shot type. Choose one under Camera." };
   if (cause === "unsupported") return { title: "Not supported yet", next: "The 3D staging cannot do this. Choose another placement or pose under Staging." };
   return { title: "Cause unknown", next: "The checks could not prove a cause, so nothing is changed. Compare the frame with the story and decide yourself." };
 }

@@ -1,10 +1,10 @@
 import type { BlockingProjectState } from "../3d-blocking-project.ts";
 import type { CharacterAsset } from "../3d-blocking-planner.ts";
-import { CAMERA_RULES } from "./camera-rules.js";
+import { CAMERA_RULES, SHOT_TYPES } from "./camera-rules.js";
 import { compileSpace, locationLighting } from "./space.js";
 import { activeVersion, associateProps } from "./prop-associations.ts";
 import { GRIPS, HELD_SHAPES, HOLDS } from "./pose-contacts.js";
-import { cleanUnshown, continueStaging, validLighting } from "./continuity.js";
+import { cleanUnshown, continueStaging, sameWording, validLighting } from "./continuity.js";
 import { objectDesign } from "./prompts.js";
 
 export type Space = ReturnType<typeof compileSpace>;
@@ -18,14 +18,15 @@ export type Location = { id: string; name: string; description: string; referenc
 export type Handheld = { shape: "vessel" | "flat" | "rod" | "small"; size: number; grip: "two-hands" | "one-hand"; color: string };
 /** `spot` is where a resting prop lies: x, z, yaw in radians, and the height when another storey is above it. */
 export type HeldProp = { propId: string; hold: string; spot?: [number, number, number, number?] };
-export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] }; edited?: string[] };
+/** `planned` on an actor or a scene is what the director asked for where the scene uses something else. */
+export type Actor = { characterId: string; partId: string; pose: string; facingId: string; placement: string; held?: HeldProp; freeHands?: string; mark?: [number, number]; travel?: { from?: [number, number] }; edited?: string[]; planned?: Pick<Actor, "partId" | "placement"> };
 /** Problems a person accepted. `basis` tells whether the shot is still the one they looked at. */
 export type AcceptedShot = { basis: string; issues: string[] };
 /** Where a character stands in one shot only, instead of where the scene puts them. */
 export type ShotStaging = Record<string, Pick<Actor, "partId" | "placement" | "pose">>;
 /** `requiredIds` are the characters who must be seen, whatever the type and focus. Without it the shot's structure decides. */
 export type Shot = { id: string; action: string; unshown?: string[]; type: string; focusId: string; shoulderId: string; requiredIds?: string[]; yaw: number; height: number; distance: number; fov: number; master: boolean; result?: ImageRef; view?: string; edited?: string[]; cameraRules?: number; staging?: ShotStaging; accepted?: AcceptedShot };
-export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[] };
+export type Scene = { id: string; locationId: string; versionId: string; action: string; dialogue: string; lighting: string; actors: Actor[]; shots: Shot[]; planned?: { actors?: Actor[]; lighting?: string } };
 export const PRODUCTION_STEPS = ["Script", "Assets", "Locations", "Storyboard"] as const;
 export type ProductionStep = typeof PRODUCTION_STEPS[number];
 export type ProductionWorkspace = { step: ProductionStep; shotId?: string; previewTab?: "blocking" | "final" };
@@ -44,7 +45,7 @@ export function workspaceFrom(production: Production): ProductionWorkspace {
   return production.workspace ?? { step: production.scenes.length ? "Storyboard" : production.locations.some((location) => location.candidate || location.versions.length) ? "Locations" : production.locations.length || production.characters.length ? "Assets" : "Script" };
 }
 
-export const SHOT_TYPES = ["wide", "medium", "close-up", "over-shoulder"];
+export { SHOT_TYPES };
 export const POSES = ["stand", "sit-seat", "sit-floor", "kneel", "walk", "lie", "sit-cross-legged"];
 export const textSchema = { type: "string" };
 const englishSchema = { type: "string", description: "Written in English, whatever language the narrative uses." };
@@ -103,16 +104,20 @@ export function mergeScenes(raw: unknown, production: Production): Scene[] {
     if (!location || !version || !Array.isArray(scene.actors) || !Array.isArray(scene.shots) || !scene.shots.length) throw Error("Invalid scene or location without a 3D version.");
     if (location.id !== previousLocation) placed = new Map();
     previousLocation = location.id;
-    const planned = scene.actors.filter((actor) => production.characters.some((character) => character.id === actor.characterId));
+    const known = (actor: Actor) => production.characters.some((character) => character.id === actor.characterId);
+    const planned = scene.actors.filter(known), strangers = scene.actors.filter((actor) => !known(actor));
+    const actorFrom = ({ characterId, partId, pose, facingId, placement, held, freeHands }: Actor): Actor => ({ characterId, partId, pose, facingId, placement,
+      ...(held?.propId ? { held: { propId: held.propId, hold: String(held.hold) } } : {}),
+      ...(freeHands === "one" || freeHands === "both" ? { freeHands } : {}) });
     const settled = established.get(location.id);
     const lighting = validLighting(scene.lighting) && (scene.lightingChanges !== false || settled === undefined) ? String(scene.lighting) : settled ?? "";
     established.set(location.id, lighting);
+    const kept = { ...(strangers.length ? { actors: strangers.map(actorFrom) } : {}), ...(validLighting(scene.lighting) && !sameWording(scene.lighting, lighting) ? { lighting: scene.lighting } : {}) };
     const merged: Scene = { id: crypto.randomUUID(), locationId: location.id, versionId: version.id,
       action: String(scene.action), dialogue: String(scene.dialogue ?? ""), lighting,
-      actors: planned.map(({ characterId, partId, pose, facingId, placement, held, freeHands }) => ({ characterId, partId, pose, facingId, placement,
-        ...(held && production.props.some((prop) => prop.id === held.propId && prop.handheld) ? { held: { propId: held.propId, hold: String(held.hold) } } : {}),
-        ...(freeHands === "one" || freeHands === "both" ? { freeHands } : {}) })),
-      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: SHOT_TYPES.includes(shot.type) ? shot.type : "wide", focusId: shot.focusId, shoulderId: shot.shoulderId, ...(Array.isArray(shot.requiredIds) ? { requiredIds: [...new Set(shot.requiredIds.map(String))] } : {}), yaw: 0, height: 0, distance: 1, fov: 0, master: false, cameraRules: CAMERA_RULES })) };
+      ...(Object.keys(kept).length ? { planned: kept } : {}),
+      actors: planned.map(actorFrom),
+      shots: scene.shots.map((shot) => ({ id: crypto.randomUUID(), action: String(shot.action), ...(Array.isArray(shot.unshown) ? { unshown: cleanUnshown(shot.unshown) } : {}), type: String(shot.type), focusId: shot.focusId, shoulderId: shot.shoulderId, ...(Array.isArray(shot.requiredIds) ? { requiredIds: [...new Set(shot.requiredIds.map(String))] } : {}), yaw: 0, height: 0, distance: 1, fov: 0, master: false, cameraRules: CAMERA_RULES })) };
     const movement = Object.fromEntries(planned.map((actor) => [actor.characterId, actor.movement]));
     merged.actors = continueStaging(version.space, merged, movement, placed, production.characters, production.props, done);
     done.push(merged);

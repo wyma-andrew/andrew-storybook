@@ -451,7 +451,7 @@ Problems found, not fixed:
 
 The user asked for minimal, generic fixes to the five problems above, checked against the saved director output with no new AI request.
 
-- **Spatial continuity is resolved in `mergeScenes`, not at render time.** For consecutive scenes in one location, a character keeps the previous anchor and gets a `mark`, the resolved floor position. A director `movement: "move"`, a walk, a seat or a new location ends it. Plans without `movement` count as staying, except after a walk, when the planned anchor is the arrival point. Saved projects have no `mark`, so their frames do not change. Rejected: recomputing continuity on every render, which would restage approved projects and make each frame depend on earlier edits.
+- **Spatial continuity is resolved in `mergeScenes`, not at render time.** For consecutive scenes in one location, a character keeps the previous anchor and gets a `mark`, the resolved floor position. A director `movement: "move"`, a walk, a seat or a new location ends it. (Extended on 2026-12-28: a plan that also names another place keeps the position and is reported. See "Silent changes to the plan are reported".) Plans without `movement` count as staying, except after a walk, when the planned anchor is the arrival point. Saved projects have no `mark`, so their frames do not change. Rejected: recomputing continuity on every render, which would restage approved projects and make each frame depend on earlier edits.
 - Choosing a new anchor or placement in the Staging panel, or restaging, clears the mark. Editing one scene does not move later scenes.
 - A marked actor who no longer fits may shift up to 1 m, with a warning. Newcomers place themselves around marked actors.
 - An offer between two characters further than 1.45 m apart moves the giver within reach, never the recipient. It warns when no clear spot exists. This also applies to unmarked actors.
@@ -1292,12 +1292,12 @@ Status: permanent requirement from the user. The rule is in `AGENTS.md`.
 
 **Decision.** The director decides the story and the camera work. Code decides what is physically possible, keeps the space consistent, draws and checks. When a shot cannot be realized, the conflict is shown. Applied at once to `requiredIds`, which was still under review.
 
-**Existing rules that break it.** Found by reading the code. None is changed yet, because each one is a recorded decision or changes what a saved feature does.
+**Existing rules that break it.** Found by reading the code. Each one is a recorded decision or changes what a saved feature does, so none was changed with this entry. The first two were corrected the same day: see "Silent changes to the plan are reported".
 
 Buddha Stories 3D:
 
-- `continueStaging`: when an actor is planned to stay but with another part or placement, the previous place wins without a message.
-- `mergeScenes`: an actor with an unknown ID and a held prop without handheld data are left out, an unknown shot type becomes wide, and only eight `unshown` entries are kept, all without a message.
+- (Corrected.) `continueStaging`: when an actor is planned to stay but with another part or placement, the previous place wins without a message.
+- (Corrected.) `mergeScenes`: an actor with an unknown ID and a held prop without handheld data are left out, an unknown shot type becomes wide, and only eight `unshown` entries are kept, all without a message.
 - Shot fields: four shot types and no way to ask for a camera angle, height or side, so such an intent can only be written in the action, which the camera does not read.
 - The director instruction prescribes how to stage an arrival or departure, and that putting a prop down is always shown as already done. The second is a limit of the still frame, but it is given as a choice instead of being reported.
 
@@ -1307,3 +1307,37 @@ Older storyboard prompts (`lib/prompts/`):
 - `storyboard-asmr.ts` sets 12 to 18 shots per minute, 3 to 5 seconds per shot and a fixed kind of ending.
 
 `PACING_RULE` has no counts or shot types. Notes about the dialogue axis, size and cropping do not block a shot, so they stay.
+
+## 2026-12-28 — Silent changes to the plan are reported
+
+Status: approved by the user and implemented. Not checked with a live AI run. Covers `mergeScenes`, `continueStaging`, `resolveShot`, `stageScene`, the diagnosis and the review cards.
+
+**Problem.** Between the director's answer and the frame, the code dropped or replaced parts of the plan without a message. The four saved director answers that can be replayed contain none of these cases, so they are defects found by reading the code and proven by tests, not by a damaged storyboard.
+
+**Decision.** The plan keeps what the director wrote. What the frame cannot follow is a reason for "Needs review" where the shot depends on it, and otherwise a note. The code does not choose between two readings of the story.
+
+- **Stay, but at another place.** The position from the previous scene still wins. The other place is saved in `Actor.planned` and reported when the position kept does not fit it (`fitsPlacement`). When it does fit, such as "on the ground" for someone who already stands there beside a well, only the wording differs and nothing is reported. Choosing a part or placement under Staging ends the conflict. Rejected: letting the new place win, because the plan says both and older plans rely on staying; and keeping the new part with the old position, because the facing and the later scenes then follow a landmark nobody stands at.
+- **Unknown character.** Kept in `Scene.planned.actors` and not drawn, because there is no person to draw. It blocks a shot that lists them, is about them or shows everyone; elsewhere it is a note.
+- **Held prop without handheld settings, or not in the project.** The holding stays in the plan. The staging already had a message for this, but `mergeScenes` removed the holding before it could speak. The prop appears as soon as its handheld settings are added in Assets.
+- **Subject or foreground character who is not in the scene.** The camera still falls back to someone else, and the shot says so.
+- **A landmark as the subject of a medium or close-up with people in the scene.** The camera framed the first person. When the plan requires nobody (`requiredIds: []`), it now frames the landmark with the object camera that scenes without actors already use. When people are required, they are framed and the shot is reported.
+- **Unknown shot type.** Kept, framed as wide and reported, like an unknown pose.
+- **`unshown`.** All entries are kept in full. The limits of 8 entries and 300 characters had no recorded reason.
+- **Light.** Text that differs from the established light while `lightingChanges` is false is kept in `Scene.planned.lighting` and noted. The earlier light still wins.
+- **Facing** someone or something that is not there is a note.
+
+**Diagnosis.** Contradictions in the plan are confirmed planning errors with the route "report". No AI repair is offered, because only the story can settle them.
+
+**Compatibility.** No migration. `planned` exists only where something was changed, so older projects have none and report nothing new from it. The checks of subject, foreground and facing also apply to older plans, but none of the saved ones has such a case. 249 shots of nine project copies give the same positions, cameras and messages as before, and so do the 100 shots of the replayed answers.
+
+**Regression results.** 19 of the 26 tests in `director-intent.test.js` and the new route test failed on the code before this change; all pass now. The other 7 guard behavior that must not change. The full suite passes with 890 tests, and TypeScript and ESLint report no errors in the changed code. One older test expected a held prop without handheld settings to be dropped, and now expects it to be kept.
+
+**Still open.**
+
+- Not checked with a live AI run. How often a director answer contains such a conflict, and how the cards read on a real one, is unknown.
+- The code reads IDs and fields. An action text that disagrees with them is not detected.
+- The fallbacks inside the staging, such as another sitting pose or a spot nearby, were already reported and are unchanged.
+- An over-shoulder shot without any second character stays a note, as before.
+- What the director wrote is shown on the card, but there is no button that applies it, and the subject of a shot cannot be edited.
+- A held prop without handheld settings is named on the card, but the Holding field under Staging shows it as empty.
+- The fields for camera angle, height and side, and the instructions for arrivals and for putting a prop down, are unchanged.

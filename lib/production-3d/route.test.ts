@@ -581,3 +581,20 @@ it("saves an acceptance of a shot and takes it back", async () => {
   expect((await post("undo-accept-shot")).status).toBe(200);
   expect(shots()).toEqual(production.scenes[0].shots);
 });
+
+it("ends a reported plan conflict when a person decides it", async () => {
+  const space = compileSpace({ setting: "exterior", bounds: [20, 5, 20], parts: [{ id: "ground", kind: "ground", name: "Ground", position: [0, -0.05, 0], yawDeg: 0, dimensions: [20, 0.1, 20] }] }, "yard", "Yard");
+  const planned = { partId: "gate", placement: "left" };
+  const production = { ...productionFrom(structuredClone(EMPTY_BLOCKING_STATE)), characters: [{ id: "a", name: "Courier" }], locations: [{ id: "yard", name: "Yard", description: "", references: [], versions: [{ id: "v1", references: [], space }] }],
+    scenes: [{ id: "s", locationId: "yard", versionId: "v1", action: "", dialogue: "", lighting: "Day", planned: { lighting: "Night" }, actors: [{ characterId: "a", partId: "ground", placement: "on", pose: "stand", facingId: "", mark: [1, 1], planned }], shots: [] }] };
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const run = async (action: string, details: Record<string, unknown>) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, sceneId: "s", ...details }) }));
+    const payload = await response.json();
+    expect(response.status, JSON.stringify(payload)).toBe(200);
+    return productionFrom(payload.project.state).scenes[0];
+  };
+  expect((await run("edit-actor", { characterId: "a", pose: "kneel" })).actors[0].planned).toEqual(planned);
+  expect((await run("edit-actor", { characterId: "a", placement: "on" })).actors[0]).not.toHaveProperty("planned");
+  expect((await run("edit-lighting", { lighting: "Dusk" })).planned).toEqual({});
+});

@@ -7,6 +7,7 @@ const PLACE = "Choose another anchor or placement under Staging.";
 const EYE = "Look at the 3D frame. Change the staging only if it looks wrong.";
 const HANDS = "Change the holding or the action.";
 const HOLDING = "Change the holding under Staging.";
+const AGAIN = "Generate the scenes again, or accept the shot as it is.";
 const LOCATION = "Compare with the master image. Analyze the location again if it matters.";
 
 const freeHands = (hands: string) => `${hands === "both hands" ? "Both hands are" : "One hand is"} free for the action`;
@@ -16,6 +17,12 @@ const aboutProp = (prop: string, actual: string): ReturnType<Rule[1]> => [prop, 
 const RULES: Rule[] = [
   [/^(.+): required in this shot but not visible\./, (name) => [name, "Visible in this shot", "Not visible in the 3D frame", "Change the camera before using this prompt."], "hidden-character"],
   [/^(.+): required in this shot, but not placed in this scene\./, (name) => [name, "In this scene and visible in this shot", "Not placed in this scene", "Generate the scenes again, or accept the shot without them."], "required-absent"],
+  [/^(Unknown character ".+"): planned in this scene, but not a character of this project/, (name) => [name, "In this scene", "Not shown, because the project has no such character", AGAIN], "unknown-character"],
+  [/^(.+): this shot is about them, but they are not in this scene\.$/, (name) => [name, "The subject of this shot", "Not in this scene, so the frame shows someone else", AGAIN], "focus-absent"],
+  [/^(.+): planned in the foreground of this shot, but not in this scene\.$/, (name) => [name, "In the foreground of this shot", "Not in this scene, so the frame does without them", AGAIN], "shoulder-absent"],
+  [/^(.+): this shot is about it, but the frame is built around (.+)\.$/, (part, name) => [part, "The subject of this shot", `The camera frames ${name}`, "Change the camera, or accept the shot as it is."], "focus-displaced"],
+  [/^Shot type "(.*)" is not available, so/, (type) => ["Camera", `Shot type: ${type}`, "Framed as a wide shot, because this type is not available", "Choose a shot type under Camera."], "shot-type-unknown"],
+  [/^(.+): planned at (.+) \((.+)\), but also to stay, so the earlier position is kept\./, (name, part, side) => [name, `At ${part} (${side}), as planned`, "Kept where the previous scene left them, because the plan also says they stay", "Choose the position under Staging, or accept the shot as it is."], "stay-conflict"],
   [/^(.+): the (.+) must be visible in this shot, but the 3D blocking frame does not show it\./, (name, prop) => [`${name} · ${prop}`, `${prop} is visible in this shot`, "Not visible in the 3D frame", "Change the camera or the staging."], "hidden-prop"],
   [/^(.+): too small or too hidden to recognize in this shot\./, (name) => [name, "Large and clear enough to recognize", "Too small or too hidden in the 3D frame", CAMERA], "small-subject"],
   [/^(.+): planned more than once in this scene\./, (name) => [name, "Listed once in this scene", "Listed more than once", "Change this character under Staging to keep the first copy, or generate the scenes again."], "repeated-character"],
@@ -48,6 +55,8 @@ const RULES: Rule[] = [
   [/^(.+): no supported collision-free position found; review staging\.$/, (name) => [name, "On clear, supported ground", "No such position was found", PLACE]],
   [/^(.+): seated feet cannot reach a supported surface; review seat and foot placement\.$/, (name) => [name, "Feet rest on a surface while seated", "The feet do not reach one", "Choose another seat or pose under Staging."]],
   [/^(.+): prop has no handheld description; prop omitted\.$/, (name) => [name, "Holds the planned prop", "The prop has no handheld settings, so it is not drawn", "Add the prop's handheld settings in Assets."]],
+  [/^(.+): the planned prop is not a prop of this project; prop omitted\.$/, (name) => [name, "Holds the planned prop", "Not drawn, because it is not a prop of this project", HOLDING]],
+  [/^(.+): the planned facing target is not in this scene, so another direction is used\.$/, (name) => [name, "Faces the planned target", "The target is not in this scene, so another direction was used", EYE]],
   [/^(.+): cannot hold a prop while lying down; prop omitted\.$/, (name) => [name, "Holds the planned prop", "Not drawn, because the character is lying down", "Change the holding or the pose."]],
   [/^(.+): prop is already held by another actor; prop omitted\.$/, (name) => [name, "Holds the planned prop", "Another character already holds it", HOLDING]],
   [/^(.+): pose "(.+)" not supported yet; using stand\.$/, (name, pose) => [name, `Pose: ${pose}`, "Drawn standing, because this pose is not supported", "Choose another pose under Staging."], "pose-unknown"],
@@ -88,6 +97,7 @@ const RULES: Rule[] = [
   [/^(.+): last held by (.+) and no longer held, so it is not shown\./, (prop, name) => [prop, `Still held by ${name}, or put down`, "Nobody holds it, so it is not drawn", "If it was put down, set its hold to rest."]],
   [/^Not shown in the blocking frame: (.+)\.$/, (part) => ["Action", part, "The 3D frame cannot show this part", "Nothing to change here. The prompt says so. Check it in the final image."]],
   [/^Action not checked: /, () => ["Action", "Known which parts of the action the 3D frame cannot show", "The plan does not say", "Compare the action with the 3D frame by eye, or generate the scenes again."]],
+  [/^Scene lighting: the plan says "([^]+)" but does not mark a change, so the earlier lighting is kept\.$/, (text) => ["Scene lighting", text, "The earlier lighting is kept, because the plan does not mark a change", "Edit the lighting if it should change here."]],
   [/^Dialogue is not in the language of the narrative;/, () => ["Dialogue", "In the language of the story", "In another language", "Restore the original wording."]],
   [/^(Shot action|Scene lighting) is not in English;/, (field) => [field, "Written in English", "Written in another language", "Rewrite it before using the Flow prompt."]],
 

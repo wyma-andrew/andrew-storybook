@@ -1,3 +1,4 @@
+import { SHOT_TYPES } from "./camera-rules.js";
 import type { Actor, Production, Scene, Shot, Space } from "./model.ts";
 import { plannedSpot, violations, type Drawn, type Violation } from "./invariants.ts";
 import { allowedFields, findings, manualCamera, REPAIRABLE, repairScene, sceneOf, spaceOf, stagingOptions, type Finding, type Frame, type Observe, type Result } from "./repair.ts";
@@ -101,6 +102,7 @@ function unsupported(context: Context): Verdict | null {
   const part = actor && (spaceOf(production, scene)!.parts as Part[]).find((item) => item.id === actor.partId);
   const verdict = (...evidence: string[]): Verdict => ({ cause: "unsupported", certainty: "confirmed", route: "report", evidence });
   if (finding.code === "pose-unknown" && actor && !POSES.includes(actor.pose)) return verdict(`There is no figure for the pose "${actor.pose}". Available: ${POSES.join(", ")}.`);
+  if (finding.code === "shot-type-unknown") return verdict(`There is no camera for this shot type. Available: ${SHOT_TYPES.join(", ")}.`);
   if (!actor || !part || actor.placement !== "on" || part.usable !== "stand") return null;
   if (PLACED.includes(finding.code) && (part.pitchDeg || part.rollDeg) && clears(context, (_, space) => { Object.assign(space.parts.find((item: Part) => item.id === part.id)!, { pitchDeg: 0, rollDeg: 0 }); }))
     return verdict(`${part.name} slopes, and the staging only stands people on level surfaces.`, "Made level, the same plan has no problem.");
@@ -109,6 +111,16 @@ function unsupported(context: Context): Verdict | null {
     return verdict(`${part.name} is ${(partTop(part) - floor).toFixed(2)} m high, so sitting on its edge is possible, but a part is either for standing or for sitting.`, "Marked as a seat, the same plan has no problem.");
   return null;
 }
+
+/** Plans that contradict themselves or name what is not there. Only the story can settle these, so a repair may not. */
+const CONTRADICTIONS: Record<string, string[]> = {
+  "repeated-character": ["The plan lists one character twice in the scene.", "Which copy the story means is not a field a repair may change."],
+  "stay-conflict": ["The plan keeps the character where the previous scene left them, and also names another place.", "Which of the two the story means is not for a repair to decide."],
+  "unknown-character": ["The plan places a character ID that this project does not have.", "Nothing recorded tells who is meant."],
+  "required-absent": ["The shot needs a character whom the plan does not place in the scene."],
+  "focus-absent": ["The shot is about something that is neither in the scene nor in the location."],
+  "shoulder-absent": ["The shot has a foreground character whom the plan does not place in the scene."],
+};
 
 /** A saved fact the plan contradicts, or null. */
 function brokenPrecondition(context: Context, actor: Actor, part: Part): string | null {
@@ -133,8 +145,11 @@ function brokenPrecondition(context: Context, actor: Actor, part: Part): string 
 /** A plan that contradicts saved facts and that one allowed change would put right. Both are needed. */
 function planning(context: Context): Verdict | null {
   const { production, scene, finding } = context;
-  if (finding.code === "repeated-character") return { cause: "planning", certainty: "confirmed", route: "report", evidence: ["The plan lists one character twice in the scene.", "Which copy the story means is not a field a repair may change."] };
+  const contradiction = CONTRADICTIONS[finding.code];
+  if (contradiction) return { cause: "planning", certainty: "confirmed", route: "report", evidence: contradiction };
   const actor = actorOf(scene, finding), part = actor && (spaceOf(production, scene)!.parts as Part[]).find((item) => item.id === actor.partId);
+  const prop = finding.code === "prop-omitted" && actor?.held && production.props.find((item) => item.id === actor.held!.propId);
+  if (finding.code === "prop-omitted" && actor?.held && !(prop && prop.handheld)) return { cause: "planning", certainty: "confirmed", route: "report", evidence: [prop ? `The plan has someone hold ${prop.name}, which has no handheld settings, so it has no 3D shape.` : `The plan has someone hold "${actor.held.propId}", which is not a prop of this project.`] };
   if (!actor || !part || actor.mark || !REPAIRABLE.includes(finding.code)) return null;
   const broken = brokenPrecondition(context, actor, part);
   if (!broken) return null;

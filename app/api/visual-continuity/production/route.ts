@@ -272,6 +272,7 @@ export async function POST(request: Request) {
       case "edit-lighting":
         if (!scene || typeof body.lighting !== "string") throw Error("Invalid scene lighting.");
         scene.lighting = body.lighting.slice(0, 1000);
+        delete scene.planned?.lighting;
         break;
       case "edit-actor": {
         const actor = scene?.actors.find((item) => item.characterId === body.characterId);
@@ -282,7 +283,10 @@ export async function POST(request: Request) {
           break;
         }
         scene!.actors = scene!.actors.filter((item) => item === actor || item.characterId !== actor.characterId);
-        if (typeof body.partId === "string" || typeof body.placement === "string") delete actor.mark;
+        if (typeof body.partId === "string" || typeof body.placement === "string") {
+          delete actor.mark;
+          delete actor.planned;
+        }
         const chosen = (["partId", "placement", "pose"] as const).filter((key) => typeof body[key] === "string" && body[key] !== actor[key]);
         if (chosen.length) actor.edited = [...new Set([...actor.edited ?? [], ...chosen])];
         for (const key of ["partId", "pose", "facingId", "placement"] as const) if (typeof body[key] === "string") actor[key] = body[key].slice(0, 100);
