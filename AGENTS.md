@@ -22,6 +22,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   ownership, key paths, request/data flow, schema relationships, or implemented
   product capabilities. Do not turn it into a changelog or copy detailed
   reasoning into it.
+- **Size limits:** `PROJECT_MEMORY.md` 16,000 bytes, `ARCHITECTURE.md` 40,000.
+  `scripts/check-doc-size.sh` blocks a commit above them. Replace outdated lines
+  instead of adding sections, keep at most 10 change-log lines, and put test
+  results, checkpoints and reasoning in `history/`. Never raise a limit without
+  the user's approval.
+- **Large `history/` files:** search for the headings that match the task and
+  read those entries, not the whole file.
 - `history/` owns decisions and reasoning; `AGENTS.md` owns mandatory working
   rules; `README.md` owns human setup and onboarding. Do not duplicate those
   responsibilities in `ARCHITECTURE.md`.

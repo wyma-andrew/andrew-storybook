@@ -1,6 +1,7 @@
 # Project documentation
 
-Covers: `ARCHITECTURE.md`, `AGENTS.md` (documentation map), `README.md`.
+Covers: `ARCHITECTURE.md`, `PROJECT_MEMORY.md`, `AGENTS.md` (documentation map), `README.md`,
+`scripts/check-doc-size.sh`.
 
 ## 2026-09-09 — Separate current architecture from rules and decision history
 
@@ -43,3 +44,37 @@ story-independent solutions, which stays in force.
 
 Rejected: writing the full rule in both files. Two copies drift apart, which
 the entry above already rules out.
+
+## 2027-01-01 — Condense the two documents read in every session
+
+**Decision:** `PROJECT_MEMORY.md` and `ARCHITECTURE.md` were shortened at the
+user's request. Together they were 85 KB and were read again and again, which
+filled long sessions.
+
+Removed: text repeated from `AGENTS.md`, closed PoC and validation reports,
+export paths, the older change log, and step-by-step behavior that code and
+`history/` own. Kept: decisions in force, superseded rules that could return by
+mistake, known limits, open defects, and file ownership.
+
+The full earlier text is `git show c042cd2:PROJECT_MEMORY.md` and
+`git show c042cd2:ARCHITECTURE.md`. Rejected: an archive copy in `history/`,
+because git already holds it and searches would return both copies.
+
+Consequence: `PROJECT_MEMORY.md` keeps only the latest decisions in its change
+log. Move a closed result to its history file instead of adding a section.
+
+## 2027-01-02 — Size limits for the two documents
+
+**Decision:** `PROJECT_MEMORY.md` may have 16,000 bytes and `ARCHITECTURE.md`
+40,000. The local pre-commit hook runs `scripts/check-doc-size.sh`, which checks
+the staged version. `AGENTS.md` holds the writing rules.
+
+**Why:** the files grew because each session added a section and none removed
+one. A written rule alone did not stop that. The limits leave some room above the
+sizes after the 2027-01-01 condensing (13 KB and 35 KB).
+
+Large history files are searched by heading and read in part. All entries that
+match the task must still be read.
+
+Consequence: the hook itself is in `.git/hooks` and is not in the repository. A
+new clone needs a `pre-commit` hook that calls the script.

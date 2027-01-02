@@ -189,29 +189,60 @@ storyboard references are name-based. A recognized real, historical, or
 religious character may carry a separate English `KNOWN IDENTITY` line inside
 its visual prompt to improve image-model recognition without changing that key.
 
-## Visual continuity analysis
+## Visual continuity analysis (Movie Recap)
 
-Movie Recap Review wraps full and episode players in `VisualContinuity`.
-`/api/visual-continuity/:variant/:id` uses session RLS to resolve the current
-MP4 and project settings. `continuity_settings` stores default-off automatic
-analysis and the 4.5-second initial warning duration. `continuity_runs` stores
-independent status and JSON reports keyed to the exact R2 output object.
-The worker runs locally in development and can dispatch to a dedicated GitHub
-workflow in production. It downloads the object, runs the Python analyzer,
-and writes only its analysis row. Successful renders dispatch analysis when the
-project setting is enabled. Analysis dispatch errors remain in analysis state.
-Retries create new runs. Reports poll only while active, and stale attempts can
-be retried. Review sorts and filters seekable warnings by duration, timestamp,
-and severity, and can download the complete report JSON. Project deletion
-cascades through settings and runs.
+Review wraps its players in `components/VisualContinuity.tsx`.
+`/api/visual-continuity/:variant/:id` resolves the current MP4 through RLS.
+`continuity_settings` holds default-off automatic analysis and the warning
+duration; `continuity_runs` holds status and JSON reports keyed to the exact R2
+object. `scripts/continuity-job.ts` runs `scripts/visual_continuity.py` locally or
+through `continuity-job.yml`. Retries create new runs. See
+`history/visual-continuity.md`.
 
-### Buddha Story Studio
+## Buddha Story Studio
 
-The production project editor at `/visual-continuity/:id` uses `components/visual-continuity/ProductionEditor.tsx` (its Script tab is `NarrativeEditor.tsx`) and the generic spatial engine in `lib/production-3d/`. The revisioned `/api/visual-continuity/production` action route saves the workflow tab, script, extracted character/location/prop assets, private images, location drafts, versions and the active version choice, scenes and shots under `visual_continuity_projects.state.production` (version 2). The shared authenticated Terminal CLI worker extracts assets, analyzes one to four location-only reference images, and plans semantic scenes and shots. The planner receives the active location version as the authority on appearance and the script description as story context. The spatial engine resolves generic structural geometry (including tilted roof/beam boxes and open voids), reference-derived exposure and shadow settings, poses and cameras deterministically in the browser. Runtime staging resolves supported interaction positions while retaining semantic anchors; shared mesh geometry drives pose-aware camera composition, dialogue-axis coverage, and deterministic projection/obstruction warnings. A complete location analysis becomes the active version; an incomplete one is held as a draft for review, and `prop-associations.ts` carries material and object images to the new version. Prop assets have persistent IDs and AI-estimated or operator-set handheld values; location versions hold automatic associations to geometry roots plus optional owner-uploaded key-object images with an in-use flag (`approved`) keyed by prop design. The Assets workflow presents generation and upload cards. The location analyzer returns important design groups in its existing response; saved versions use deterministic metadata associations. The selected-frame ID depth pass in `visibility.js` records visible object and body-part regions, crop edges and walkable box faces. `spatial-relationships.js` checks physical contacts and the nearest landmark of each actor against approved geometry and resolved poses, projects stair directions through the shot camera and reports visible surfaces separately. `prompts.js` and `semantic-colors.ts` use the same object visibility filter. The Flow prompt and inspector share one ordered attachment list. The pinned Environment Material Reference controls architectural appearance when present. The optional per-shot Master Location supplies atmosphere in that case and remains a location-analysis input. The renderer replaces blocking primitives with recognizable procedural shapes from `natural-geometry.js` and `built-geometry.js`, plus pedestal lamps, for display; staging and the usual camera choice use the primitives in `geometry.js`. The wider camera search of new shots (`Shot.cameraRules`) judges views by the drawn shapes in `display-part.js`. A shot whose plan says how it should look (`Shot.camera`: side, height, framing, foreground, concealment) gets its camera from `camera-intent.js`, which reports each wish it cannot meet; `camera-frame.js` holds the geometry both share. Semantic Color recolors by character, object design, nature, walkable-surface function and architectural category, with elevation shading and platform edge highlights. `render.js` returns the color each marker has in the frame, and the legend prints it. Scenes pin a location version until explicitly restaged. The three-pane Storyboard workspace groups lazy 3D shot thumbnails on the left, the selected 3D/final preview and editable camera/staging in the center, and exportable blocking PNG, ordered Flow references, prompt and final upload on the right. Private JPEG objects are stored in the owner-scoped `studio-references` bucket and viewed via signed URLs. Prior Palace, Forest and Studio v1 state remains available through the legacy editor. Both project lists support confirmed permanent deletion; production cleanup removes private reference files from the deleted project’s owner-scoped folder.
+- UI: `/visual-continuity/:id`, `components/visual-continuity/ProductionEditor.tsx` (Script tab: `NarrativeEditor.tsx`)
+- API: `/api/visual-continuity/production`, a revisioned action route
+- State: `visual_continuity_projects.state.production` (version 2); private JPEGs in the owner-scoped `studio-references` bucket, viewed via signed URLs
+- AI: the shared Terminal CLI worker extracts assets, builds 3D locations from the script or from photos, and plans scenes and shots
+- Engine: `lib/production-3d/`, deterministic, in the browser
 
-Shot thumbnails (`components/visual-continuity/ShotThumbnail.tsx`) are drawn in their own Web Worker: `thumbnail-client.ts` and `thumbnail-queue.ts` choose what is next, `thumbnail.worker.ts` and `thumbnail-draw.ts` draw it with `createShotPainter` in `render.js`. Each drawing also gives the shot's review status.
+Current decisions and limits are in `PROJECT_MEMORY.md`. Engine files:
 
-The Storyboard's experimental diagnosis (`components/visual-continuity/ShotDiagnosis.tsx`) runs in the browser, in a Web Worker (`diagnosis-client.ts`, `diagnosis.worker.ts`): `observe.ts` draws the frames, `diagnose.ts` finds the cause with the independent rules in `invariants.ts`, and `repair.ts` asks for and judges a repair. Its `repair` action only passes the request to the worker. `apply-repair` checks the changes again in `apply-repair.ts` and saves them for the shots approved in `RepairReview.tsx`. When only some are approved, those shots carry their own character positions in `shot.staging`. A person can also accept a shot with its problems; `acceptance.ts` records that in `shot.accepted` and decides whether it still holds.
+| File | Responsibility |
+|---|---|
+| `geometry.js` | Primitives used for staging and the usual camera choice |
+| `natural-geometry.js`, `built-geometry.js`, `object-shapes.js`, `period-shapes.js`, `form-tools.js`, `display-part.js` | Recognizable shapes for display and the wider camera search |
+| `part-names.js` | Classifies objects by meaning |
+| `camera-intent.js`, `camera-frame.js` | Camera from `Shot.camera` wishes; shared camera geometry |
+| `visibility.js` | Object-ID depth pass: visible regions, crop edges, walkable faces |
+| `spatial-relationships.js` | Physical contacts, nearest landmark, stair directions |
+| `prompts.js`, `environment.js`, `semantic-colors.ts` | Flow prompt, setting text, marker colors and legend |
+| `space-designer.mjs`, `space-analyzer.mjs` | Request for a 3D place from the script, or from master images |
+| `period-guide.js` | Background knowledge per period for the 3D designer, the scene planner and the image prompts; text for `Scene.life` |
+| `period-places.js` | Cities, sites and countries of the Buddha's time, found by name in Pali, English or Burmese |
+| `ground.js` | Ground under the whole place, around lower water and valleys; the land scenery may stand on |
+| `backdrop.js` | Repeated scenery past the parts of a designed place: layout, drawing and camera check |
+| `place-views.js` | Views around a place and the prompt that turns a 3D view into its photo |
+| `look-around.js` | The place in a window that the mouse turns, moves and zooms (`PlaceViewer.tsx`) |
+| `design-sheet.js` | Location sheet prompt (building elements or swatches) and recorded surface materials |
+| `prop-associations.ts` | Carries material and object images to a new location version |
+| `render.js` | Rendering, measured marker colors, `createShotPainter` |
+| `review-issues.ts`, `acceptance.ts` | Review cards; "Accept as is" in `shot.accepted` |
+| `observe.ts`, `diagnose.ts`, `invariants.ts` | Draw frames and find the cause of a problem |
+| `repair.ts`, `apply-repair.ts` | Ask for, judge, re-check and save a repair |
+| `director-skills/` | Skill texts added to the director request |
+
+Thumbnails (`ShotThumbnail.tsx`) and diagnosis (`ShotDiagnosis.tsx`,
+`RepairReview.tsx`) each run in their own Web Worker: `thumbnail-client.ts`,
+`thumbnail-queue.ts`, `thumbnail.worker.ts`, `thumbnail-draw.ts`, and
+`diagnosis-client.ts`, `diagnosis.worker.ts`. Each thumbnail also gives the shot's
+review status. The `repair` action only passes the request to the worker;
+`apply-repair` checks the changes again before saving.
+
+Prior Palace, Forest and Studio v1 state stays available through the legacy
+editor. Project lists support confirmed permanent deletion, which also removes
+the project's private reference files.
 
 ## Main feature flows
 
@@ -222,194 +253,76 @@ dialog of saved source video links: `components/RecapSources.tsx`,
 `app/api/(movie-recap)/recap-sources/`, `lib/recap-sources.ts`, table
 `recap_sources` (per user). See `history/recap-sources.md`.
 
-### Movie Recap (phase one)
+### Movie Recap
 
 - UI: `app/(app)/(movie-recap)/movie-recap/` and `components/movie-recap/`
 - API: `app/api/(movie-recap)/movie-recaps/`
-- Storage: Cloudflare R2 multipart source upload and presigned logo PUT
+- Storage: Cloudflare R2 (multipart source upload, presigned logo PUT)
+- Decisions: `history/movie-recap.md`, which is very large; search it by topic
 
-A project can be duplicated (`POST movie-recaps/:id/duplicate`: source video and
-Transcript data only). Users create resumable recap projects, upload one browser-playable source, read
-paste its transcript and Burmese story at the Transcript step,
-choose a Burmese narration voice from the shared TTS catalog at Narrative Script
-(saved at once; each beat records the voice it was spoken with), and preview
-aspect, subtitle, logo, and blur configuration. Blur areas can be added,
-removed, moved, resized, and set by percentage coordinates in Customize. Every shot gets the
-house look from `lib/movie-recap-transform.ts` — a per-project zoom, colour grade, mirror, and a
-blurred fill behind letterbox bars (`MOVIE_RECAP_LOOK`); there is no toggle, and
-no per-shot speed. Subtitle appearance uses two colour/outline presets, with
-an optional per-project font size in percent of frame height; an unset size
-follows the aspect ratio. Position and edge distance are also adjustable. The source's pixel dimensions are read in the browser and stored, and seed the
-aspect ratio and fit mode once at upload. Source bytes upload directly to R2 in parts; the
-database retains the multipart id so completed parts survive a reload after the
-same local file is reselected. The Replace video button uses the same multipart
-path for a better-quality copy of the same cut. It keeps the transcript,
-narrative script, narration, and Customize Video settings, while clearing the
-source crop, render artifacts, and browser render history; the next render
-re-measures the crop on the new file. Generate currently records
-`ready_for_generation` only.
-After upload, the browser captures the source's first frame as a JPEG cover in
-R2 for the project-list card. Cards without a saved cover show the Clapperboard
-icon. Add Source's Set cover action saves the frame at the visible source
-player's current time and can replace an existing cover. Source replacement
-clears the prior cover.
-The wizard's step and its customize sub-tab are
-query-string state (`?step=`, `?tab=`) held by nuqs, so a step is linkable and
-survives a reload; `app/layout.tsx` mounts `NuqsAdapter` for the whole app.
-The project row stores `current_step` for the selected step and `max_step` for
-the furthest unlocked step, so returning to Narrative Script does not lock
-Customize or Review after a reload.
-The Customize Logo tab accepts either a reusable per-user template or a one-off
-project logo. Templates retain only the independent R2 logo asset and optional
-watermark text; placement and opacity remain project settings. Template
-create/update persists immediately, while selection, clearing, and project logo
-settings stay in the browser draft until Save & Continue.
+Wizard: Add Source → Transcript → Narrative Script → Customize Video → Review.
+The step and sub-tab are nuqs query state (`?step=`, `?tab=`); the row stores
+`current_step` and the furthest `max_step`. Project name, output language and
+voice are in Customize Video.
 
-The recap is built in two runs: a SCRIPT run creates the narration timeline, and
-a RENDER processes the full source independently. Each timestamped Burmese-story
-block becomes one narration beat (`lib/movie-recap-manual-script.ts`). The script
-run downloads the source only to detect embedded letterbox bars; it does no scene
-detection, keyframe extraction, vision description, scene-based text splitting,
-or spare-footage planning.
+**Source.** Uploads go straight to R2 in resumable parts. Replace video keeps the
+transcript, script, narration and Customize settings, and clears the crop, render
+artifacts, browser render history and cover. Duplicate copies source and
+Transcript data only.
 
-Building that script is its own run (`lib/movie-recap-script.ts`,
-`POST movie-recaps/:id/script`), and it stops before anything is cut. It speaks
-every beat through the selected provider in `lib/tts/`, caches each
-content-addressed beat, then stores a combined `narration.wav` and JSON beat
-boundaries in R2. Narration is the master audio timeline. Every beat uses the
-fixed 1.0x post-synthesis narration rate;
-source duration never changes it. Picture follows each resulting beat duration.
-Editing and choosing **Re Build
-this beat** re-synthesizes only that beat (`POST movie-recaps/:id/script/beat`)
-and saves its length at the configured rate; **Re Build N beats** (`POST
-movie-recaps/:id/script/beats/rebuild`, batches of 4) does the same for many.
-Neither touches the narration master: the render builds it from the cached raw
-clips, and a cached master is reused only when every beat's text matches. Raw provider-output duration is
-stored per beat so unchanged audio does not need measuring again; video speed is
-absent from both audio cache keys. Each saved beat has an inline playable preview from
-`POST movie-recaps/:id/script/beat/preview`; it reuses the raw beat cache and
-applies the same configured overall narration rate as the master. There is no
-manual whole-master rebuild: a beat Re Build splices or fully rebuilds the
-master, and render materializes it if missing. Multiple beat Re Build clicks
-queue in the browser and run one at a time so each write uses the latest saved
-script and narration master. **Resync with Main Script** alone
-replaces beats from the Transcript story; **Delete script** (`script/clear`)
-removes them and their narration audio. Starting one beat preview continues through
-the following saved beats; while one plays, the next three configured-speed WAVs
-are prepared concurrently and kept as browser object URLs for smooth handoff.
+**Transcript.** The Burmese story is always typed or pasted by the user.
+`transcript_mode` is Recap Video, Dialog Video, or Raw Video to Recap; the last
+calls `POST movie-recaps/:id/transcript` (`lib/movie-recap-transcript.ts`,
+`lib/movie-recap-scenes.ts`) for timestamped dialogue plus `[Scene]` lines, then
+works story-first through copied prompts (`transcript_script`). The AI Burmese
+retelling (`storyOnly`) is parked.
 
-With `RECAP_JOB_RUNNER=github`, the script and render routes claim the row and
-dispatch `.github/workflows/recap-job.yml` instead of running in-process
-(`lib/recap-job-dispatch.ts` → `scripts/recap-job.ts`); the wizard's poller
-(`GET movie-recaps/:id/progress`, then the full row when a status changes) follows
-the run either way.
+**Script run** (`lib/movie-recap-script.ts`, `POST movie-recaps/:id/script`).
+- Each timestamped story block becomes one beat (`lib/movie-recap-manual-script.ts`). The source is only read for letterbox bars; there is no scene detection, vision pass or spare-footage planning.
+- Beats are spoken through `lib/tts/`, cached by content, and joined into `narration.wav`. Narration is the master timeline at a fixed 1.0x rate; source length never changes it, and video speed is in neither audio cache key.
+- Re Build this beat (`script/beat`) and Re Build N beats (`script/beats/rebuild`, batches of 4) re-speak only those beats and do not touch the master. The render builds it from cached clips, and reuses a cached master only when every beat's text matches. Rebuild clicks queue and run one at a time.
+- Previews come from `script/beat/preview`. Only Resync with Main Script replaces beats from the story; `script/clear` deletes them and their audio.
+- Rebuild Scene Timing Plan returns the shared trim/freeze plan from saved beats, without TTS or text changes.
 
-The ffmpeg render (`lib/movie-recap-render.ts`) uses the shared beat planner
-(`lib/movie-recap-scene-plan.ts`). In Default timing, each beat retains 3 source
-seconds and skips 1. It uses 0.75x as the baseline, slows as far as needed for
-shortages, and speeds surplus footage up to 1.1x before trimming. The optional
-Advance timing mode uses the same cadence and speed, then detects extended
-camera views on the assembled clean footage before overlays. It applies up to
-3 seconds of freeze with a slow zoom in eligible shot tails, holding the frame
-budget fixed. The baseline detection report is cached in R2 by source, shot
-plan, framing and frame grid; rerendering the same picture skips the scan.
-Review includes a Continuity progress step only for real Advance renders.
-Each Advance output has an R2-bound freeze report listing applied intervals
-and overlapping narrative beats; Review links each interval to playback.
-Captions follow the cached narration beat timings, and the final MP4 is built
-from the same beat-fitted footage-only frames plus the narration track.
-video stream ends, or selected footage may continue silently after narration
-ends. Source audio is muted;
-mirroring and held-frame motion happen per clip, while captions, blur regions
-and the logo are overlaid after concatenation and therefore remain unmirrored.
-Long captions are split across the planned clip slots. A mock render skips TTS
-and comes out silent. Each render also returns a per-shot
-log (slot, source range, held-frame seconds), which the Review step keeps per
-project in the browser's localStorage (`lib/movie-recap-render-history.ts`) — it
-is not stored server-side.
+**Render** (`lib/movie-recap-render.ts`, planner `lib/movie-recap-scene-plan.ts`).
+- Default timing keeps 3 source seconds and skips 1, at a 0.75x baseline: slower for shortages, up to 1.1x for surplus. Advance timing adds up to 3 seconds of freeze with slow zoom in eligible shot tails, within the same frame budget; its detection report is cached in R2 and its freeze report is linked from Review.
+- Source audio is muted. Mirroring and held-frame motion are per clip; captions, blur and logo are overlaid after concatenation, so they are never mirrored. Every shot gets `MOVIE_RECAP_LOOK` (`lib/movie-recap-transform.ts`), with no toggle.
+- A render stores the combined MP4, the footage-only MP4 and the narration WAV. Downloads check RLS, then return short-lived R2 URLs. The per-shot log stays in localStorage (`lib/movie-recap-render-history.ts`).
+- `render_script` and `render_analysis_key` let Review edit lines and re-render with `reuse`, skipping detection. Only the text is patchable.
+- A mock render skips TTS and is silent. Render Silent Timing Test runs the full source at the fixed cadence, without the script, and replaces the preview output.
 
-**Move to TikTok:** a project card action copies the final MP4s and the cover to a
-second R2 account (`R2_ARCHIVE_*`, its own private bucket), then deletes the whole project.
-Moved videos are `archive_videos` rows listed at `/movie-recap?tab=archive`
-(`app/api/(movie-recap)/archive-videos/`, `movie-recaps/:id/archive`,
-`lib/movie-recap-archive.ts`, `components/movie-recap/ArchiveVideos.tsx`); the copy runs as
-`kind: archive` on the recap-job GitHub workflow. See `history/movie-recap.md`.
+**Jobs.** With `RECAP_JOB_RUNNER=github`, script and render routes claim the row
+and dispatch `recap-job.yml` (`lib/recap-job-dispatch.ts` → `scripts/recap-job.ts`).
+The wizard polls `GET movie-recaps/:id/progress` either way.
 
-A completed render persists three R2 artifacts on `movie_recap_projects`: the
-combined MP4, the processed footage-only MP4, and the cached narration master
-WAV. Review plays and downloads the combined MP4; the other artifacts remain
-internal. Download GETs validate project access through RLS, then return
-short-lived R2 URLs with attachment filenames; large media bytes do not pass
-through the Next server. Admins can also schedule the full render to the
-Facebook Page as a Reel (`POST movie-recaps/:id/facebook`, `lib/facebook.ts`);
-Meta pulls the MP4 from a presigned R2 URL. Each scheduled post is a
-`movie_recap_social_posts` row that Review lists with edit/cancel (per episode
-under `episodes/:episodeId/{facebook,social-posts}`, `lib/movie-recap-social.ts`); listing re-reads
-scheduled rows' status from the Graph API.
+**Episodes** (`movie_recap_episodes`, `lib/movie-recap-episode.ts`; `?mode=`,
+`?episode=`). A named beat range with its own script and one output video. It uses
+the same script routes with `episodeId` and never touches the Normal script. Runs
+borrow the project's `script_*` / `render_*` columns as claim and progress, then
+restore them. Customize is shared; Mock Preview is Default only.
 
-Narrative Script has a Normal / Episode mode (`?mode=`, `?episode=`). An
-episode (`movie_recap_episodes`, `movie-recaps/:id/episodes`) is a named,
-inclusive range of Transcript-story beats with its own narration script and
-one output video. Building it speaks only that range; its beats are edited,
-re-built and previewed through the same script routes with `episodeId`, and
-never touch the Normal script. Episode script and render runs borrow the
-project's `script_*` / `render_*` columns as claim and progress, then restore
-the pre-claim values and write the outcome to the episode row
-(`lib/movie-recap-episode.ts`). Customize is shared. Review picks Default or an
-episode to render; Mock Preview is Default only.
+**Logo.** A per-user template (logo and optional watermark text, saved at once) or
+a one-off project logo; placement and opacity are project settings.
 
-The Review step also has a **Render Silent Timing Test** diagnostic. It bypasses
-the script and processes the complete original source as one continuous cadence:
-3 source seconds retained, 1 skipped, retained frames played at fixed 0.75x,
-original audio removed, and the final partial cycle trimmed to the probed source
-duration. It uses the normal render status, cancellation, R2 output and player,
-and replaces the current preview output without changing narration caches.
+**Publishing.** Admins can schedule the full render as a Facebook Reel
+(`lib/facebook.ts`, `lib/movie-recap-social.ts`, `movie_recap_social_posts`), per
+project or episode. Move to TikTok copies the final MP4s and cover to a second R2
+account (`R2_ARCHIVE_*`), then deletes the whole project; moved videos are
+`archive_videos` rows at `/movie-recap?tab=archive` (`lib/movie-recap-archive.ts`).
 
-The Narrative Script step also has **Rebuild Scene Timing Plan**. It reads the
-saved beats and cached beat timings, plans one video scene per narration beat,
-and returns the same shared beat-level trim/freeze plan used by preview and
-final render. It never resyncs the script, calls TTS, or changes saved beat text.
+**Freeze Frame Lab** (`lib/freeze-frame-lab.ts`, development Review only) builds
+isolated A/B previews of up to 30 seconds from cached audio, without AI calls.
 
-The wizard is Add Source -> Transcript -> Narrative Script -> Customize Video ->
-Review. The Narrative Script step owns everything about the beats: building them,
-reading narration timing, and editing a line. Only its **Resync with
-Script** button goes back to the transcript and rebuilds from scratch — every
-other action reads the stored beats, which is what makes an edit cost one beat.
-Project name, output language and voice moved into Customize Video as its first
-section; there is no separate settings step.
+### Video Cutter
 
-Video Cutter (`/video-cutter`, `components/video-cutter/VideoCutterEditor.tsx`) keeps
-uploaded videos as projects (`cutter_projects`, `video-cutter/<id>/` in R2, API
-`app/api/(cutter)/cutter-projects/`). One range per project is cut losslessly
-(stream copy) on the server by `lib/video-cutter-render.ts`, and the cut is stored
-with the project. Optional text on the video re-encodes it instead. Projects can
-also live **on this Mac**: `scripts/local-cutter-worker.ts` (`npm run cutter:worker`,
-`127.0.0.1:4318`) serves the same `cutter-projects` paths from
-`~/.ai-storybook/video-cutter/`, cutting the original file in place with the same
-`cutVideoFile`; the page reaches it through `lib/spoosh-local-cutter.ts` and
-`local-` project ids. See `history/video-cutter.md`.
-
-The Transcript step's Burmese story is always typed or pasted by the user. The
-source transcript (`transcript_text`) has three modes: Recap Video and Dialog
-Video (paste or import; they differ only in the copied translation prompt),
-and Raw Video to Recap (the choice is saved in `transcript_mode`), which calls `POST movie-recaps/:id/transcript`
-(`lib/movie-recap-transcript.ts`): subtitle track or Whisper for dialogue, plus
-PySceneDetect + a vision pass (`lib/movie-recap-scenes.ts`) for one `[Scene]`
-line per detected scene, merged into timestamped lines and written to
-`transcript_text`. Raw Video to Recap then works story-first: a copied script prompt
-yields an untimed Burmese recap script (`transcript_script`), and a copied clip
-prompt turns it into the timestamped story. The texts are saved via `PATCH movie-recaps/:id`
-(`components/movie-recap/MovieRecapTranscript.tsx`). The AI Burmese retelling
-(`storyOnly`) is still parked.
-
-A finished render leaves its script on the row (`render_script`) and everything
-the planner derived from the source — spare scenes, cuts, motion — in R2
-(`render_analysis_key`). The Review step lists the script line by line
-(`components/movie-recap/MovieRecapScript.tsx`); editing a line and re-rendering
-(`POST movie-recaps/:id/render` with `reuse`) skips detection, the vision pass,
-the split pass and transcription, and runs TTS and ffmpeg on the words as
-written. Only the text is patchable — the shots under a beat are already the
-finished cut.
+`/video-cutter`, `components/video-cutter/VideoCutterEditor.tsx`, API
+`app/api/(cutter)/cutter-projects/`, table `cutter_projects`, R2
+`video-cutter/<id>/`. One range per project is cut losslessly by
+`lib/video-cutter-render.ts`; optional text re-encodes it. Projects can also live
+on this Mac: `npm run cutter:worker` (`scripts/local-cutter-worker.ts`,
+`127.0.0.1:4318`) serves the same paths from `~/.ai-storybook/video-cutter/`,
+reached through `lib/spoosh-local-cutter.ts` and `local-` project ids. See
+`history/video-cutter.md`.
 
 ### Burmese Voice Lab
 
@@ -631,46 +544,11 @@ tables. Their sources of truth are `lib/constants/visual-styles.ts`,
 `lib/constants/motion-styles.ts`, `lib/constants/shot-scales.ts`, and
 `lib/constants/system-prompts.ts`.
 
-## Implemented surface and current limits
+## Operations and current limits
 
-Implemented: email/password auth, per-user stories, soft-delete trash,
-single-workspace stories (no chapter UI), Tiptap screenplay import/editing, three-kind asset
-extraction, chapter-local character-info and prompt editing,
-location reference-image URLs, storyboard
-generation, editable/restorable shot prompts, style/region selection,
-story-wide motion style with a per-shot motion mode override, per-scene
-storyboard regeneration, and
-story-wide aspect ratio, cross-account story export/import as a JSON file,
-and a per-story gallery of externally generated
-images uploaded to R2 and ordered by file name. Anonymous Voice Over blocks are mapped to editable
-storyboard shot ranges as a separate narration overlay. The UI is dark only.
-
-Movie Recap projects support resumable source upload, playable preview,
-persisted settings/customization, transcript/script/render processing, default
-and per-episode video outputs, and output history.
-Development Review also has a Freeze Frame Lab (`lib/freeze-frame-lab.ts`): the existing
-Visual Continuity report or a short selected-range scan identifies continuous
-views and maps them to timed narration beats and eligible V1 shots. Selecting
-a recommendation reconstructs up to 30 seconds for an isolated A/B preview
-using cached audio; the lab does not call an AI model.
-
-Local `npm run dev` starts Next.js and the configured loopback Terminal CLI worker via `scripts/dev.mjs`. Remote workers run independently.
-
-An admin with Buddha Stories access can use the shared Terminal CLI worker
-(`scripts/dhamma-codex-worker.mts`) for Buddha Story Studio and 3D blocking
-jobs. The worker runs up to two `/visual-continuity` location analyses at once and every other job alone; the production route adds each finished analysis to the latest saved project. The shared CLI panel applies worker-wide provider, model and effort choices, saved in the single-row `terminal_cli_settings` table (service role only) and restored by a restarted worker. The panel shows worker state and plan events for the browser
-session and can start native Codex sign-in on the worker.
-
-Accounts are created and deleted by an administrator at `/admin`, which also
-grants each account its Stories, Movie Recap, Voice Lab, and Buddha Stories access; deleting an
-account removes its R2 objects before the account itself. Admin is
-`profiles.is_admin`, granted from the same page; `ADMIN_EMAILS` remains as a
-break-glass override.
-
-Current intentional limits: no OAuth, magic link, password-reset flow,
-database style editor, or character/prop reference images. Uploaded chapter
-images go to Cloudflare R2 (presigned PUT straight from the browser); the
-location/character reference-image rows remain URL-only and unrelated to it. The `demo/` directory is reference-only.
+- `npm run dev` starts Next.js and the loopback Terminal CLI worker (`scripts/dev.mjs`, `scripts/dhamma-codex-worker.mts`), shared by Buddha Story Studio and 3D blocking for admins with Buddha Stories access. It runs up to two location analyses at once and every other job alone. Provider, model and effort are in the single-row `terminal_cli_settings` (service role only). The panel can start native Codex sign-in.
+- Admins create and delete accounts and grant features at `/admin`. Deleting an account removes its R2 objects first.
+- Intentional limits: no OAuth, magic link, password reset, database style editor, or character/prop reference images in Stories. The UI is dark only. `demo/` is reference-only.
 
 ## Decision-history index
 
@@ -703,8 +581,7 @@ location/character reference-image rows remain URL-only and unrelated to it. The
 
 ## Maintenance rule
 
-Update this document when a change moves a feature's main files, changes a
-request/data flow, adds or removes a table relationship, or materially changes
-the implemented product surface. Keep implementation details in code and
-decision reasoning in `history/`; this file should remain a fast orientation
-map rather than a second specification.
+Update this map when a feature's main files, a data flow, a table relationship or
+the product surface changes. Name files and boundaries here; keep behavior details
+in code and reasoning in `history/`. The longer version before 2027-01-01 is
+`git show c042cd2:ARCHITECTURE.md`.
