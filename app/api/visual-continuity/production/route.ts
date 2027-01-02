@@ -4,12 +4,16 @@ import { supabaseRoute } from "@/lib/supabase/route";
 import { dhammaCodexConfig, runProductionJob } from "@/lib/dhamma-codex";
 import { characterExtractionInstructions, mergeExtractedCharacters } from "@/lib/3d-blocking-planner";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { productionFrom, mergeScenes, planContext, CAMERA_RULE, HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, PACING_RULE, REQUIRED_RULE, SHOT_TYPES, UNSHOWN_RULE, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location, type Version } from "@/lib/production-3d/model";
+import { usesDesignSheet } from "@/lib/production-3d/design-sheet.js";
+import { productionFrom, mergeScenes, planContext, CAMERA_RULE, HANDS_RULE, LANGUAGE_RULE, LIFE_LIMIT, LIFE_RULE, LOCATION_RULE, PACING_RULE, REQUIRED_RULE, SHOT_TYPES, SITUATION_LIMIT, SITUATION_RULE, UNSHOWN_RULE, PRODUCTION_STEPS, workspaceFrom, type ImageRef, type Location, type Version } from "@/lib/production-3d/model";
 import { DIRECTOR_SKILLS } from "@/lib/production-3d/director-skills";
 import { CAMERA_RULES } from "@/lib/production-3d/camera-rules.js";
 import { compileSpace, isEmptySpace, locationLighting } from "@/lib/production-3d/space.js";
+import { compileDesign, designerContext } from "@/lib/production-3d/space-designer.mjs";
+import { lifeBackground, OTHER_PERIOD, PERIOD_RULE, periodOf, PERIODS, placeBackground } from "@/lib/production-3d/period-guide.js";
+import { PHOTO_VIEWS } from "@/lib/production-3d/place-views.js";
 import { HOLDS, normalizeHandheld } from "@/lib/production-3d/pose-contacts.js";
-import { needsHeldHand, settleProps } from "@/lib/production-3d/continuity.js";
+import { foreignScript, needsHeldHand, settleProps } from "@/lib/production-3d/continuity.js";
 import { acceptShot } from "@/lib/production-3d/acceptance";
 import { applyApprovedRepair } from "@/lib/production-3d/apply-repair";
 import { RULES as REPAIR_RULES } from "@/lib/production-3d/repair";
@@ -27,7 +31,8 @@ async function saveAnalysis(db: Awaited<ReturnType<typeof supabaseRoute>>, proje
     const latest = data as BlockingProject;
     const production = productionFrom(latest.state);
     const location = production.locations.find((item) => item.id === locationId);
-    if (!location || JSON.stringify(location.references) !== JSON.stringify(analyzed.references)) throw Error("The master images changed during the analysis. Analyze this location again.");
+    if (!location) throw Error("This location was removed while its 3D was being built.");
+    if (!analyzed.designed && JSON.stringify(location.references) !== JSON.stringify(analyzed.references)) throw Error("The master images changed during the analysis. Analyze this location again.");
     if (signal.aborted) return null;
     const version = structuredClone(analyzed);
     if (version.space.incomplete) location.candidate = version;
@@ -50,7 +55,7 @@ export async function POST(request: Request) {
   if (error || !data) return NextResponse.json({ error: error?.message ?? "Project not found." }, { status: 404 });
   const project = data as BlockingProject;
   // Analyses run side by side and each one is added to the latest saved project, so an older revision is fine for them.
-  if (!["image-url", "image-data", "analyze"].includes(body.action) && project.revision !== body.revision) return NextResponse.json({ error: "Project changed. Reload before continuing." }, { status: 409 });
+  if (!["image-url", "image-data", "analyze", "design"].includes(body.action) && project.revision !== body.revision) return NextResponse.json({ error: "Project changed. Reload before continuing." }, { status: 409 });
   const production = productionFrom(project.state);
   const location = production.locations.find((item) => item.id === body.locationId);
   const scene = production.scenes.find((item) => item.id === body.sceneId);
@@ -58,7 +63,7 @@ export async function POST(request: Request) {
   const storage = db.storage.from(bucket);
   const uploaded: string[] = [];
   try {
-    const job = async (action: "assets" | "location" | "scenes" | "repair", prompt: string, images?: string[]) => {
+    const job = async (action: "assets" | "location" | "design" | "scenes" | "repair", prompt: string, images?: string[]) => {
       const config = await dhammaCodexConfig(user);
       if (!config) throw Error("Terminal CLI is unavailable for this account.");
       return runProductionJob(config, action, prompt, request.signal, images);
@@ -105,15 +110,18 @@ export async function POST(request: Request) {
         break;
       case "assets": {
         if (!production.script.trim()) throw Error("Save a narrative first.");
-        const output = await job("assets", characterExtractionInstructions(production.script, production.characters) + "\nExtract every distinct physical location (architecture and environment only), and significant props. For each prop fill handheld by physical form: shape is vessel (hollow container), flat (thin and wide), rod (long and thin), small (compact, fits a palm), or none when a person would not hold it in these ways. Size is the longest dimension in metres, grip is one-hand or two-hands as normally held, and color is the dominant #rrggbb color. Use prior location IDs where they match. Use prior prop IDs where the same design recurs, or an empty existingId for new props. Prior locations: " + JSON.stringify(production.locations.map(({ id, name, description }) => ({ id, name, description }))) + "\nPrior props: " + JSON.stringify(production.props.filter(prop => prop.source !== "location").map(({ id, name, description }) => ({ id, name, description }))));
+        const output = await job("assets", characterExtractionInstructions(production.script, production.characters) + "\n" + PERIOD_RULE + "\nExtract every distinct physical location (architecture and environment only), and significant props. " + SITUATION_RULE + " For each prop fill handheld by physical form: shape is vessel (hollow container), flat (thin and wide), rod (long and thin), small (compact, fits a palm), or none when a person would not hold it in these ways. Size is the longest dimension in metres, grip is one-hand or two-hands as normally held, and color is the dominant #rrggbb color. Use prior location IDs where they match. Use prior prop IDs where the same design recurs, or an empty existingId for new props. Prior locations: " + JSON.stringify(production.locations.map(({ id, name, description }) => ({ id, name, description }))) + "\nPrior props: " + JSON.stringify(production.props.filter(prop => prop.source !== "location").map(({ id, name, description }) => ({ id, name, description }))));
         const characters = mergeExtractedCharacters(output, production.characters);
         if (!Array.isArray(output.locations) || !output.locations.length || !Array.isArray(output.props)) throw Error("Invalid assets.");
-        const locations: Location[] = output.locations.map((item: { existingId: string; name: string; description: string }) => {
+        const locations: Location[] = output.locations.map((item: { existingId: string; name: string; description: string; situation?: string }) => {
           const previous = production.locations.find((entry) => entry.id === item.existingId || entry.name === item.name);
-          return { ...(previous ?? { id: crypto.randomUUID(), references: [], versions: [] }), name: String(item.name), description: String(item.description) };
+          // Text that is already there may be the user's own.
+          const situation = previous?.situation ?? (typeof item.situation === "string" ? item.situation.trim().slice(0, SITUATION_LIMIT) : "");
+          return { ...(previous ?? { id: crypto.randomUUID(), references: [], versions: [] }), name: String(item.name), description: String(item.description), ...(situation ? { situation } : {}) };
         });
         if (new Set(locations.map((item) => item.id)).size !== locations.length || locations.some((item) => !item.name.trim() || !item.description.trim())) throw Error("Invalid or duplicate location.");
         const retained = production.characters.filter((character) => !characters.some((item) => item.id === character.id) && production.scenes.some((scene) => scene.actors.some((actor) => actor.characterId === character.id)));
+        if (output.period === OTHER_PERIOD || Object.hasOwn(PERIODS, output.period)) production.period = output.period;
         production.characters = [...characters, ...retained];
         production.props = mergePropAssets(production.props, output.props, new Set(production.scenes.flatMap(item => item.actors.flatMap(actor => actor.held?.propId ?? []))));
         for (const prop of production.props) if (prop.id && prop.handheld) prop.reference ??= approvedLocationReference(production, prop.id);
@@ -154,6 +162,25 @@ export async function POST(request: Request) {
         const saved = await saveAnalysis(db, project.id, location.id, version, request.signal);
         return saved ? NextResponse.json({ project: saved }) : new NextResponse(null, { status: 499 });
       }
+      case "design": {
+        if (!location) throw Error("Location not found.");
+        if (!production.script.trim()) throw Error("Save a narrative first.");
+        const raw = await job("design", designerContext(production, location));
+        const space = compileDesign(raw, location.id, location.name);
+        if (isEmptySpace(space)) throw Error("The design returned no usable 3D structure. Nothing was changed.");
+        const { groups, warnings } = validatedDesignGroups(space, raw.designGroups);
+        const version: Version = { id: crypto.randomUUID(), space, designed: true, references: [], designGroups: groups, associationWarnings: warnings };
+        const saved = await saveAnalysis(db, project.id, location.id, version, request.signal);
+        return saved ? NextResponse.json({ project: saved }) : new NextResponse(null, { status: 499 });
+      }
+      case "upload-location-photo": {
+        const version = location?.versions.find((item) => item.id === body.versionId);
+        if (!version?.designed) throw Error("Build this location from the script first.");
+        if (!PHOTO_VIEWS.includes(body.direction)) throw Error("Choose the front or back view.");
+        const photo = await upload();
+        version.references = PHOTO_VIEWS.flatMap((view) => view === photo.direction ? [photo] : version.references.filter((ref) => ref.direction === view));
+        break;
+      }
       case "edit-location-part": {
         if (!location) throw Error("Location not found.");
         const base = location.candidate ?? activeVersion(location);
@@ -189,7 +216,7 @@ export async function POST(request: Request) {
       case "upload-material": {
         const version = location?.versions.find((item) => item.id === body.versionId);
         if (!version) throw Error("Analyze the location first.");
-        version.material = await upload();
+        version.material = { ...await upload(), ...(usesDesignSheet(version.space) ? { design: true } : {}) };
         break;
       }
       case "upload-key-object":
@@ -223,7 +250,7 @@ export async function POST(request: Request) {
       case "scenes": {
         if (production.extractedScript !== production.script) throw Error("Extract assets from the saved narrative first.");
         if (!production.locations.length || production.locations.some((item) => !item.versions.length)) throw Error("Every location needs an active 3D version first.");
-        const output = await job("scenes", PACING_RULE + "\n" + DIRECTOR_SKILLS + "\nHonor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). When the narrative places someone beside or under a named thing, anchor them to that part with a relative placement, not to the broad ground. Set movement to stay when the actor remains where the previous scene in the same location left them, and to move when the narrative has them arrive, enter, approach, leave or relocate, or cross the space to reach someone. To show an arrival or entry, use walk and anchor them to the doorway, step or path they come through, facing where they are heading; anchor them beside the person or object they approach only once they reach it. To show a departure, use walk at the way out, facing where they go. Use sit-cross-legged with placement on for folded legs on a floor or a wide level seat, and sit-seat for legs hanging down. When the narrative has an actor holding a prop that has handheld data, set held.propId to its exact ID and hold to carry, offer (extended toward the facing character) or rest (put down beside the actor); otherwise use an empty propId with carry. Keep held on that actor in each scene until the narrative hands over the prop, with one holder per prop in a scene. " + HANDS_RULE + " For each shot choose type, action, focusId and shoulderId (empty if absent). focusId is a character ID, a part ID, or the ID of a prop held or at rest in that scene. " + REQUIRED_RULE + " " + CAMERA_RULE + " " + LOCATION_RULE + " " + UNSHOWN_RULE + " " + LANGUAGE_RULE + " Leave dialogue empty when absent.\nContext: " + JSON.stringify(planContext(production)) + "\nNarrative: " + production.script);
+        const output = await job("scenes", PACING_RULE + "\n" + DIRECTOR_SKILLS + "\nHonor the supplied location and character IDs, no invented identities or coordinates. For each actor choose a part by exact ID, pose, semantic placement (on, in-front, left, right, behind), and facingId (character or part ID, empty for default). When the narrative places someone beside or under a named thing, anchor them to that part with a relative placement, not to the broad ground. Set movement to stay when the actor remains where the previous scene in the same location left them, and to move when the narrative has them arrive, enter, approach, leave or relocate, or cross the space to reach someone. To show an arrival or entry, use walk and anchor them to the doorway, step or path they come through, facing where they are heading; anchor them beside the person or object they approach only once they reach it. To show a departure, use walk at the way out, facing where they go. Use sit-cross-legged with placement on for folded legs on a floor or a wide level seat, and sit-seat for legs hanging down. When the narrative has an actor holding a prop that has handheld data, set held.propId to its exact ID and hold to carry, offer (extended toward the facing character) or rest (put down beside the actor); otherwise use an empty propId with carry. Keep held on that actor in each scene until the narrative hands over the prop, with one holder per prop in a scene. " + HANDS_RULE + " For each shot choose type, action, focusId and shoulderId (empty if absent). focusId is a character ID, a part ID, or the ID of a prop held or at rest in that scene. " + REQUIRED_RULE + " " + CAMERA_RULE + " " + LOCATION_RULE + " " + LIFE_RULE + " " + UNSHOWN_RULE + " " + LANGUAGE_RULE + " Leave dialogue empty when absent.\nContext: " + JSON.stringify({ ...planContext(production), lifeBackground: lifeBackground(periodOf(production)), knownPlaces: placeBackground({ period: periodOf(production), story: [...production.locations.map(item => item.name), production.script].join("\n") }) }) + "\nNarrative: " + production.script);
         production.scenes = mergeScenes(output, production);
         production.workspace = { step: "Storyboard", shotId: production.scenes[0]?.shots[0]?.id, previewTab: "blocking" };
         break;
@@ -278,6 +305,17 @@ export async function POST(request: Request) {
         if (!scene || typeof body.lighting !== "string") throw Error("Invalid scene lighting.");
         scene.lighting = body.lighting.slice(0, 1000);
         delete scene.planned?.lighting;
+        break;
+      case "edit-situation":
+        if (!location || typeof body.situation !== "string") throw Error("Invalid situation of the place.");
+        if (foreignScript(body.situation)) throw Error("Write the situation of the place in English. Image prompts use it as it is.");
+        if (body.situation.trim()) location.situation = body.situation.trim().slice(0, SITUATION_LIMIT);
+        else delete location.situation;
+        break;
+      case "edit-life":
+        if (!scene || typeof body.life !== "string") throw Error("Invalid life of the place.");
+        if (body.life.trim()) scene.life = body.life.trim().slice(0, LIFE_LIMIT);
+        else delete scene.life;
         break;
       case "edit-actor": {
         const actor = scene?.actors.find((item) => item.characterId === body.characterId);

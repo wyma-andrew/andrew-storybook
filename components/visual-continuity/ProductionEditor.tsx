@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Check, ArrowLeft, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, Pencil, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
+import { Check, ArrowLeft, CheckCircle2, CircleAlert, Download as DownloadIcon, ImageIcon, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, Pencil, Rotate3d, RefreshCw, Sparkles, Square, Copy as CopyIcon, Upload as UploadIcon } from "lucide-react";
 import { ConfirmDialog, Dialog, Input, Textarea, Select, SelectOption, Switch, useFilePicker, toast } from "@geckoui/geckoui";
 import { useQueue, useWrite } from "@/lib/spoosh";
 import { PARALLEL_LOCATION_JOBS } from "@/lib/terminal-cli";
@@ -12,14 +12,18 @@ import { MobileNavButton } from "@/components/MobileNav";
 import { ShotDiagnosis } from "@/components/visual-continuity/ShotDiagnosis";
 import { ShotThumbnail } from "@/components/visual-continuity/ShotThumbnail";
 import { NarrativeEditor } from "@/components/visual-continuity/NarrativeEditor";
+import { showPlaceViewer } from "@/components/visual-continuity/PlaceViewer";
 import { showRenameDialog } from "@/components/RenameDialog";
 import { useDhammaPlan } from "@/components/dhamma-video/DhammaCliPanel";
 import { productionFrom, workspaceFrom, PRODUCTION_STEPS, POSES, SHOT_TYPES, type ProductionStep, type ImageRef, type Production, type Shot, type Scene, type Version, type PropAsset } from "@/lib/production-3d/model";
 import { wishText } from "@/lib/production-3d/camera-rules.js";
 import { manualCamera } from "@/lib/production-3d/repair";
-import { activeVersion, missingCarryover } from "@/lib/production-3d/prop-associations";
+import { activeVersion, buildSource, missingCarryover, needsBuild } from "@/lib/production-3d/prop-associations";
 import type { BlockingProject } from "@/lib/3d-blocking-project";
-import { materialSheetPrompt, shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, reviewReasons, referenceFileName, shotStatus, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
+import { locationSheetPrompt, usesDesignSheet } from "@/lib/production-3d/design-sheet.js";
+import { shotPrompt, characterPrompt, shotAttachments, keyObjectPrompt, missingCharacters, reviewReasons, referenceFileName, shotStatus, unreferencedCharacters } from "@/lib/production-3d/prompts.js";
+import { periodOf } from "@/lib/production-3d/period-guide.js";
+import { locationPhotoPrompt, placeCamera, placeFrameName, PHOTO_VIEWS } from "@/lib/production-3d/place-views.js";
 import { renderShot } from "@/lib/production-3d/render.js";
 import { semanticColorsForShot, semanticColorLegend } from "@/lib/production-3d/semantic-colors";
 import { locationWarnings } from "@/lib/production-3d/space.js";
@@ -295,7 +299,7 @@ function CheckList({ issues }: { issues: Issue[] }) {
   </div>;
 }
 
-function Preview({ version, scene, shot, characters, props, review = [], blocking, onFrame, downloadable = false, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; review?: string[]; blocking?: Issue[]; downloadable?: boolean; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
+function Preview({ version, scene, shot, characters, props, review = [], blocking, onFrame, downloadable = false, view, onSeen, semanticProduction }: { version: Version; scene?: Scene; shot?: Shot; characters: Production["characters"]; props?: Production["props"]; review?: string[]; blocking?: Issue[]; downloadable?: boolean; view?: string; onSeen?: (view: string, objects: FrameObservation["objects"]) => void; semanticProduction?: Production; onFrame?: (png: string, observation: FrameObservation | null, shotId: string, semantic: boolean, legend: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [previewPng, setPreviewPng] = useState("");
@@ -303,10 +307,11 @@ function Preview({ version, scene, shot, characters, props, review = [], blockin
   useEffect(() => {
     if (!container.current) return;
     try {
-      const resolved = scene && shot ? resolveShot(version.space, scene, shot, characters, props) : { actors: [], camera: version.space.analysisCamera, warnings: [] };
+      const resolved = scene && shot ? resolveShot(version.space, scene, shot, characters, props) : { actors: [], camera: placeCamera(version.space, view ?? "Front"), warnings: [] };
       const semanticColors = semanticProduction && scene ? semanticColorsForShot(semanticProduction, version, scene) : undefined;
-      const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null, 1280, Boolean(scene && shot), semanticColors);
+      const result = renderShot(container.current, version.space, resolved.actors, resolved.camera, scene ? lightingForScene(version.space, scene) : null, 1280, Boolean(scene && shot || onSeen), semanticColors);
       if (downloadable) setPreviewPng(result.png);
+      onSeen?.(view ?? "Front", result.observation.objects);
       setWarnings([...locationWarnings(version.space), ...resolved.warnings, ...result.observation.actors.filter((actor: { inFrame: boolean; missing?: boolean }) => !actor.inFrame && !actor.missing).map((actor: { name: string }) => actor.name + " is outside the frame.")]);
       if (scene && shot) onFrame?.(result.png, result.observation, shot.id, Boolean(semanticColors), semanticColors ? semanticColorLegend(semanticColors, result.observation, result.markerColors) : "");
       setError("");
@@ -315,8 +320,47 @@ function Preview({ version, scene, shot, characters, props, review = [], blockin
       if (shot) onFrame?.("", null, shot.id, Boolean(semanticProduction), "");
       setError(error instanceof Error ? error.message : String(error));
     }
-  }, [version, scene, shot, characters, props, onFrame, downloadable, semanticProduction]);
-  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={`${fileName(version.space.name)}-3D-preview.png`} /></div>}</div>{error && <p className="text-danger">{error}</p>}<CheckList issues={checks([...review, ...warnings], blocking)} /></>;
+  }, [version, scene, shot, characters, props, onFrame, downloadable, view, onSeen, semanticProduction]);
+  return <><div className="relative"><div ref={container} className="overflow-hidden rounded bg-panel [&>img]:block [&>img]:w-full [&>img]:h-auto" />{downloadable && previewPng && <div className="absolute right-2 top-2 rounded-md border border-line bg-panel"><Download png={previewPng} name={placeFrameName(version.space, view ?? "Front")} /></div>}</div>{error && <p className="text-danger">{error}</p>}<CheckList issues={checks([...review, ...warnings], blocking)} /></>;
+}
+
+type Seen = Record<string, FrameObservation["objects"]>;
+
+/** A place beside its photo. One built from the script has two photos, and the 3D frame shows the view of the chosen one. */
+function PlacePanels({ version, period, situation, label, warn, project, characters, busy, master, onPhoto }: { version: Version; period: string; situation?: string; label: string; warn: boolean; project: BlockingProject; characters: Production["characters"]; busy: boolean; master?: ImageRef; onPhoto?: (view: string, image: string) => Promise<unknown> }) {
+  const [view, setView] = useState("Front");
+  const [seen, setSeen] = useState<Seen>({});
+  const onSeen = useCallback((name: string, objects: FrameObservation["objects"]) => setSeen((previous) => ({ ...previous, [name]: objects })), []);
+  const otherView = PHOTO_VIEWS.find((name) => name !== view)!;
+  const photo = version.designed ? version.references.find((ref) => ref.direction === view) : master;
+  return <div className="grid items-start gap-3 md:grid-cols-2">
+    <div className="min-w-0 space-y-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">3D location</h3>
+        <span className={warn ? "text-xs text-warn" : "text-xs text-fg-2"}>{label}</span>
+      </div>
+      <div className="overflow-hidden rounded-md border border-line bg-sunken"><Preview version={version} characters={characters} downloadable view={view} onSeen={version.designed ? onSeen : undefined} /></div>
+      <Button variant="secondary" size="sm" onClick={() => showPlaceViewer(version.space)}><Rotate3d size={14} /> Look around</Button>
+    </div>
+    <div className="min-w-0 space-y-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">{version.designed ? "Location photo" : "Master image"}</h3>
+        {photo && <span className="text-xs text-fg-2">{photo.direction}</span>}
+      </div>
+      <div className="overflow-hidden rounded-md border border-line bg-sunken">
+        {photo ? <Reference key={photo.path} image={photo} project={project} label="Location photo" downloadName={`${version.space.name}-${photo.direction}`} large /> :
+          <div className="grid aspect-video place-items-center p-4 text-center text-sm text-fg-2">{version.designed ? `No ${view.toLowerCase()} photo yet.` : "No master image."}</div>}
+      </div>
+      {onPhoto && <>
+        <p className="text-xs text-fg-2">Download this 3D view, attach it with the prompt, then upload the photo. It sets materials and style and never changes the 3D.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Copy value={seen[view] ? locationPhotoPrompt(version, view, seen[view], period, situation) : ""} label="Copy photo prompt" />
+          <Upload disabled={busy} label={photo ? "Replace photo" : "Upload photo"} onUpload={(image) => onPhoto(view, image)} />
+          <Button variant="ghost" size="sm" onClick={() => setView(otherView)}>Go to {otherView.toLowerCase()} photo</Button>
+        </div>
+      </>}
+    </div>
+  </div>;
 }
 
 const cameraFields = [
@@ -410,6 +454,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     const analyzedLocation = source.locations.find((item) => item.id === details.locationId);
     const job = action === "assets" ? "Extracting characters, locations and props" :
       action === "analyze" ? `Analyzing ${analyzedLocation?.references.length ?? 0} master image(s) for ${analyzedLocation?.name ?? "location"}` :
+      action === "design" ? `Building ${analyzedLocation?.name ?? "location"} in 3D from the script` :
       action === "scenes" ? "Generating scenes and shots" : null;
     if (job) logTerminalEvent(`${job} with Terminal CLI…`);
     try {
@@ -426,7 +471,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
         logTerminalEvent(`Assets extracted: ${saved.characters.length} characters, ${saved.locations.length} locations, ${saved.props.length} props.`);
         setStep("Assets");
       }
-      if (action === "analyze") logAnalysis(saved, details.locationId);
+      if (action === "analyze" || action === "design") logAnalysis(saved, details.locationId);
       if (action === "scenes") {
         logTerminalEvent(`Storyboard saved: ${saved.scenes.length} scenes, ${saved.scenes.reduce((count, scene) => count + scene.shots.length, 0)} shots.`);
         setStep("Storyboard");
@@ -474,7 +519,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const directorWishes = current && wishText(current.shot.camera, (id) => production.characters.find((item) => item.id === id)?.name ?? version?.space.parts.find((part: { id: string; name: string }) => part.id === id)?.name ?? id);
   const prompt = current && version && activeFrame.observation ? shotPrompt({
     shot: current.shot, space: { ...version.space, lightingNote: current.scene.lighting }, observation: activeFrame.observation, attachments,
-    colorLegend: activeFrame.legend, props: production.props, conflicts, accepted,
+    colorLegend: activeFrame.legend, props: production.props, conflicts, accepted, period: periodOf(production), life: current.scene.life,
+    situation: production.locations.find((item) => item.id === current.scene.locationId)?.situation,
   }) : "";
   const handheldProps = production.props.filter(prop => prop.handheld);
   const locationProps = production.props.filter(prop => !prop.handheld);
@@ -484,17 +530,13 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   const status = shotStatus({ located: Boolean(version), review: currentReview?.review, accepted, final: Boolean(current?.shot.result) });
   const sceneNeedsReview = Boolean(current && version) && (blocking.length > 0 || current.scene.shots.some((shot) => shotReview(production, current.scene, shot, reviews[shot.id]).review));
   const unreferenced = current && activeFrame.observation ? unreferencedCharacters(current.scene, activeFrame.observation, production.characterImages) : [];
-  const pendingLocations = production.locations.filter((item) => {
-    if (!item.references.length) return false;
-    const analyzed = item.candidate ?? item.versions.at(-1);
-    return !analyzed || JSON.stringify(analyzed.references) !== JSON.stringify(item.references);
-  });
-  const analyzableLocations = production.locations.filter((item) => item.references.length);
+  const pendingLocations = production.locations.filter(needsBuild);
   const locationsReady = production.locations.length > 0 && production.locations.every((item) => item.versions.length && !pendingLocations.includes(item));
-  const analyzing = batchProgress !== null || runningAction?.action === "analyze";
-  const analyzingIds = new Set<unknown>(batchProgress ? analyses.tasks.filter((task) => task.status === "running").map((task) => (task.input?.body as { locationId?: string } | undefined)?.locationId) : runningAction?.action === "analyze" ? [runningAction.locationId] : []);
+  const building = runningAction?.action === "analyze" || runningAction?.action === "design";
+  const analyzing = batchProgress !== null || building;
+  const analyzingIds = new Set<unknown>(batchProgress ? analyses.tasks.filter((task) => task.status === "running").map((task) => (task.input?.body as { locationId?: string } | undefined)?.locationId) : building ? [runningAction?.locationId] : []);
   const generatingScenes = runningAction?.action === "scenes";
-  const reanalyzing = !pendingLocations.length && analyzableLocations.length > 0;
+  const reanalyzing = !pendingLocations.length && production.locations.length > 0;
   async function changeStep(next: ProductionStep) {
     if (next === step || busy) return;
     await run("workspace", { step: next, ...(step === "Script" && script !== production.script ? { script } : {}) });
@@ -508,16 +550,16 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     showShot({ shotId: current.shot.id, previewTab: next });
   }
   async function analyzeAll() {
-    const targets = reanalyzing ? analyzableLocations : pendingLocations;
+    const targets = reanalyzing ? production.locations : pendingLocations;
     if (busyRef.current || busy || !targets.length) return;
-    const label = reanalyzing ? "Re-analyze All" : "Analyze All";
+    const label = reanalyzing ? "Rebuild all" : "Build all";
     const waiting = [...targets];
     const failures: string[] = [];
     let done = 0, stopped = false;
     const analyzeNext = async () => {
       for (let item = waiting.shift(); item && !stopped; item = waiting.shift()) {
         const { id: projectId, revision } = projectRef.current;
-        const { data, error, aborted } = await analyses.trigger({ body: { projectId, revision, action: "analyze", locationId: item.id } });
+        const { data, error, aborted } = await analyses.trigger({ body: { projectId, revision, action: buildSource(item), locationId: item.id } });
         if (!data?.project) {
           // A failure often has a shared cause, such as sign-in or a usage limit. Running ones may finish, waiting ones do not start.
           stopped = true;
@@ -543,8 +585,8 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     try {
       await Promise.all(Array.from({ length: PARALLEL_LOCATION_JOBS }, analyzeNext));
       if (failures.length) setError(failures.join(" "));
-      logTerminalEvent(done === targets.length ? `${label} complete: ${done} locations analyzed.`
-        : `${label} stopped after ${done} of ${targets.length} locations. ${reanalyzing ? "Re-analyze the remaining locations individually." : "Retry to continue."}`);
+      logTerminalEvent(done === targets.length ? `${label} complete: ${done} locations built.`
+        : `${label} stopped after ${done} of ${targets.length} locations. ${reanalyzing ? "Rebuild the remaining locations individually." : "Retry to continue."}`);
     } finally {
       busyRef.current = false;
       setBatchProgress(null);
@@ -569,9 +611,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
   }
   function confirmReanalyzeAll() {
     ConfirmDialog.show({
-      title: "Re-analyze all locations?",
-      content: `Runs one AI request for each of ${analyzableLocations.length} location(s). Complete results become active and unsaved 3D drafts are replaced. Earlier versions are kept, and existing scenes do not change.`,
-      confirmButtonLabel: "Re-analyze All",
+      title: "Rebuild all locations?",
+      content: `Runs one AI request for each of ${production.locations.length} location(s), each from the same source as now: the script or its master images. Complete results become active and unsaved 3D drafts are replaced. Earlier versions are kept, and existing scenes do not change.`,
+      confirmButtonLabel: "Rebuild all",
       cancelButtonLabel: "Cancel",
       onConfirm: ({ dismiss }) => {
         dismiss();
@@ -680,7 +722,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
           <Button variant="primary" size="sm" disabled={busy || !script.trim()} title={production.extractedScript ? "Re-extract assets" : "Extract assets"} onClick={() => void analyzeScript()}>{production.extractedScript ? <RefreshCw size={13} /> : <Sparkles size={13} />} {production.extractedScript ? "Re-extract" : "Extract"}</Button>
         </>}
         {step === "Locations" && <>
-          <Button variant="primary" size="sm" disabled={busy || !analyzableLocations.length} title={reanalyzing ? "Re-analyze all locations" : "Analyze all locations"} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Re-analyze (${analyzableLocations.length})` : `Analyze (${pendingLocations.length})`}</Button>
+          <Button variant="primary" size="sm" disabled={busy || !production.locations.length} title={reanalyzing ? "Rebuild all locations" : "Build all locations"} onClick={() => reanalyzing ? confirmReanalyzeAll() : void analyzeAll()}>{batchProgress ? <Loader2 size={13} className="animate-spin" /> : reanalyzing ? <RefreshCw size={13} /> : <Sparkles size={13} />} {batchProgress ? `${batchProgress.current}/${batchProgress.total}` : reanalyzing ? `Rebuild (${production.locations.length})` : `Build (${pendingLocations.length})`}</Button>
           {analyzing && <Button variant="danger" size="sm" onClick={stopAnalysis}><Square size={13} /> Stop</Button>}
         </>}
         {step === "Storyboard" && <>
@@ -721,12 +763,12 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
             <div><CardTitle name={item.name} /><p className="mt-1 text-sm text-fg-2">{item.description}</p></div>
             <div className="min-h-36 rounded-md border border-line bg-sunken p-2">
               {item.references.length ? <div className="flex flex-wrap gap-3">{item.references.map((ref) => <div key={ref.path} className="min-w-0"><Reference image={ref} project={project} label={ref.direction} downloadName={`${item.name}-${ref.direction}`} /><Button variant="ghost" size="sm" disabled={busy} onClick={() => void run("remove-master", { locationId: item.id, path: ref.path })}>Remove</Button></div>)}</div> :
-                <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-xs text-fg-2"><ImageIcon size={22} /> Master image pending</div>}
+                <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-xs text-fg-2"><ImageIcon size={22} /> No photo needed. 3D Locations builds this place from the script.</div>}
             </div>
             <div className="mt-auto flex flex-wrap items-center gap-2">
-              <Copy value={`Photorealistic empty location reference, cinematic natural color. ${item.description}. Wide establishing view, clear physical architecture and layout, no people.`} prominent />
+              <Copy value={`Photorealistic empty location reference, cinematic natural color. ${item.description}. ${item.situation ? `About this place: ${item.situation} ` : ""}Wide establishing view, clear physical architecture and layout, no people.`} prominent />
               <div className="w-25 shrink-0"><Select value={directions[item.id] ?? "Front"} onChange={(direction) => setDirections((previous) => ({ ...previous, [item.id]: direction }))}>{["Front", "Left", "Right", "Rear", "Elevated"].map((value) => <SelectOption key={value} value={value} label={value} />)}</Select></div>
-              <Upload disabled={busy || item.references.length >= 4} label="Upload master" onUpload={(image) => run("upload-master", { locationId: item.id, image, direction: directions[item.id] ?? "Front" })} />
+              <Upload disabled={busy || item.references.length >= 4} label="Use my own photo" onUpload={(image) => run("upload-master", { locationId: item.id, image, direction: directions[item.id] ?? "Front" })} />
             </div>
           </article>)}
         </div>
@@ -747,41 +789,26 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
     </div>}
     {step === "Locations" && <div className="space-y-4">
       <SectionHead title="3D Locations" count={`${production.locations.filter((item) => item.versions.length && !pendingLocations.includes(item)).length} / ${production.locations.length} ready`} />
-      {!production.locations.length && <p className="text-sm text-fg-2">Extract locations and upload master images in Assets.</p>}
+      {!production.locations.length && <p className="text-sm text-fg-2">Extract locations in Assets first.</p>}
       {production.locations.map((item) => {
         const active = activeVersion(item);
         const candidate = item.candidate ?? active;
         const missingImages = item.candidate ? [] : missingCarryover(production, item);
-        const master = candidate?.references[0] ?? item.references[0];
         return <section className={panel} key={item.id}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-            <div><h2 className="font-semibold">{item.name}</h2><p className="mt-1 text-xs text-fg-2">{item.references.length} master images · {item.versions.length} {item.versions.length === 1 ? "version" : "versions"}</p></div>
-            <Button variant="secondary" size="sm" disabled={busy || !item.references.length} onClick={() => void run("analyze", { locationId: item.id })}>
-              {analyzingIds.has(item.id) ? <><Loader2 size={14} className="animate-spin" /> Analyzing…</> : <><Sparkles size={14} /> {candidate ? "Re-analyze" : "Analyze master images"}</>}
-            </Button>
-          </div>
-          <div className="grid items-start gap-3 md:grid-cols-2">
-            <div className="min-w-0 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">Master image</h3>
-                {master && <span className="text-xs text-fg-2">{master.direction}</span>}
-              </div>
-              <div className="overflow-hidden rounded-md border border-line bg-sunken">
-                {master ? <Reference key={master.path} image={master} project={project} label="Master location reference" downloadName={`${item.name}-${master.direction}`} large /> :
-                  <div className="grid aspect-video place-items-center text-sm text-fg-2">Upload a master image in Assets.</div>}
-              </div>
-            </div>
-            <div className="min-w-0 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">3D location</h3>
-                {candidate && <span className={item.candidate?.space.incomplete ? "text-xs text-warn" : "text-xs text-fg-2"}>{item.candidate ? item.candidate.space.incomplete ? "Needs review" : "Draft" : `Version ${item.versions.indexOf(candidate) + 1} · Active`}</span>}
-              </div>
-              <div className="overflow-hidden rounded-md border border-line bg-sunken">
-                {candidate ? <Preview version={candidate} characters={production.characters} downloadable /> :
-                  <div className="grid aspect-video place-items-center text-sm text-fg-2">Analyze the master image to build 3D.</div>}
-              </div>
+            <div><h2 className="font-semibold">{item.name}</h2><p className="mt-1 text-xs text-fg-2">{item.references.length ? `${item.references.length} master images · ` : ""}{item.versions.length} {item.versions.length === 1 ? "version" : "versions"}</p></div>
+            <div className="flex flex-wrap gap-2">
+              {item.references.length > 0 && <Button variant="secondary" size="sm" disabled={busy} title="Build the 3D from the master images. Sides they do not show stay empty." onClick={() => void run("analyze", { locationId: item.id })}><ImageIcon size={14} /> Build from photo</Button>}
+              <Button variant="secondary" size="sm" disabled={busy || !production.script.trim()} title="Build the whole place from the script, on every side" onClick={() => void run("design", { locationId: item.id })}>
+                {analyzingIds.has(item.id) ? <><Loader2 size={14} className="animate-spin" /> Building…</> : <><Sparkles size={14} /> {candidate?.designed ? "Rebuild from script" : "Build from script"}</>}
+              </Button>
             </div>
           </div>
+          <label className="block text-xs text-fg-2">Situation of the place<Textarea key={item.id + (item.situation ?? "")} rows={2} maxLength={600} defaultValue={item.situation ?? ""} placeholder="What this place is in the story: wild or lived in, natural or made by people, how it feels. No people. Write in English." disabled={busy} onBlur={(event) => { if (event.target.value.trim() !== (item.situation ?? "")) void run("edit-situation", { locationId: item.id, situation: event.target.value }); }} /></label>
+          {candidate ? <PlacePanels key={candidate.id} version={candidate} period={periodOf(production)} situation={item.situation} project={project} characters={production.characters} busy={busy} master={candidate.references[0] ?? item.references[0]}
+            label={item.candidate ? item.candidate.space.incomplete ? "Needs review" : "Draft" : `Version ${item.versions.indexOf(candidate) + 1} · ${candidate.designed ? "From script" : "From photo"} · Active`} warn={Boolean(item.candidate?.space.incomplete)}
+            onPhoto={candidate.designed && !item.candidate ? (direction, image) => run("upload-location-photo", { locationId: item.id, versionId: candidate.id, direction, image }) : undefined} /> :
+            <p className="text-sm text-fg-2">Build the whole place in 3D from the script. You can look at it from every side before making scenes.</p>}
           {candidate && <>
             {item.candidate ? <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
               <p className="text-xs text-fg-2">{item.candidate.space.incomplete ? "This result is incomplete. " : ""}{active ? `Version ${item.versions.indexOf(active) + 1} stays active until you use this one.` : "This location has no active version yet."}</p>
@@ -793,8 +820,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
               <div className="space-y-3 border-t border-line pt-3">
                 {item.versions.length > 1 && <label className="block max-w-48 text-xs text-fg-2">Active version<Select value={candidate.id} onChange={(versionId) => void run("use-version", { locationId: item.id, versionId })} disabled={busy}>{item.versions.map((version, index) => <SelectOption key={version.id} value={version.id} label={`Version ${index + 1}`} />)}</Select></label>}
                 {missingImages.map((message) => <p key={message} className="text-xs text-warn">{message}</p>)}
-                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Environment material sheet</h3><Copy value={materialSheetPrompt(candidate.space)} label="Copy prompt" /></div>
-                {candidate.material && <Reference image={candidate.material} project={project} label="Environment Material Reference" downloadName={`${item.name}-materials`} />}
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{usesDesignSheet(candidate.space) ? "Building design sheet" : "Environment material sheet"}</h3><Copy value={locationSheetPrompt(candidate)} label="Copy prompt" /></div>
+                {usesDesignSheet(candidate.space) && <p className="text-xs text-fg-2">{candidate.material && !candidate.material.design ? "The image below is an older material sheet. Make a design sheet and replace it to keep the building the same in every shot." : candidate.designed && !candidate.references.length ? "Make the location photo first and attach it when you generate the sheet." : "Attach the location photo when you generate the sheet."}</p>}
+                {candidate.material && <Reference image={candidate.material} project={project} label={candidate.material.design ? "Building Design Reference" : "Environment Material Reference"} downloadName={`${item.name}-${candidate.material.design ? "design-sheet" : "materials"}`} />}
                 <Upload disabled={busy} label={candidate.material ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-material", { locationId: item.id, versionId: candidate.id, image })} />
               </div>}
             <PartEditor key={candidate.id} version={candidate} busy={loading} onSave={(details) => run("edit-location-part", { locationId: item.id, ...details })} />
@@ -908,6 +936,7 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
               <label className="text-xs text-fg-2">Action<Textarea key={current.shot.id + current.shot.action} rows={3} defaultValue={current.shot.action} disabled={busy} onBlur={(event) => { if (event.target.value !== current.shot.action) void run("edit-shot", { sceneId: current.scene.id, shotId: current.shot.id, actionText: event.target.value }); }} /></label>
               {current.scene.dialogue && <div><p className="text-xs text-fg-2">Dialogue</p><p className="mt-1 text-sm">{current.scene.dialogue}</p></div>}
               <label className="text-xs text-fg-2">Scene lighting<Input key={current.scene.id + current.scene.lighting} defaultValue={current.scene.lighting} disabled={busy} onBlur={(event) => { if (event.target.value !== current.scene.lighting) void run("edit-lighting", { sceneId: current.scene.id, lighting: event.target.value }); }} /></label>
+              <label className="text-xs text-fg-2">Life of the place (whole scene)<Textarea key={current.scene.id + (current.scene.life ?? "")} rows={4} defaultValue={current.scene.life ?? ""} placeholder="Other people, animals, smoke, mood. For an empty place, begin with: Nobody else is there. Write in English." disabled={busy} onBlur={(event) => { if (event.target.value.trim() !== (current.scene.life ?? "")) void run("edit-life", { sceneId: current.scene.id, life: event.target.value }); }} /></label>
             </Section>
           </section>
           <aside className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line-2 bg-panel @min-[740px]:col-start-2 @min-[1080px]:sticky @min-[1080px]:top-3 @min-[1080px]:col-start-auto @min-[1080px]:h-[max(20rem,calc(100cqh-2rem))]">

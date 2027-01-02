@@ -606,6 +606,7 @@ V1 stays completed. In a new project the analyzer recorded tree roots as boxes a
 
 - **The recorded shape no longer decides what an object is.** Kind, parent and orientation come first, then the category word in the name. Box, cylinder and mass parts can all become roots, trunks, limbs, crowns, shrubs, hills, rocks or grass. Pots, parasols, doors and floor lamps also accept more than one primitive.
 - **`part-names.js` finds the object a name describes.** It drops the place and neighbours, so "Boulder behind roots" is a boulder and "Wall beside window" is a wall. The last category word wins: "Scrub-covered hill" is a hill.
+- _Parts attached to platforms: superseded in part on 2027-01-02, see "Nature on ledges and floors is drawn as nature"._
 - **Regular forms stay regular.** Worked stone, slabs, blocks, bases and parts attached to seats or platforms keep their primitive. So does a root marked `sit`. The analyzer marks roots people can step over as `stand`, so that value does not keep a root as a block.
 
 Checked on saved data with no AI request: all 21 validation frames and the four test scenes are byte-identical to `df72444`. In the new project only its five box roots and two rocks changed form. Known limits: round tables and stools stay plain cylinders because no round form exists, and names in other languages still rely on kind and structure alone.
@@ -926,7 +927,7 @@ Status: reviewed as a PoC in a temporary copy, then approved. It supersedes "not
 
 **Known limits, left as they are.**
 
-- Surfaces of 6 m or more on both sides keep the older rules: a few spots around the person faced or the planned point, all on the surface, not the nearest one.
+- (Superseded in part on 2027-01-02 by "Wide shots of a place": a centre far from the scene is no longer used.) Surfaces of 6 m or more on both sides keep the older rules: a few spots around the person faced or the planned point, all on the surface, not the nearest one.
 - Two of the 77 unchanged spots already touch something the old check misses, because it tests only the middle of the body. Both are on the right hut porch, where a person kneeling or sitting on the floor has a limb in a post. They are not flagged.
 - A surface with no room costs up to about 0.3 s per scene, against 0.1 ms normally, because both grids are walked. All 23 live scenes together take 40 ms instead of 30 ms.
 - The two director plans kept in `ai-storybook-artifacts` were not replayed. Their location and character IDs do not match the saved projects used here.
@@ -1535,3 +1536,232 @@ Accepted by the user on the evidence of the shot benchmark and one complete live
 - The blocking frame shows no contact, pouring or receiving, so the Flow prompt has to carry it in words.
 
 **Not tested in a live plan,** because the director did not choose them: low, high and overhead cameras, `behind`, a foreground, concealment, and the framings knees-up, feet and a part of the location. They are covered only by tests and by benchmark wishes written by hand. No Flow image was tested.
+
+### Corrected defect: a wide shot about an opening crashed (2027-01-01)
+
+A wide shot with a camera wish, several people and an `opening` in `focusId` threw "Cannot read properties of undefined (reading 'updateWorldMatrix')". A wished side is measured from that part, but `objectSubject` looked for it among the drawn parts, and openings are not drawn.
+
+- **Decision.** An opening is a valid subject of a wide shot. `objectSubject` builds the undrawn part, measures it and disposes it. Openings are still not drawn.
+- **Rejected.** Ignoring the opening as `focusId`, because that would silently drop the director's choice.
+- **Unchanged.** A shot about an opening that is not built around people still uses the reference view.
+- **Checked.** The new test failed with this error before the fix. All tests of `lib/production-3d` pass and the benchmark measurements are the same. The shot of the original report is not known; the crash was reproduced with benchmark shots whose focus was changed to an opening.
+
+## 2027-01-02 — Design sheet for built locations, and real materials in the color legend
+
+The user reported that building elements changed shape between shots, and that attaching the location photo made Flow copy its view instead of the blocking frame. The swatch sheet shows surfaces only, so no reference defined the form of a post, roof or wall. The color legend named a wall only "Walls", while the seat and floor, whose names include their material, came out right.
+
+- **Built locations get a design sheet:** isolated building elements on grey, made from the location photo. The photo is used to make the sheet and need not be attached to a shot. The prompt (`design-sheet.js`) comes from the recorded part kinds, names and `materialIndex`, with no AI request.
+- **The legend names the real surface** of every visible building color, from the same data, and says a marker color never decides a material. It applies to saved built locations at once, also with an older sheet.
+- **Natural locations are unchanged.** They keep the swatch sheet of 2026-12-19, because the design sheet was tested on one building only.
+- This supersedes "Environment Material Reference only" (2026-12-19) for built locations. The user approved it. The reason for that entry still holds: no reference may carry a composition, so the sheet shows no room or view.
+- `ImageRef.design` marks sheets uploaded to a built location from now on. A sheet without it is an older swatch sheet and is described as one. Uploading a swatch sheet to a built location now would describe it wrongly.
+
+**Flow evidence**, three shots of one hall, made by hand:
+
+- Sheet alone: posts, thatch edge and seat matched, but the walls were plaster and differed, and a stone step became wood.
+- Sheet plus materials in the legend: the walls were the same mud brick in all three shots, the step was stone, and the views followed the frames. Rafters still varied between timber and bamboo.
+- S6.1 and S7.2 each had a structural error in one of two images (an extra post and hut; a missing low wall). Some shots need a second generation.
+
+The tested text was written by hand. The app's text says the same from saved data, in other words, and was not tested in Flow. The tested text also repeated the materials above the setting and said what a wall is not ("not plaster"). Both were left out: the first would name materials outside the view, the second cannot be derived from the data. Marker color leaking into the image is a likely cause, not a proven one.
+
+Limits: a part without a recorded material gets no real surface. The Original preview has no legend, so it names no materials.
+
+Checked on 20 saved shots: all frames are byte-identical, the 10 forest prompts are unchanged, and the 10 hall prompts differ only in the legend. Test package: `ai-storybook-artifacts/2027-01-02-design-sheet-test-v2/`.
+
+## 2027-01-02 — Wide shots of a place, and people without an exact spot on a large surface
+
+Status: approved by the user, who asked for a minimal fix that also helps other locations. The user reported that a wide shot of a city had nothing in common with its location image. Two causes, each proven by changing one thing:
+
+- Someone planned `on` a very large ground without an exact spot stood at the centre of the slab: 84 m from everyone else and behind the city wall. A village in another story had the same fault (46 m).
+- A wide shot about a distant landmark framed the centre of that landmark together with the people, so the camera went 54 m up and 91 m away, over plain blocks the location image never shows.
+
+**Decisions**
+
+- **People start near the scene.** When the centre of a broad surface is more than 10 m from the others, people without an exact spot start near them, on the same side of walls, or where the location image looks when nobody else is there. People who face each other start as one group. They do not line up as seen from the image's camera. They start in the open, under a roof only when nothing else is near, and rather where no wall hides them from the image's camera; without this, two walkers stood inside a shop behind its vendor. Railings do not count as hiding. Saved marks never move. This replaces part of "Surfaces of 6 m or more keep the older rules" (2026-12-26).
+- **A wide shot about a place, or a landmark more than 15 m away, starts from the location image's own view,** if everyone required and every required held prop is visible and readable there and the landmark is in frame. Otherwise it uses the usual camera without the distant point, and a card names a lost landmark. Distance is measured to the landmark's nearest point.
+- **A wish is followed while the landmark and the people stay in view.** Otherwise the image's view stays and the existing card reports the difference. A raised frame tilts only as far as the wish needs, which keeps the background of the image.
+- The camera rule applies to `cameraRules` 3 without an operator camera or approved view. There is no new rules value, because the reported shots were saved with 3.
+
+**Rejected**
+
+- Keeping every shot on the image's side, or warning when it is not: 87 of 191 saved shots look from another side, good ones included.
+- Only dropping the distant landmark from the frame: in the city the camera ended up squeezed between two houses.
+
+**Accepted consequences**
+
+- The staging rule is not tied to `cameraRules`, so an older or operator-set shot can also change when an unmarked person stood far from the scene. No surveyed shot did.
+- A small prop held in such a shot brings the camera closer and can lose the landmark, with a card.
+- An eye-level wish can keep the image's camera although it stands higher, because the wish is checked by its angle only.
+
+**Open**
+
+- City S2.2 has a house wall over the left of its frame. Its focus is a person, so this rule does not apply.
+
+Checked: an independent check failed the first version and passed the corrected one. 191 saved shots were compared with the first version and 154 with the final one (the data of the other 37 was gone); the same 8 shots changed both times, all with one of the two faults. The benchmark measurements are unchanged. No Flow image was made. Evidence: `ai-storybook-artifacts/2027-01-02-place-shots/`.
+
+## 2027-01-02 — Building names, the front of a figure, and people who hide the subject
+
+Status: approved by the user, who asked that the same faults do not return in later stories. Reported from Flow images of a city and a forest road. The plans were valid in all three cases.
+
+**Building names.** A house called "hillside house" took the stone color and the legend line "cliffs and rock faces", because one natural word anywhere in a name was enough. Flow kept it lilac.
+
+- **The last noun decides** (`naturalSurface` in `natural-geometry.js`). For an unknown last noun, the recorded shape helps: a `mass` is nature, a box wall is built. Color, setting text, design sheet and displayed shape use the same answer.
+- Rejected: only a longer list of building words. Every story brings new ones. The list of landforms and plants is the one that can be nearly complete.
+- Accepted: a building with an unlisted name that is recorded as a `mass` still counts as nature, as before.
+
+**The front of a figure.** A front three-quarter view was drawn from behind in Flow. The figure's front and back differed only by a small nose. That this misled Flow is likely, not proven.
+
+- **Figures have two dark eye marks.** They show only from the front side and are left out of cameras, bounds, visibility and marker colors, so no frame changes because of them.
+- **The prompt says whether each visible face is toward the camera,** from the measured view, and that the marks are not a feature to copy. Someone lying down has the face toward the ground, whatever way the body points.
+- Left open: for a lying person with a wished side, the "Camera, chosen on purpose" line still measures the side from the body.
+
+**People who hide the subject.** In a shot from behind, another person covered 64% of the Buddha and nothing was reported. Only scenery counted as hiding a watched person.
+
+- **Other people count as well,** for wished cameras and for the comparison of `cameraRules: 3`. The foreground of an over-shoulder shot, a wished foreground and `concealedIds` are not in the way. The note names the person who hides someone.
+- **Accepted consequence:** saved shots with an automatic camera can move. In the 21 shots of the reported story two did: S3.1 (64% hidden to 0%) and S2.2 (21% to 0% for the subject, while a table now covers 18% of a vendor). No benchmark frame moved. Choosing such a camera takes about 12% longer.
+
+Not verified: no Flow image was made with these changes. Awnings still share the roof's plum marker, and that color showed in one Flow image.
+
+## 2027-01-02 — Whole buildings get a recognizable shape, and roofs and awnings new colors
+
+Status: approved by the user. It reopens "Medium Semantic Geometry V1 completed" (2026-12-25) for buildings only. The user's rule: a basic shape should show what the thing is, such as a house instead of an upright block.
+
+**Problem.** The analysis records a distant house as one box of kind wall, without roof, door or window. Flow drew these boxes as blank plaster blocks, also after their color was corrected. Boxes with roof parts came out as houses. The prompt never named them: the legend lists only four names per material.
+
+**Decisions**
+
+- **A wall box thick enough to hold rooms is a building,** whatever its name or language (`volumeRole` in `built-geometry.js`). It gets doors and windows, and a sloped roof when its name says tiled, thatched, hut or similar, else a flat roof with a parapet. Towers get merlons or a pointed roof, and long fortified walls get merlons. Cliffs, monuments, thin walls and volumes under a recorded roof keep their form.
+- **Everything stays inside the recorded box,** and the core stays a `BoxGeometry`, because `cameraInside` recognizes solid boxes by that type.
+- **Doors and windows are dark marks** outside the marker colors, like the eyes of a figure. Without a recorded front, the door faces the location image's camera.
+- **The prompt names every visible building** and says that each shape stands for a complete one.
+- **Roofs are terracotta and awnings straw yellow.** Roofs were muted plum and came out purple in Flow, awnings too. Marker colors can leak, so the new ones are believable for the real thing.
+
+**Accepted consequences**
+
+- The roof form is a guess from the name and can differ from the location image.
+- A thatched roof has the terracotta marker as well.
+- The wider camera search sees these shapes, so a camera could move. None did in 21 story shots and 24 benchmark frames, and no message changed.
+
+Open: no independent check was made, by the user's choice, and no Flow image exists yet.
+
+### Same day: carts and market goods as well
+
+The user approved these before a Flow result. `wareRole` in `built-geometry.js` draws carts (open tray, shafts, wheels), wheel assemblies, stalls and goods (a table with baskets, jars and heaped bowls), crates, baskets and barrels. The last noun of the name decides.
+
+- A cart gets wheels of its own only when no wheel part is recorded under it.
+- Goods are generic containers in one marker color. What is sold comes from the name in the prompt.
+- Things that people sit or stand on stay solid boxes. So do stalls above 1.4 m, which are structures rather than a table of goods.
+- A table named after its produce stays a bare table, because props can be put down on it.
+- No camera moved and no message changed in 21 story shots and 24 benchmark frames.
+
+### Same day: a catalogue of objects for later stories
+
+The user asked to add the shapes that later stories are likely to need at once, instead of one at a time. `object-shapes.js` holds one row per category: the words, the believable proportions and a small form. It covers boats and rafts, chariots and palanquins, fire, lamps and stoves, wells and containers, household things, fences and ladders, drums and bells, stupas and statues, and common animals.
+
+- **The form is stretched to the recorded box,** so placement and contacts hold. Outside the proportions of its row an object stays a plain block, because a stretched elephant is worse than a block.
+- **The last noun decides,** as for the other shapes: a "horse stable" is no horse. Nature keeps priority over this catalogue.
+- **Things that people are on need a form with a top at the recorded height,** such as a boat deck, a cart floor or the back of an animal that holds its head low. Without such a form they stay blocks. A deck of kind platform and the core of a stupa stay a `BoxGeometry` for the surface and camera checks.
+- **An animal faces its recorded `frontDeg`,** else along its box toward the location image's camera.
+- **The list was then completed for the time of the Buddha** (`period-shapes.js`): tools, weapons, instruments, crafts, offerings, cloth, palace, funeral and building things, more animals, and herds.
+- **What no list knows is described in the prompt.** A bare block or cylinder is named there as an undetailed object, and Flow is told to give it its real form. So a missing row makes the frame plainer but not wrong. An English name is still needed for a form.
+- Rejected: ready-made 3D model files. They need downloads and licenses, and do not fit any recorded size.
+
+## 2027-01-02 — The situation of a place
+
+Status: approved by the user, who asked whether the AI knows what a place is in the story. The designer and the scene planner read the whole script. The image model reads only the prompt, so it did not know that a forest rise was wild rock, and made a ruin of it.
+
+- **`Location.situation`** says in one to three sentences what the place is in the story: its state and use, what is natural or made by people, and its feeling. The asset extraction writes it and the user can edit it on 3D Locations.
+- **It goes to** the designer, the scene planner, the location photo prompt and every shot prompt. The prompts say that it explains the place and adds nothing.
+- **It names no people or events,** because the photo must show an empty place and the looks of characters must come only from their references.
+- **Text that exists is kept** when assets are extracted again, because it may be the user's own. Clear the field to have it written anew. Text that is not English is refused, because prompts use it as it is.
+- Different from `Scene.life`, which is one scene's people, animals and mood.
+
+Rejected: a role for each character. The planner already reads the script and wrote fitting expressions without it. A fixed label such as "outlaw" can also keep someone hard after a change of heart, and in an image prompt it can change the attached face. Reconsider it if expressions do not fit the story, or if the planner stops reading the whole script.
+
+Accepted: a location from before this has no situation until the user writes it or extracts assets again.
+
+Not verified: no extraction by the AI and no image with it yet.
+
+## 2027-01-02 — Nature on ledges and floors is drawn as nature
+
+Status: approved by the user, who asked that other objects do not fail the same way. A great boulder on four rocky ledges was drawn as a box on a stepped block, and the location photo became a ruined stone altar. The saved design was valid.
+
+**Cause.** Every prop on a platform counted as furniture and kept its block, so loose rocks were round and the ones on the ledges square. Ledges and cliffs had no form of their own, and "rocky" was not known as rock.
+
+- **What the part is on decides only for worked-sounding things.** On a natural ledge all nature keeps its form. On a built floor or wall a boulder, shrub or grass does too, but a bare "stone" stays a block there, and so does everything on a seat, door or pillar.
+- **Natural ledges, banks, cliffs and cave walls get broken edges,** and hedges recorded as walls get foliage. A ledge keeps its top level at the recorded height. A rough stone step, slab or block lying on a ledge is as irregular as the ledge.
+- **The mesh keeps the six face groups of a box,** because visibility tells top from side by them and the camera check treats it as solid. Cameras are now also kept out of convex rocks, which had no such check.
+- **More names count as nature:** rocky, craggy, caves, earth banks, knolls, ferns and others. "Rock slab" is nature, "stone slab" and "rock-cut slab" are worked.
+- **The color legend names natural ledges** under raised platforms. They keep that color, because walkable surfaces are colored by function.
+- **The designer is told** that worked words give built edges.
+
+Accepted: the drawn top is up to about 0.5 m narrower at the sides, and more at the corners, than the surface staging uses, so someone placed at the very edge can stand slightly past it. Saved locations change at once, without a rebuild. A "rough stone wall" stays a built wall.
+
+Not verified: no photo was made from the new shape, and no design by the AI with the new line.
+
+## 2027-01-02 — 3D locations are built from the script, and photos come from the 3D
+
+The user's proposal and decision. It supersedes the photo as the source of a location's layout ("Generic production workflow", 2026-12-22, and the analysis steps of "Automatic by default, phase 2"). A photo shows one side, and the analyzer is told to add nothing it cannot see. In the pilot's market, the camera looking back saw two house sides and empty ground.
+
+**Order now:** script, 3D place, photos of it, appearance sheet, scenes.
+
+- **`design` asks for the whole place** (`space-designer.mjs`): story, description, props and, when they exist, the scenes there. The model writes the plan from above first, then the parts. Every side needs something near and a background that closes the view.
+- **The result uses the same schema and compiler as an analysis,** without the fields only a photo can answer. Staging, cameras and prompts are unchanged. `Version.designed` marks it.
+- **A complete design is active at once,** like an analysis. The operator looked around it with Front, Back, Left, Right and Above until Look around replaced them.
+- **Look around (2027-01-02).** A button opens the place in a window that the mouse can turn, move and zoom (`look-around.js`, `PlaceViewer.tsx`). The user then had the fixed view buttons removed. The Front and Back frames remain, because photos are made from exactly those, and a button beside the photo switches between them. The window only shows: it changes nothing and has no people. In an interior the cover and the walls between the viewer and the room are hidden. It holds one WebGL context, only while it is open.
+- **Front and Back become photos.** The downloaded 3D frame and `locationPhotoPrompt` go to Flow, and the results are kept in `version.references`, not in `location.references`. They give materials and style and never lead to a new analysis. The sheet prompt and Master Location use them as before.
+- **`openSides` warns** when somebody in the middle would see only empty ground in one direction. It reports and adds nothing.
+- **Building from photos stays as a choice,** for a place that must match an existing picture. "Build all" keeps each location's current source, so the locations of saved projects still use their photos until the operator picks the script.
+
+**One test request** (the pilot's market, 236 s, 112 parts) gave a complete place on four sides and led to these generic fixes:
+
+- A `stall` or `booth` above 1.4 m has posts, a cloth roof and a table of goods. This replaces "stalls above 1.4 m stay boxes". Stalls for animals still do.
+- Wooden houses get a roof sloping to four sides, temples, monasteries and palaces one in two tiers, and mud-brick houses stay flat.
+- (Superseded by "Places keep their true size" below.) Cameras see 200 m, so the request limits the place to 130 m from its middle. Raising the camera limit was not needed.
+- A ground or bounds above the limit (500 m, now 1000 m) is shortened. The ground used to be dropped, and the bounds fell back to 12 m.
+- The shadow map covers at most 80 m around the light's target, and its bias follows its resolution. Over a whole valley it drew stripes on the ground.
+
+**Accepted consequences**
+
+- A designed place follows the model's taste. It can be built again, and the earlier version is kept.
+- Images of objects and the sheet do not carry over from a photo version to a designed one, because they share no photo. The location card names them.
+- Existing scenes keep their version until they are restaged, and their objects may not exist in the new place.
+
+Open: the final request wording was not run again, and no Flow photo was made from a designed place.
+
+## 2027-01-02 — Places keep their true size, and a backdrop continues them
+
+The user saw the designed city from above: a wall of 126 by 142 m with 26 houses read as a fenced village. The cause was in the request and the limits, not in that story: 115 parts, everything within 130 m, cameras that see 200 m, and "close every side", which the model answered with a small ring.
+
+**The user's decision:** do not build the whole city. Show important places wide, and make the solution work for every later location.
+
+- **The designer judges the size.** A place that is a piece of something larger is shown as such, and walls, rivers and shores run out of sight on the side where they belong. A room or a closed yard stays small. Code sets no size.
+- **`backdrop`** (`backdrop.js`) lists what continues past the parts: name, kind, shape, size, color, rows or scattered, spacing, and a rectangle. It names things, not kinds of places, so a city, a village, a forest, a camp and a hillside use the same rule.
+- **Code lays the copies out,** always the same for the same answer: not within 40 m of the origin, not on a part, route or water, not in the two saved views, at most 1000 in all. Kinds of buildings along the same streets share one grid, sparse things go first and loose buildings last, or the first kind takes every plot.
+- **Copies are not parts.** They live in `space.backdrop`. Staging, landmarks and repairs do not see them, so saved places and their shots are unaffected. Prompts, colors, `openSides` and the visibility check read them through `drawnParts` or `backdropCopies`.
+- **Cameras see 600 m** and a place may be 1000 m wide, so hills can stand behind a wide place.
+- **A `Wide` view** showed a place with a backdrop from high up. Removed with the other view buttons, see Look around.
+
+Rejected: filling the whole city up to its walls (the user: not needed), more parts for the AI (slower and dearer, and it still places houses one by one), and a fixed set of place types in code.
+
+**Accepted consequences**
+
+- Nobody can stand between the copies. A scene there needs its own location.
+- Camera choice keeps cameras out of the copies in the searches, but does not count a copy as something that hides a person.
+- The longer camera range moves a few pixels where surfaces nearly touch. In 21 saved shots cameras and warnings are unchanged.
+
+Checked with pictures of a city (the saved test answer with its ring opened by hand), a village, a forest and a palace. Then one AI request (the pilot's market, 262 s, 112 parts, 12 backdrop entries) gave a city quarter with the wall on the gate side only and hills about 300 m away. It mixed loose houses into the streets' area, which led to the order above.
+
+## 2027-01-02 — Every place has ground under all of it
+
+A rebuilt city came back with streets and a square, but no ground between them, so the sky showed through. No scenery was drawn either. Code added ground only when a design had none at all, and laid the scenery on the largest ground, here a street 7 m wide. Scenery that found no room was dropped without a word. Whether that answer listed any scenery is unknown, because raw answers are not kept.
+
+- **`ground.js` completes the ground** for designed and analyzed places. It samples the whole place, and the 40 m around the origin on their own. Where more than a tenth has nothing to stand on, one slab in `groundColor` goes under everything. Land that only ends too early is widened instead.
+- **Water, pits and valleys that lie lower stay open.** The slab is then cut into pieces around them, thick enough to form the bank. Cuts are rectangles along the longest one, so beside a winding river some ground can be missing.
+- **A room** gets a floor inside its walls and nothing outside.
+- **Scenery stands on all wide land** (100 m or more on both sides), so on both banks of a river, and not on a field lying on other land.
+- **Planned scenery without room is reported** as a check.
+- **Battlements only on request.** Towers and bastions have them as a watchtower or turret, or under a name such as fort or city wall. Other towers in saved places now have a plain top.
+- **The designer is told** that `groundColor` draws nothing and that the first part is the ground under everything.
+
+Checked with the earlier saved city answer without its ground: same scenery as with it, also with a sunken river cut through. Places saved before this keep their gaps until they are built again. Not run: a new AI design.

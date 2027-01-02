@@ -34,7 +34,7 @@ import { handConflicts } from "./continuity.js";
 import { CASES } from "./diagnose.cases";
 import { DIRECTOR_SKILLS } from "./director-skills";
 import { RULES } from "./repair";
-import { HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, mergeScenes, PACING_RULE, planContext, productionFrom, REQUIRED_RULE, CAMERA_RULE, UNSHOWN_RULE, type Production } from "./model";
+import { HANDS_RULE, LANGUAGE_RULE, LOCATION_RULE, mergeScenes, PACING_RULE, planContext, productionFrom, REQUIRED_RULE, CAMERA_RULE, SITUATION_RULE, UNSHOWN_RULE, type Production } from "./model";
 import { activeVersion, mergePropAssets, missingCarryover } from "./prop-associations";
 import { shotAttachments, shotPrompt } from "./prompts.js";
 import { resolveShot } from "./shot.js";
@@ -55,11 +55,15 @@ it("saves a full generic story with private masters, version pinning and final i
   const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
   await run("save-script", { script: "A traveler walks to a forest clearing." });
   mock.job.mockResolvedValueOnce({
+    period: "other",
     characters: [{ existingId: "", knownIdentity: "", name: "Traveler", age: "40", facialFeatures: "Oval face", bodyProportions: "Average", hairstyle: "Black hair", skinTone: "Brown", clothing: "Cotton robe" }],
-    locations: [{ existingId: "", name: "Clearing", description: "Trees and packed dirt" }], props: [],
+    locations: [{ existingId: "", name: "Clearing", description: "Trees and packed dirt", situation: " A quiet wild clearing. " }], props: [],
   });
   const assets = await run("assets");
   expect(assets.workspace?.step).toBe("Assets");
+  expect(assets.period).toBe("other");
+  expect(assets.locations[0].situation).toBe("A quiet wild clearing.");
+  expect(String(mock.job.mock.calls.at(-1)?.[2])).toContain(SITUATION_RULE);
   const locationWorkspace = await run("workspace", { step: "Locations" });
   expect(locationWorkspace.workspace?.step).toBe("Locations");
   const locationId = assets.locations[0].id;
@@ -77,6 +81,7 @@ it("saves a full generic story with private masters, version pinning and final i
   mock.job.mockResolvedValueOnce({ scenes: [{ locationId, action: "Traveler walks", dialogue: "", lighting: "", actors: [{ characterId, partId: "ground", pose: "walk", placement: "on", facingId: "" }], shots: [{ type: "wide", action: "Traveler walks through clearing", focusId: characterId, shoulderId: "", unshown: ["Traveler waves"] }] }] });
   const planned = await run("scenes");
   const sceneId = planned.scenes[0].id;
+  expect(String(mock.job.mock.calls.at(-1)?.[2])).toContain('"situation":"A quiet wild clearing."');
   const instruction = String(mock.job.mock.calls.at(-1)?.[2]);
   for (const rule of [LANGUAGE_RULE, UNSHOWN_RULE, HANDS_RULE, LOCATION_RULE, REQUIRED_RULE, CAMERA_RULE]) expect(instruction).toContain(rule);
   expect(instruction.startsWith(`${PACING_RULE}\n${DIRECTOR_SKILLS}\n`)).toBe(true);
@@ -358,6 +363,36 @@ it("reuses an approved location image when a matched prop becomes handheld", asy
   expect(saved.locations[0].versions[0].keyObjects?.["prop-jar"]).toEqual(reference);
 });
 
+it("builds a location from the script and keeps its photos apart from the master images", async () => {
+  const state = structuredClone(EMPTY_BLOCKING_STATE), production = productionFrom(state);
+  production.script = "A monk crosses the yard.";
+  production.locations = [{ id: "yard", name: "Yard", description: "Walled yard", references: [], versions: [] }];
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...state, production } };
+  const post = async (action: string, details: Record<string, unknown> = {}) => {
+    const response = await POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, locationId: "yard", ...details }) }));
+    return { status: response.status, location: productionFrom((mock.row as unknown as BlockingProject).state).locations[0] };
+  };
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
+  mock.job.mockResolvedValueOnce({ setting: "exterior", bounds: [40, 9, 40], parts: [{ id: "ground", kind: "ground", shape: "box", name: "Ground", position: [0, -0.05, 0], yawDeg: 0, dimensions: [40, 0.1, 40] }] });
+  const built = await post("design");
+  expect(built.status).toBe(200);
+  expect(mock.job.mock.calls.at(-1)?.slice(1, 3)).toEqual(["design", expect.stringContaining("A monk crosses the yard.")]);
+  expect(mock.job.mock.calls.at(-1)?.[4]).toBeUndefined();
+  expect(built.location.candidate).toBeUndefined();
+  const [version] = built.location.versions;
+  expect(version).toMatchObject({ designed: true, references: [] });
+
+  for (const direction of ["Back", "Front", "Back"]) expect((await post("upload-location-photo", { versionId: version.id, direction, image })).status).toBe(200);
+  expect((await post("upload-location-photo", { versionId: version.id, direction: "Left", image })).status).toBe(400);
+  const { location } = await post("workspace");
+  expect(location.references).toEqual([]);
+  expect(location.versions[0].references.map((ref) => ref.direction)).toEqual(["Front", "Back"]);
+  expect(location.versions[0].space).toEqual(version.space);
+
+  mock.job.mockResolvedValueOnce({ parts: [] });
+  expect((await post("design")).status).toBe(400);
+});
+
 it("activates complete analyses and protects the active version, its images and pinned scenes", async () => {
   const part = (id: string, kind: string, name: string, x: number) => ({ id, kind, name, shape: "box", position: [x, 0.5, 0], yawDeg: 0, dimensions: kind === "ground" ? [12, 0.1, 12] : [1, 1, 1] });
   const analysis = (urn: string, extra: Record<string, unknown> = {}) => ({ setting: "exterior", bounds: [12, 5, 12], architectureReview: [],
@@ -427,7 +462,7 @@ it("activates complete analyses and protects the active version, its images and 
   const third = yard.versions[2];
   expect(activeVersion(yard)!.id).toBe(third.id);
   expect(third.material).toBeUndefined();
-  expect(missingCarryover(saved(), yard).map((message) => message.split(":")[0])).toEqual(["Material sheet", "Cart", "Clay urn"]);
+  expect(missingCarryover(saved(), yard).map((message) => message.split(":")[0])).toEqual(["Design sheet", "Cart", "Clay urn"]);
   expect(yard.versions[0]).toMatchObject({ propAssociations: { cart: ["cart"] }, keyObjects });
 });
 
@@ -599,6 +634,20 @@ it("saves an acceptance of a shot and takes it back", async () => {
   expect(shots()).toEqual(production.scenes[0].shots);
 });
 
+it("keeps an edited situation of a place when assets are extracted again", async () => {
+  const production = { ...productionFrom(structuredClone(EMPTY_BLOCKING_STATE)), script: "A yard.", locations: [{ id: "yard", name: "Yard", description: "Old", references: [], versions: [] }] };
+  mock.row = { id: "project", name: "Story", updated_at: "", revision: 0, state: { ...structuredClone(EMPTY_BLOCKING_STATE), production } };
+  const post = (action: string, details = {}) => POST(new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ projectId: "project", revision: mock.row.revision, action, locationId: "yard", ...details }) }));
+  const place = () => productionFrom((mock.row as unknown as BlockingProject).state).locations[0];
+  expect((await post("edit-situation", { situation: "တောနက်" })).status).toBe(400);
+  expect((await post("edit-situation", { situation: " Long abandoned. " })).status).toBe(200);
+  mock.job.mockResolvedValueOnce({ period: "other", characters: [{ existingId: "", knownIdentity: "", name: "Traveler", age: "40", facialFeatures: "Oval face", bodyProportions: "Average", hairstyle: "Black hair", skinTone: "Brown", clothing: "Cotton robe" }], locations: [{ existingId: "yard", name: "Yard", description: "New", situation: "Busy." }], props: [] });
+  expect((await post("assets")).status).toBe(200);
+  expect(place()).toMatchObject({ description: "New", situation: "Long abandoned." });
+  expect((await post("edit-situation", { situation: " " })).status).toBe(200);
+  expect(place()).not.toHaveProperty("situation");
+});
+
 it("ends a reported plan conflict when a person decides it", async () => {
   const space = compileSpace({ setting: "exterior", bounds: [20, 5, 20], parts: [{ id: "ground", kind: "ground", name: "Ground", position: [0, -0.05, 0], yawDeg: 0, dimensions: [20, 0.1, 20] }] }, "yard", "Yard");
   const planned = { partId: "gate", placement: "left" };
@@ -614,4 +663,6 @@ it("ends a reported plan conflict when a person decides it", async () => {
   expect((await run("edit-actor", { characterId: "a", pose: "kneel" })).actors[0].planned).toEqual(planned);
   expect((await run("edit-actor", { characterId: "a", placement: "on" })).actors[0]).not.toHaveProperty("planned");
   expect((await run("edit-lighting", { lighting: "Dusk" })).planned).toEqual({});
+  expect((await run("edit-life", { life: " Dogs sleep by the wall. " })).life).toBe("Dogs sleep by the wall.");
+  expect(await run("edit-life", { life: " " })).not.toHaveProperty("life");
 });

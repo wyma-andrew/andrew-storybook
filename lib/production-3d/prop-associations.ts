@@ -40,6 +40,19 @@ export function activeVersion(location?: Location) {
   return location?.versions.find(version => version.id === location.activeVersionId) ?? location?.versions.at(-1);
 }
 
+/** Where the next build of a location takes its layout from, unless the operator picks one. */
+export function buildSource(location: Location): "analyze" | "design" {
+  const latest = location.candidate ?? location.versions.at(-1);
+  return location.references.length && !latest?.designed ? "analyze" : "design";
+}
+
+/** True without any 3D yet, or when the master images changed after they were analyzed. */
+export function needsBuild(location: Location) {
+  const latest = location.candidate ?? location.versions.at(-1);
+  if (!latest) return true;
+  return !latest.designed && location.references.length > 0 && JSON.stringify(latest.references) !== JSON.stringify(location.references);
+}
+
 const sharesMaster = (one: Version, other: Version) => one.references.some(item => other.references.some(ref => ref.path === item.path));
 
 /**
@@ -80,9 +93,10 @@ export function missingCarryover(production: Production, location: Location) {
   const current = new Set(images(active));
   const earlier = location.versions.slice(0, location.versions.indexOf(active)).toReversed();
   const lost = new Map<string, number>();
+  let sheetLost = false;
   for (const version of earlier) {
     const number = location.versions.indexOf(version) + 1;
-    if (version.material && !active.material && !lost.has("Material sheet")) lost.set("Material sheet", number);
+    if (version.material && !active.material && !sheetLost) { sheetLost = true; lost.set(version.material.design ? "Design sheet" : "Material sheet", number); }
     for (const name of images(version)) if (!current.has(name) && !lost.has(name)) lost.set(name, number);
   }
   return [...lost].map(([name, number]) => `${name}: the image from version ${number} does not carry over to this version.`);
