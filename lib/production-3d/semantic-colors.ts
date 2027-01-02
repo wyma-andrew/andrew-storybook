@@ -46,6 +46,7 @@ const NATURE: Record<string, SemanticMarker> = {
   root: { ...WOOD, member: "roots" }, buttress: { ...WOOD, member: "roots" }, "aerial-roots": { ...WOOD, member: "hanging roots" },
   canopy: { ...FOLIAGE, member: "tree crowns" }, "canopy-tree": { ...FOLIAGE, member: "tree crowns" },
   bush: { ...FOLIAGE, member: "shrubs and thickets" }, grass: { ...FOLIAGE, member: "grasses and low plants" },
+  vines: { ...FOLIAGE, member: "vines" },
   rock: { ...STONE, member: "rocks" }, terrain: { ...STONE, member: "hills" },
 };
 const STEPS = /\b(stairs?|stairways?|staircases?|steps?)\b/i;

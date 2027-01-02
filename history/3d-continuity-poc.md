@@ -1725,6 +1725,14 @@ Status: approved by the user after a trial. An over-the-shoulder frame shows onl
 
 This adds back part of the length that the shortening removed. The generated wording itself has not been tried in Flow.
 
+## 2027-01-02 — Vines hang, bamboo stands
+
+Status: approved by the user. The designer records vines, bamboo, grasses and hanging roots all as `stalk-cluster`. Only grasses and roots had a form of their own, so everything else, vines too, was drawn as bamboo canes from the ground. An image then showed a bamboo thicket where vines hung from a tree.
+
+- **Vines, lianas, creepers and ivy** at least 1.6 m high hang from the top of the part as thin leafy strands of different lengths. The name must end with the word, so "Bamboo with vines" stays bamboo.
+- **Planning keeps the primitive,** as for all display forms. Vines now cover far less of the frame.
+- **Accepted:** any other tall `stalk-cluster` is still drawn as canes. No saved place has one that looks wrong.
+
 ## 2027-01-02 — The situation of a place
 
 Status: approved by the user, who asked whether the AI knows what a place is in the story. The designer and the scene planner read the whole script. The image model reads only the prompt, so it did not know that a forest rise was wild rock, and made a ruin of it.
