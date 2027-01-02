@@ -1666,6 +1666,37 @@ The user asked to add the shapes that later stories are likely to need at once, 
 - **What no list knows is described in the prompt.** A bare block or cylinder is named there as an undetailed object, and Flow is told to give it its real form. So a missing row makes the frame plainer but not wrong. An English name is still needed for a form.
 - Rejected: ready-made 3D model files. They need downloads and licenses, and do not fit any recorded size.
 
+## 2027-01-02 — Situations sweep
+
+Most faults appear when two valid things meet for the first time, such as a shoulder shot and a high rock. Tests written after a fault only cover what some story has already shown.
+
+- `lib/production-3d/situations.js` combines seven made-up places with people, poses, props, shot types and camera wishes. A number always gives the same situation. `node scripts/check-situations.mts <output folder> [count]` checks them and groups the faults by rule. It uses no AI.
+- The checks measure the result themselves. `silent` contradicts the plan without a message. `gave up` is a wish reported as impossible although plain trying finds a camera that meets it.
+- It finds both camera faults of the entry below when it runs on the commit before them (`SOURCE=<folder of a copy>`).
+- It judges only what the code owns. How good a picture looks, and whether Flow follows the prompt, stay with a person.
+- A contradictory plan, such as overhead and over the shoulder, is not a fault of the engine as long as it is reported.
+
+## 2027-01-02 — What the first sweep found
+
+1,400 situations had five causes of faults. Each was fixed for every shot like it.
+
+- **Lying bodies.** The position of someone lying down is at the feet, and the checks looked only there. The whole body is now checked against objects and other people. Searched positions prefer room for it. A planned spot is not moved, as decided on 2026-12-26 ("Search the intended surface"), but the contact is reported and the shot needs review.
+- **Over the shoulder with a wished height.** Every camera tried had that height, so the person in front was lost. Cameras on the line past the shoulder are now always tried too. As with a raised person, the shoulder is kept and the height is reported.
+- **A wide shot about a thing it does not show** was silent unless the thing was broad or far away. It is now always reported, and with camera wishes the search looks for a frame that shows it. Without wishes the frame stays the same.
+- **Slow shoulder shots** took up to 20 seconds, because a ray was tested against every triangle of every tree. `quick-rays.js` sorts the triangles into boxes. The hits are the same as from three.js, which its test compares.
+- **People too small in a wide shot were not a fault.** The drawn frame already reports them as missing. The sweep had read only the camera's own messages, and no longer counts them.
+- Left open: a few frames reported as impossible although one exists, and things of 10 to 20 pixels that count as visible.
+
+## 2027-01-02 — A wide view of a whole place, and a shoulder high above the subject
+
+Two wished cameras failed although the place allows them. Both were proven by changing one thing in a copy.
+
+- **"Small in the place" for a place itself.** A landmark had to keep half the pixels of its reference view, also when the plan asks for a wider view, which always shrinks it. The wished height was lost with it. Without people to show and with `in-place`, the landmark now only has to be visible.
+- **Over the shoulder of someone raised.** Cameras behind the person in front were placed by the angle from the subject's level, so for someone on a high rock they ended inside or far above it. When the head in front is more than 1.5 m above or below the subject, cameras on the line between the two are looked at first. Losing the person whose shoulder it is now costs more than missing a height and a size together.
+- **Accepted:** "high" and "over the shoulder" often exclude each other at a distance. The shoulder is kept and the height is reported, so such a shot still says "Needs review".
+
+Of the saved story (23 shots) and the benchmark (24 frames) only the two reported cameras moved.
+
 ## 2027-01-02 — The situation of a place
 
 Status: approved by the user, who asked whether the AI knows what a place is in the story. The designer and the scene planner read the whole script. The image model reads only the prompt, so it did not know that a forest rise was wild rock, and made a ruin of it.
@@ -1765,3 +1796,4 @@ A rebuilt city came back with streets and a square, but no ground between them, 
 - **The designer is told** that `groundColor` draws nothing and that the first part is the ground under everything.
 
 Checked with the earlier saved city answer without its ground: same scenery as with it, also with a sunken river cut through. Places saved before this keep their gaps until they are built again. Not run: a new AI design.
+
