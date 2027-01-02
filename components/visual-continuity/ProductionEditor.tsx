@@ -137,7 +137,7 @@ function Upload({ label, disabled, onUpload, area = false }: { label: string; di
   </div>;
 }
 
-function Reference({ image, project, label, description, large = false, downloadName, copyName = label }: { image: ImageRef; project: BlockingProject; label: string; description?: string; large?: boolean; downloadName?: string; copyName?: string }) {
+function Reference({ image, project, label, description, large = false, downloadName }: { image: ImageRef; project: BlockingProject; label: string; description?: string; large?: boolean; downloadName?: string }) {
   const { trigger } = useWrite((api) => api("visual-continuity/production").POST());
   const { trigger: signDownload, loading: downloading } = useWrite((api) => api("visual-continuity/production").POST());
   const [url, setUrl] = useState("");
@@ -148,10 +148,10 @@ function Reference({ image, project, label, description, large = false, download
     });
     return () => { active = false; };
   }, [image.path, project.id, project.revision, trigger]);
+  const name = `${fileName(downloadName ?? label)}.jpg`;
   async function downloadImage() {
-    const name = fileName(downloadName ?? label);
-    const { data, error } = await signDownload({ body: { projectId: project.id, revision: project.revision, action: "image-url", path: image.path, downloadName: `${name}.jpg` }, invalidate: false });
-    if (data?.url) startDownload(data.url, `${name}.jpg`);
+    const { data, error } = await signDownload({ body: { projectId: project.id, revision: project.revision, action: "image-url", path: image.path, downloadName: name }, invalidate: false });
+    if (data?.url) startDownload(data.url, name);
     else toast.error(error?.error ?? "Could not download image.");
   }
   const downloadButton = <MiniButton ghost disabled={downloading} aria-label={`Download ${label}`} title="Download image" onClick={() => void downloadImage()}>{downloading ? <Loader2 size={14} className="animate-spin" /> : <DownloadIcon size={14} />}</MiniButton>;
@@ -165,8 +165,8 @@ function Reference({ image, project, label, description, large = false, download
     </a>
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-1">
-        <p className="min-w-0 break-words text-xs font-medium text-fg">{label}</p>
-        <CopyName name={copyName} />
+        <p className="min-w-0 break-words text-xs font-medium text-fg">{name}</p>
+        <CopyName name={name} label="file name" />
       </div>
       <p className="mt-1 text-xs text-fg-2">{description}</p>
     </div>
@@ -822,7 +822,10 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 {missingImages.map((message) => <p key={message} className="text-xs text-warn">{message}</p>)}
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{usesDesignSheet(candidate.space) ? "Building design sheet" : "Environment material sheet"}</h3><Copy value={locationSheetPrompt(candidate)} label="Copy prompt" /></div>
                 {usesDesignSheet(candidate.space) && <p className="text-xs text-fg-2">{candidate.material && !candidate.material.design ? "The image below is an older material sheet. Make a design sheet and replace it to keep the building the same in every shot." : candidate.designed && !candidate.references.length ? "Make the location photo first and attach it when you generate the sheet." : "Attach the location photo when you generate the sheet."}</p>}
-                {candidate.material && <Reference image={candidate.material} project={project} label={candidate.material.design ? "Building Design Reference" : "Environment Material Reference"} downloadName={`${item.name}-${candidate.material.design ? "design-sheet" : "materials"}`} />}
+                {candidate.material && <div>
+                  <Reference image={candidate.material} project={project} label={candidate.material.design ? "Building Design Reference" : "Environment Material Reference"} downloadName={`${item.name}-${candidate.material.design ? "design-sheet" : "materials"}`} />
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run("remove-material", { locationId: item.id, versionId: candidate.id })}>Remove</Button>
+                </div>}
                 <Upload disabled={busy} label={candidate.material ? "Replace image" : "Upload image"} onUpload={(image) => run("upload-material", { locationId: item.id, versionId: candidate.id, image })} />
               </div>}
             <PartEditor key={candidate.id} version={candidate} busy={loading} onSave={(details) => run("edit-location-part", { locationId: item.id, ...details })} />
@@ -952,9 +955,9 @@ export function ProductionEditor({ project: initial, legacy }: { project: Blocki
                 </div>
                 {attachments.map(attachment => attachment.role === "blocking" ? <div className="flex items-center gap-3" key={attachment.filename}>
                   <Image unoptimized src={activeFrame.png} alt={attachment.label} width={160} height={90} className="aspect-video w-20 shrink-0 rounded border border-line object-cover" />
-                  <div className="min-w-0 flex-1"><p className="text-xs font-medium">{attachment.label}</p><p className="mt-1 text-xs text-fg-2">{attachment.description}</p></div>
+                  <div className="min-w-0 flex-1"><div className="flex items-center gap-1"><p className="min-w-0 break-words text-xs font-medium">{attachment.filename}</p><CopyName name={attachment.filename} label="file name" /></div><p className="mt-1 text-xs text-fg-2">{attachment.description}</p></div>
                   <MiniButton ghost aria-label="Download 3D frame" title="Download 3D frame" onClick={() => startDownload(activeFrame.png, attachment.filename)}><DownloadIcon size={14} /></MiniButton>
-                </div> : attachment.image && <div key={attachment.filename} className="border-t border-line pt-3"><Reference image={attachment.image} project={project} label={attachment.label} copyName={attachment.label} description={attachment.description} downloadName={attachment.filename.slice(0, -4)} /></div>)}
+                </div> : attachment.image && <div key={attachment.filename} className="border-t border-line pt-3"><Reference image={attachment.image} project={project} label={attachment.label} description={attachment.description} downloadName={attachment.filename.slice(0, -4)} /></div>)}
                 {!attachments.length && <p className="text-xs text-fg-2">Waiting for blocking frame.</p>}
                 <label className="flex items-center justify-between gap-2 border-t border-line pt-3">
                   <span className="text-xs text-fg-2">Master photo</span>

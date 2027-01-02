@@ -322,6 +322,8 @@ The user requested that character, location and prop image controls also accept 
 
 ## 2026-12-24 — Copy reference names
 
+_Copying the label superseded by "Reference rows show the file name", 2027-01-02._
+
 Reference rows with descriptions provide a copy icon beside the name for use in Flow. Copy the original attachment label without its reference-order number, preserving Unicode. Keep image opening on the thumbnail and downloading as a separate action.
 
 ## 2026-12-24 — Semantic Color blocking PoC
@@ -882,7 +884,7 @@ Status: requested by the user. UI only; saved data, matching and prompts are unc
 
 - **Props are shown in two groups.** Handheld Props can take a reference image at once. Location Objects need a 3D location first, so that note appears once under the heading instead of on every card. Rejected: marking the waiting cards by color, because it does not say why they differ.
 - **A waiting Location Object has no Copy prompt**, because its card has nowhere to upload the result yet. Copy object prompt and the upload appear once a 3D location contains a match. Choosing a handheld form moves the card to Handheld Props.
-- **The copy icon beside a card title copies the file name form** (`Sumana-s-Old-Mother`), not the title. Location image files also end with their direction. The icon in the Storyboard reference list still copies the plain name.
+- **The copy icon beside a card title copies the file name form** (`Sumana-s-Old-Mother`), not the title. Location image files also end with their direction. The icon in the Storyboard reference list copied the plain name until 2027-01-02, see "Reference rows show the file name".
 - **Handheld settings are collapsed by default** to a one-line summary. They stay open while values are edited, so the component must not be keyed by the handheld values again.
 
 ## 2026-12-26 — Parallel location analysis
@@ -1833,3 +1835,15 @@ A rebuilt city came back with streets and a square, but no ground between them, 
 
 Checked with the earlier saved city answer without its ground: same scenery as with it, also with a sunken river cut through. Places saved before this keep their gaps until they are built again. Not run: a new AI design.
 
+## 2027-01-02 — An uploaded location sheet can be removed
+
+The design or material sheet of a location version could only be replaced, so a wrong upload stayed attached to every shot of that version. `remove-material` takes it off that version only, without a confirmation, like a master image.
+
+- The stored file is kept, because other versions can use the same image (`activateVersion` copies the reference).
+- When an earlier version has a sheet, the "does not carry over" note appears after the removal. That is correct: the active version has none.
+
+## 2027-01-02 — Reference rows show the file name
+
+Requested by the user: a reference row showed and copied a label ("Design sheet") while the download had another name (`Place-design-sheet.jpg`). Every row with a description, and the blocking frame row, now shows, copies and downloads one exact file name with its extension. It is also the name the Flow prompt uses. Supersedes copying the plain label (2026-12-24). The line below the name still says what the image is for.
+
+The icon beside an Assets card title still copies the name without an extension, because it names an image that is not made yet.

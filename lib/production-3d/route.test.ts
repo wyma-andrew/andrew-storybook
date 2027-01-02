@@ -78,6 +78,10 @@ it("saves a full generic story with private masters, version pinning and final i
   expect(mock.job.mock.calls.at(-1)?.[4]).toEqual([image, image]);
   const versionId = analyzed.locations[0].versions[0].id;
   await run("upload-material", { locationId, versionId, image });
+  const withoutSheet = await run("remove-material", { locationId, versionId });
+  expect(withoutSheet.locations[0].versions[0].id).toBe(versionId);
+  expect(withoutSheet.locations[0].versions[0].material).toBeUndefined();
+  await run("upload-material", { locationId, versionId, image });
   mock.job.mockResolvedValueOnce({ scenes: [{ locationId, action: "Traveler walks", dialogue: "", lighting: "", actors: [{ characterId, partId: "ground", pose: "walk", placement: "on", facingId: "" }], shots: [{ type: "wide", action: "Traveler walks through clearing", focusId: characterId, shoulderId: "", unshown: ["Traveler waves"] }] }] });
   const planned = await run("scenes");
   const sceneId = planned.scenes[0].id;

@@ -219,6 +219,12 @@ export async function POST(request: Request) {
         version.material = { ...await upload(), ...(usesDesignSheet(version.space) ? { design: true } : {}) };
         break;
       }
+      case "remove-material": {
+        const version = location?.versions.find((item) => item.id === body.versionId);
+        if (!version?.material) throw Error("This version has no sheet to remove.");
+        delete version.material;
+        break;
+      }
       case "upload-key-object":
       case "approve-key-object": {
         const prop = production.props.find(item => item.id === body.propId);
