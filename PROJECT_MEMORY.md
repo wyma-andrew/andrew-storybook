@@ -86,7 +86,7 @@ camera wishes and skills.
 - Approved geometry is authoritative for placement and composition. Approved images decide real appearance; marker colors are identification only. Semantic Color is the default preview.
 - For built locations the legend also names the recorded real material of each visible building color.
 - Colors follow saved metadata: identities first, then nature, walkable surfaces, structure, and a named color for unknown types. The legend lists only what the frame shows, in the color measured there.
-- Prompts include only visible, unambiguous spatial relationships, state the real view angle and who a character looks at, give full character descriptions, and name one visible landmark beside an actor. Character geometry is always replaced by its one person and never becomes scenery.
+- The shot prompt first says to keep the 3D frame exactly, then says each thing once: one line per person with the measured view and gaze. It names only visible things; character shapes never become scenery. See "The shot prompt says each thing once".
 - Prop designs map to one or more geometry root IDs. The analyzer supplies design groups in its existing response; ambiguity gives warnings, with no extra AI call.
 
 ## Studio UI

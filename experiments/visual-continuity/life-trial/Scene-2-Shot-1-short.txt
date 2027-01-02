@@ -1,0 +1,19 @@
+Turn 3D-blocking-frame-Scene-2-Shot-1.png into a photorealistic cinematic film still, natural colour, 16:9. Keep its exact camera, crop, and the place, size, pose and direction of every person and object. The plain figures and shapes are stand-ins: replace each one completely with the real thing. Their colours and dark eye marks mean nothing.
+
+Action: The Buddha walks through the city with an unhurried, even step, his gaze lowered softly and his face serene.
+
+People in the frame:
+- Red figure, centre, nearest to the camera: The Buddha. He walks toward screen-right. His body and face point to screen-right, turned slightly toward the camera. The bottom edge cuts his legs below the knees.
+- Blue figure, smaller, behind him to screen-left: one market vendor. He stands facing the camera and looks at The Buddha, who partly hides him.
+
+Place: a market street in northern India, about 500 BCE, with clay-plastered houses and cloth awnings. Screen-left: a market table and a wooden handcart, cut by the edge. Screen-right: a stall table with baskets and a clay pot, cut by the edge, below a wooden balcony. Open sky between the houses. Packed earth ground.
+
+Background life: a few more townspeople, small and softly out of focus, only in the far gap between the houses. They bargain, carry loads or quietly watch him, each with a different face and plain wrapped cotton clothing. Thin dust and cooking smoke. Nobody stands near The Buddha or in front of him.
+
+Light: warm low morning sun, soft-edged shadows, pale hazy blue sky.
+
+References, for look only, never for pose or camera:
+- The-Buddha.jpg: face, hair and robe of The Buddha.
+- Market-Vendors.jpg: face and clothing of the one vendor; use one man from it.
+
+Show The Buddha once and this vendor once. Add no buildings, text, frames or watermarks.

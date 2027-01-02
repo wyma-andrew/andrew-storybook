@@ -1697,6 +1697,34 @@ Two wished cameras failed although the place allows them. Both were proven by ch
 
 Of the saved story (23 shots) and the benchmark (24 frames) only the two reported cameras moved.
 
+## 2027-01-02 — The shot prompt says each thing once
+
+The same prompt gave a right image one time and a wrong one the next. Prompts had 500 to 1,500 words, repeated a person's place and pose up to four times, and could contradict themselves: a planned "three-quarter view" beside a measured "in profile", and "keep the face visible" for someone seen from behind. They never said which way a person in profile faces.
+
+**Evidence, by the user in Flow:** one shot, same attachments, a hand-written prompt of 300 words against the generated one of 1,068. All four images of the short one kept the camera, people, awnings, cart and tables of the frame. The one image of the long one changed a roof and added objects. That is one shot, without marker colors, and only one image of the long prompt.
+
+- **The rule to keep the frame comes first**, with what a stand-in is. It replaces the "Character geometry" and "Semantic mapping" blocks, but keeps their rule that a figure belongs to one person and never becomes a pillar or other object.
+- **One line for each person** holds pose, measured view and side, gaze with its direction, place, crop, held object and contact. A planned side of a visible person is left out of the camera line, because the measured one can be a neighbouring word. Walking says that the legs are in mid-stride.
+- **Objects are listed once, by screen region**, and real surfaces once for each material.
+- **Left out:** visible faces of floors, things resting on the ground or along an edge, and repeated limits in the reference lines. The frame shows them.
+- **Kept on purpose:** the full description of each character (a shortened one can state a different look), the color legend, references by filename, and the hints for held, resting, undetailed and distant things. Each prevents a fault seen earlier.
+
+On 21 saved shots the prompts are about a third shorter (15,362 to 10,167 words in all). The generated text is longer than the hand-written one. Not yet tried in Flow.
+
+## 2027-01-02 — The shot prompt says what the crop, the lens and the plants are
+
+Status: approved by the user after a trial. An over-the-shoulder frame shows only a large head and shoulders, from a camera looking down. The image showed the man down to the thighs, with a smaller head, from eye level. The prompt said "sitting cross-legged" and no longer listed the visible body parts, which the shortening had removed. It had never said how the camera is tilted.
+
+**Evidence:** the same prompt with only the camera line and that person's line rewritten, one image. Head size, crop, camera and the trees and shrubs then matched. Hanging vines at the right were missing, and a brook became a path, because nothing named them.
+
+- **A cut body:** the parts that are in the frame and those not to show. A trace of a part that an edge cuts does not count, or the whole part would be drawn.
+- **A sitting or kneeling pose is left out** when the frame cuts the body above the legs. Naming it made the model move the camera back.
+- **A head of 20% of the frame height or more** gets its size.
+- **Camera angle, measured** from the camera itself, so it also holds after the user moves it. No degrees: with a long lens 7 degrees already fills the frame with ground, and the number reads as almost level. Outdoors it says when the horizon is at or beyond an edge.
+- **Plants, natural ledges, paths and water are named by region.** Only props, seats, buildings and bare blocks were. The largest ground is left out.
+
+This adds back part of the length that the shortening removed. The generated wording itself has not been tried in Flow.
+
 ## 2027-01-02 — The situation of a place
 
 Status: approved by the user, who asked whether the AI knows what a place is in the story. The designer and the scene planner read the whole script. The image model reads only the prompt, so it did not know that a forest rise was wild rock, and made a ruin of it.
