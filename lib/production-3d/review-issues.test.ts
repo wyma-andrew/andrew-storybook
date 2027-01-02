@@ -33,6 +33,13 @@ describe("review issues", () => {
       'Focus prop "Jug" is not held in this scene; framing A instead.', "Architecture — roof omitted: no rafters.", "Architecture — omitted: side corridor.", "Skipped invalid part wall-2"]) expect(explain(message).title, message).not.toBe("Note");
   });
 
+  it("names who or what hides a person", () => {
+    const actual = (cause: string) => explain(`Porter: mostly hidden ${cause}, and no clearer camera was found.`).actual;
+    expect(actual("by the scenery")).toBe("Mostly hidden by the scenery. No clearer automatic camera was found");
+    expect(actual("behind Guard")).toBe("Mostly hidden behind Guard. No clearer automatic camera was found");
+    expect(actual("behind Guard and the scenery")).toBe("Mostly hidden behind Guard and the scenery. No clearer automatic camera was found");
+  });
+
   it("separates what was expected from what the frame shows", () => {
     expect(explain("Guard: the Oil lamp must be visible in this shot, but the 3D blocking frame does not show it. Change the camera or the staging.")).toEqual({
       title: "Guard · Oil lamp", expected: "Oil lamp is visible in this shot", actual: "Not visible in the 3D frame", fix: "Change the camera or the staging.",

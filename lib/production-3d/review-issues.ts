@@ -82,7 +82,7 @@ const RULES: Rule[] = [
   [/^(.+): subject is very small in the wide shot\.$/, (name) => [name, "Easy to see in the wide shot", "Very small", VIEW]],
   [/^(.+): hidden behind another character\.$/, (name) => [name, "In clear view", "Partly hidden behind another character", VIEW]],
   [/^(.+): face is turned away from the camera\.$/, (name) => [name, "Face is toward the camera", "Turned away", VIEW]],
-  [/^(.+): mostly hidden by the scenery, and no clearer camera was found\.$/, (name) => [name, "In clear view", "Mostly hidden by the scenery. No clearer automatic camera was found", VIEW]],
+  [/^(.+): mostly hidden (by the scenery|behind .+), and no clearer camera was found\.$/, (name, cause) => [name, "In clear view", `Mostly hidden ${cause}. No clearer automatic camera was found`, VIEW]],
   [/^(.+): scenery in front of them fills much of the frame, and no clearer camera was found\.$/, (name) => [name, "Little stands in front of them", "Scenery in front fills much of the frame. No clearer automatic camera was found", VIEW]],
   [/^(.+): view obstructed\.$/, (name) => [name, "In clear view", "Something is in front of it", VIEW]],
   [/^(.+) is outside the frame\.$/, (name) => [name === "Over-shoulder foreground character" ? "Foreground character" : name, "In the frame", "Outside the frame", VIEW]],
@@ -102,7 +102,7 @@ const RULES: Rule[] = [
   [/^Action not checked: /, () => ["Action", "Known which parts of the action the 3D frame cannot show", "The plan does not say", "Compare the action with the 3D frame by eye, or generate the scenes again."]],
   [/^Scene lighting: the plan says "([^]+)" but does not mark a change, so the earlier lighting is kept\.$/, (text) => ["Scene lighting", text, "The earlier lighting is kept, because the plan does not mark a change", "Edit the lighting if it should change here."]],
   [/^Dialogue is not in the language of the narrative;/, () => ["Dialogue", "In the language of the story", "In another language", "Restore the original wording."]],
-  [/^(Shot action|Scene lighting) is not in English;/, (field) => [field, "Written in English", "Written in another language", "Rewrite it before using the Flow prompt."]],
+  [/^(Shot action|Scene lighting|Life of the place) is not in English;/, (field) => [field, "Written in English", "Written in another language", "Rewrite it before using the Flow prompt."]],
 
   [/^Scale — (.+) appears (\S+%) of its width in the master image\.$/, (part, ratio) => [part, "Same width as in the master image", `${ratio} of that width`, LOCATION]],
   [/^Placement — (.+) is (\S+%) of the frame away from its position in the master image\.$/, (part, shift) => [part, "Same position as in the master image", `${shift} of the frame away from it`, LOCATION]],
@@ -117,6 +117,7 @@ const RULES: Rule[] = [
   [/^Skipped invalid part (.+)$/, (part) => [part, "Built in 3D", "Skipped, because its data is invalid", LOCATION]],
   [/^Part limit exceeded; additional parts were omitted\.$/, () => ["Location", "Every part is built in 3D", "Too many parts, so some were left out", LOCATION]],
   [/^No ground found; added a guessed ground slab\.$/, () => ["Location · ground", "Taken from the master image", "Not found, so it was guessed", LOCATION]],
+  [/^No room was found for this planned scenery: (.+)\.$/, (names) => ["Location · scenery", names, "Not drawn, because its area is taken or has no ground", LOCATION]],
   [/^Interior without walls; added a guessed back wall\.$/, () => ["Location · wall", "Taken from the master image", "Not found, so a back wall was guessed", LOCATION]],
 ];
 
