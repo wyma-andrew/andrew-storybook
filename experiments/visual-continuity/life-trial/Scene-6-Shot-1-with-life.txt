@@ -1,0 +1,23 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+In the hushed, misty forest, a lone figure sits on the great rock at the top of the rise, overlooking the empty path.
+Life of the place: a lonely, forbidding forest that people avoid. Nobody else is there, and nothing shows that anyone has passed. No animals or birds are in sight. The place lives through stillness: low mist creeping between the trunks, a few dry leaves falling, pale dust in the light, old cobwebs, moss and dead branches, and deep dark between the trees that the light does not reach.
+Composition: The Outlaw (sitting cross-legged with both legs folded on the support, back to the camera, face not visible) at centre. 
+Camera, chosen on purpose and shown in the 3D blocking frame: a low camera looking up; The Outlaw small in the place. Keep this view, size and crop.
+Setting: natural outdoor environment with hills, rocks, trees, shrubs. This view contains no built structures; do not add any.
+Place and objects: the 3D blocking frame and the references decide how they look, over any wording in the action.
+Lighting: Soft, warm, hazy low sunlight filters through leaves, giving pale misty glow, dappled highlights and gentle, well-filled shadows
+Semantic mapping:
+Character geometry: in the 3D blocking frame, every body, head and limb shape of The Outlaw is only a stand-in for that human, including parts that are cropped, partly hidden or large in the foreground. Replace each stand-in completely with its one person, in the same place. Never leave the shape in the image, repeat it next to the person, or turn it into a pillar, pedestal, post, wall, tree, rock or any other object or structure.
+The Outlaw: visible hips, torso, neck, head, legs, arms at centre belong to this one human character.
+Environmental placeholders: Giant balanced boulder (centre); boulder bearing rock (centre, preserve only the visible portion); Rock of boulder (screen-left, preserve only the visible portion). Preserve each named object in place as its stated type, with no additional objects.
+Physical relationships and support:
+The Outlaw sits cross-legged on Summit rock ledge (across the frame). The pelvis and both folded legs rest on its top surface; no leg hangs over an edge.
+Rock of boulder (screen-left) rests on Summit rock ledge (across the frame).
+Visible surfaces and occlusions (3D blocking frame):
+Middle hillside terrace (across the frame): top and vertical face.
+Summit rock ledge (across the frame): vertical face only.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not expose hidden contact points.
+References. Identify each one by its filename, look and role, never by attachment order:
+- 3D-blocking-frame-Scene-6-Shot-1.png (simplified 3D render of plain figures and shapes) — spatial composition only. Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Its geometry represents the semantic elements described above.
+- The-Outlaw.jpg (Adult, about 30 to 35; Long, thick, tangled black hair falling past the shoulders, partly tied back, with a low, full hairline; Rough dark-brown coarse cotton lower cloth wrapped to the knee and tucked for movement, a frayed charcoal-brown cloth slung across one shoulder leaving the chest partly bare, a wide worn leather waist belt and plain leather wrist bands; barefoot) — identity and wardrobe only. This is The Outlaw (sitting cross-legged with both legs folded on the support, back to the camera, face not visible) at centre. Follow the blocking pose and visible anatomy.
+Nobody but The Outlaw is in the picture. Besides the natural atmosphere described above, add no people, animals, objects, text, frames or watermarks.

@@ -1,0 +1,24 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The market vendors arrange fresh produce on the trays with practised hands, cheerful and absorbed in their work.
+The 3D blocking frame does not show these parts of the action: Market Vendors: hands arranging produce on the table trays. For them, it gives only the starting pose, position and framing.
+Composition: Market Vendors (standing, three-quarter view turned toward screen-left, face toward the camera side, not seen from behind) at centre, cut by the bottom edge. 
+Camera, chosen on purpose and shown in the 3D blocking frame: a camera at eye level; Market Vendors in three-quarter view. Keep this view, size and crop.
+Setting: exterior location, with shrubs in view; keep every visible structure (wall, platform, railing) where the 3D blocking frame shows it and add no others.
+Place and objects: the 3D blocking frame and the references decide how they look, over any wording in the action.
+Lighting: Warm low morning sunlight, soft-edged shadows, pale hazy blue sky and gentle atmospheric distance
+Semantic mapping:
+Character geometry: in the 3D blocking frame, every body, head and limb shape of Market Vendors is only a stand-in for that human, including parts that are cropped, partly hidden or large in the foreground. Replace each stand-in completely with its one person, in the same place. Never leave the shape in the image, repeat it next to the person, or turn it into a pillar, pedestal, post, wall, tree, rock or any other object or structure. The dark eye marks on a stand-in only show which way its face points; they are not a feature to copy.
+Market Vendors: visible hips, torso, neck, head, legs, arms, hands at centre, cut by the bottom edge belong to this one human character. Where the frame cuts the body, show only that part of the person.
+Environmental placeholders: Produce market table (screen-left to centre, cut by the left and bottom edge, preserve only the visible portion); middle market stall goods (screen-right, cut by the right and bottom edge). Preserve each named object in place as its stated type, with no additional objects.
+Physical relationships and support:
+Market Vendors stands on Packed earth street and valley floor (across the frame).
+Market Vendors stands beside Produce market table (screen-left to centre), to its screen-right and on the side away from the camera.
+Produce market table (screen-left to centre), middle market stall goods (screen-right) rest on Packed earth street and valley floor (across the frame).
+Visible surfaces and occlusions (3D blocking frame):
+Packed earth street and valley floor (across the frame): top only.
+Thatched house balcony floor (screen-right): vertical face and underside.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References. Identify each one by its filename, look and role, never by attachment order:
+- 3D-blocking-frame-Scene-1-Shot-2.png (simplified 3D render of plain figures and shapes) — spatial composition only. Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Its geometry represents the semantic elements described above.
+- Market-Vendors.jpg (Mixed adults, about 25 to 55; Men with long black hair tied in topknots or under simple cloth turbans; women with center-parted black hair in low buns; Unstitched knee-length cotton lower wraps and shoulder cloths for men, ankle-length wrapped cotton garments with draped upper cloths for women, in undyed cream, madder red and indigo; knotted cloth waist sashes, simple bead necklaces and terracotta or shell bangles; barefoot) — identity and wardrobe only. This is Market Vendors (standing, three-quarter view turned toward screen-left, face toward the camera side, not seen from behind) at centre, cut by the bottom edge. Follow the blocking pose and visible anatomy.
+Do not add extra people, objects, text, frames or watermarks.

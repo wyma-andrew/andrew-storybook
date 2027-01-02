@@ -1,0 +1,29 @@
+Photorealistic cinematic film still, natural colour, 16:9.
+The Buddha walks through the city with an unhurried, even step, his gaze lowered softly and his face serene.
+Composition: The Buddha (walking, in profile, one side of the face toward the camera) at centre, cut by the bottom edge; Market Vendors (standing, facing the camera, face toward the camera, looking at The Buddha, not into the lens) at screen-left. 
+Camera, chosen on purpose and shown in the 3D blocking frame: a camera at eye level; The Buddha in three-quarter view; The Buddha from the knees up. Keep this view, size and crop.
+Setting: exterior location; keep every visible structure (wall, pillar, roof, platform, railing) where the 3D blocking frame shows it and add no others.
+Period: Northern India, about 500 BCE. Houses have clay-plastered mud-brick walls with exposed timber posts, and small openings with wooden shutters or lattice, without glass. Market goods are plain unglazed clay pots, woven baskets, grain and pulses. No statues, temple towers or painted signs. These facts decide materials and details only; keep every position, size and outline of the 3D blocking frame.
+Place and objects: the 3D blocking frame and the references decide how they look, over any wording in the action.
+Lighting: Warm low morning sunlight, soft-edged shadows, pale hazy blue sky and gentle atmospheric distance
+Semantic mapping:
+Character geometry: in the 3D blocking frame, every body, head and limb shape of The Buddha, Market Vendors is only a stand-in for that human, including parts that are cropped, partly hidden or large in the foreground. Replace each stand-in completely with its one person, in the same place. Never leave the shape in the image, repeat it next to the person, or turn it into a pillar, pedestal, post, wall, tree, rock or any other object or structure. The dark eye marks on a stand-in only show which way its face points; they are not a feature to copy.
+The Buddha: visible hips, torso, neck, head, legs, arms, hands at centre, cut by the bottom edge belong to this one human character. Where the frame cuts the body, show only that part of the person.
+Market Vendors: visible hips, torso, neck, head, legs, feet, arms, hands at screen-left belong to this one human character.
+The skin-colored blocks at the ends of Market Vendors's legs (screen-left) represent human feet. Render anatomically correct feet or footwear matching the character reference; keep their contact and crop.
+Environmental placeholders: Produce market table (screen-left, cut by the left edge); wooden handcart (screen-left, cut by the left edge); cart wheel assembly (screen-left, cut by the left edge); middle market stall goods (centre to screen-right, cut by the right edge, preserve only the visible portion). Preserve each named object in place as its stated type, with no additional objects.
+Visible pillars and their bases are structural supports, separate from every character. Do not add more.
+Physical relationships and support:
+The Buddha walks on Packed earth street and valley floor (across the frame).
+Market Vendors stands on Packed earth street and valley floor (across the frame).
+Market Vendors stands beside Produce market table (screen-left), to its screen-right.
+shopfront pier (screen-left), Produce market table (screen-left), cart wheel assembly (screen-left), middle market stall goods (centre to screen-right) rest on Packed earth street and valley floor (across the frame).
+Visible surfaces and occlusions (3D blocking frame):
+Packed earth street and valley floor (across the frame): top only.
+Thatched house balcony floor (screen-right): vertical face and underside.
+Preserve the visible portions, overlaps and edge crops. Keep concealed faces and hidden components out of view. Do not add stair treads or expose hidden contact points.
+References. Identify each one by its filename, look and role, never by attachment order:
+- 3D-blocking-frame-Scene-2-Shot-1.png (simplified 3D render of plain figures and shapes) — spatial composition only. Controls camera, composition, scale, object placement, poses, crop and spatial relationships. Its geometry represents the semantic elements described above.
+- The-Buddha.jpg (Dignified mature adult, idealized and without a precise age; Ushnisha-shaped cranial prominence fully covered in compact dark snail-shell curls, with a full, even, rounded hairline; Refined unadorned saffron-ochre monastic robe of plain woven cotton, wrapped around the body with elegant natural folds, left shoulder covered and right shoulder bare, over an ankle-length lower robe of the same color; no closures, jewelry or crown; barefoot) — identity and wardrobe only. This is The Buddha (walking, in profile, one side of the face toward the camera) at centre, cut by the bottom edge. Follow the blocking pose and visible anatomy.
+- Market-Vendors.jpg (Mixed adults, about 25 to 55; Men with long black hair tied in topknots or under simple cloth turbans; women with center-parted black hair in low buns; Unstitched knee-length cotton lower wraps and shoulder cloths for men, ankle-length wrapped cotton garments with draped upper cloths for women, in undyed cream, madder red and indigo; knotted cloth waist sashes, simple bead necklaces and terracotta or shell bangles; barefoot) — identity and wardrobe only. This is Market Vendors (standing, facing the camera, face toward the camera) at screen-left. Follow the blocking pose and visible anatomy.
+Do not add extra people, objects, text, frames or watermarks.
